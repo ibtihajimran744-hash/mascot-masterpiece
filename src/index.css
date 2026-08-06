@@ -140,6 +140,17 @@
   }
 }
 
+/* Gentle hover float for the mascot sphere */
+@keyframes blob-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3.5%);
+  }
+}
+
 /* Slow, seamless logo marquee for the trusted-by strip */
 @keyframes marquee {
   from {
@@ -157,5 +168,8 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-marquee {
     animation: none;
+  }
+  [style*="blob-float"] {
+    animation: none !important;
   }
 }
