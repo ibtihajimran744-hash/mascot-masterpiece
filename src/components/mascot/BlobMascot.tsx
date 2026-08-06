@@ -59,10 +59,18 @@ function Blob({ pointer }: { pointer: Pointer }) {
 
   return (
     <group ref={group}>
-      {/* The plain white sphere */}
+      {/* The plain white sphere. A whisper of cool tint plus a glossy
+          clearcoat keeps the body readable against the white page while
+          staying clean and premium. */}
       <mesh>
         <sphereGeometry args={[1, 64, 64]} />
-        <meshStandardMaterial color="#ffffff" roughness={0.3} metalness={0} />
+        <meshPhysicalMaterial
+          color="#f4f7fc"
+          roughness={0.22}
+          metalness={0}
+          clearcoat={0.7}
+          clearcoatRoughness={0.3}
+        />
       </mesh>
 
       {/* Two dot eyes — resting on the surface (z = 1) */}
@@ -83,10 +91,13 @@ function Blob({ pointer }: { pointer: Pointer }) {
 function Scene({ pointer }: { pointer: Pointer }) {
   return (
     <>
-      {/* Simple studio lighting so the sphere reads as 3D */}
-      <ambientLight intensity={0.7} />
-      <directionalLight position={[4, 6, 5]} intensity={1.6} />
-      <directionalLight position={[-4, 2, 3]} intensity={0.4} color="#e8eefc" />
+      {/* Studio lighting — a bright key, a soft cool fill, and a cool rim
+          from behind so the white sphere keeps a clearly visible, glossy
+          3D silhouette against the white page. */}
+      <ambientLight intensity={0.32} />
+      <directionalLight position={[4, 6, 5]} intensity={2.6} />
+      <directionalLight position={[-4, 2, 3]} intensity={0.55} color="#eef2f9" />
+      <directionalLight position={[-3, 1, -6]} intensity={1.1} color="#c9d8f2" />
       <Blob pointer={pointer} />
       <ContactShadows
         position={[0, -1.28, 0]}
