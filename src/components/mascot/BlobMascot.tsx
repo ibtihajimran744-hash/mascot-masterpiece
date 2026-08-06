@@ -35,8 +35,14 @@ function Blob({ pointer }: { pointer: Pointer }) {
     const px = pointer.current.x;
     const py = pointer.current.y;
 
-    // Look toward the cursor — direction only, it never moves. The face
-    // tracks the pointer anywhere on the page, with a whisper of idle sway.
+    // Look toward the cursor — direction only, it never moves toward it.
+    // The pointer is normalized to the viewport, so the face tracks the
+    // cursor anywhere on the page, with a whisper of idle sway.
+    //
+    // Sign notes (three.js, right-handed): positive rotation.y turns the
+    // front face toward +X (screen right); positive rotation.x tips the
+    // front face toward -Y (screen down). px/py are positive when the
+    // cursor is to the right/below the mascot, so both axes map directly.
     g.rotation.y = THREE.MathUtils.lerp(
       g.rotation.y,
       px * 0.45 + Math.sin(t * 0.4) * 0.04,
@@ -44,9 +50,10 @@ function Blob({ pointer }: { pointer: Pointer }) {
     );
     g.rotation.x = THREE.MathUtils.lerp(
       g.rotation.x,
-      -py * 0.3 + Math.sin(t * 0.3) * 0.02,
+      py * 0.32 + Math.sin(t * 0.3) * 0.02,
       0.06,
     );
+    // Gentle idle float — the mascot hovers, it never chases the cursor.
     g.position.y = Math.sin(t * 1.1) * 0.05;
   });
 
@@ -145,9 +152,10 @@ export function BlobMascot({ className = "" }: { className?: string }) {
   const pointer = useRef({ x: 0, y: 0 });
   const [webgl] = useState(() => supportsWebGL());
 
-  // Track the cursor across the whole page and work out the direction from
-  // this mascot's screen position to it — so it looks at the pointer
-  // wherever the mascot appears (hero, footer CTA, tutor, about).
+  // Track the cursor across the whole website and work out the direction
+  // from this mascot's own screen position to it — so it looks at the
+  // pointer wherever the mascot appears (hero, footer CTA, tutor, about)
+  // and from wherever on the page the cursor happens to be.
   useEffect(() => {
     const onMove = (event: MouseEvent) => {
       const el = wrapRef.current;
