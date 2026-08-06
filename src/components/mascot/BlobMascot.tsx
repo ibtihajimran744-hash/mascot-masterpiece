@@ -1,6 +1,6 @@
 import { ContactShadows } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { Suspense, useMemo, useRef, useState, type RefObject } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import * as THREE from "three";
 
 type Pointer = RefObject<{ x: number; y: number }>;
@@ -33,9 +33,20 @@ function Blob({ pointer }: { pointer: Pointer }) {
     const g = group.current;
     if (!g) return;
     const px = pointer.current.x;
+    const py = pointer.current.y;
 
-    // Gentle tilt toward the pointer, slow bobbing.
-    g.rotation.y = THREE.MathUtils.lerp(g.rotation.y, px * 0.2, 0.05);
+    // Look toward the cursor — direction only, it never moves. The face
+    // tracks the pointer anywhere on the page, with a whisper of idle sway.
+    g.rotation.y = THREE.MathUtils.lerp(
+      g.rotation.y,
+      px * 0.45 + Math.sin(t * 0.4) * 0.04,
+      0.06,
+    );
+    g.rotation.x = THREE.MathUtils.lerp(
+      g.rotation.x,
+      -py * 0.3 + Math.sin(t * 0.3) * 0.02,
+      0.06,
+    );
     g.position.y = Math.sin(t * 1.1) * 0.05;
   });
 
@@ -130,21 +141,39 @@ function StaticMascot() {
  * Two dot eyes, a small smile, and nothing else.
  */
 export function BlobMascot({ className = "" }: { className?: string }) {
+  const wrapRef = useRef<HTMLDivElement>(null);
   const pointer = useRef({ x: 0, y: 0 });
   const [webgl] = useState(() => supportsWebGL());
 
+  // Track the cursor across the whole page and work out the direction from
+  // this mascot's screen position to it — so it looks at the pointer
+  // wherever the mascot appears (hero, footer CTA, tutor, about).
+  useEffect(() => {
+    const onMove = (event: MouseEvent) => {
+      const el = wrapRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dx = event.clientX - cx;
+      const dy = event.clientY - cy;
+      pointer.current.x = THREE.MathUtils.clamp(
+        dx / (window.innerWidth / 2),
+        -1,
+        1,
+      );
+      pointer.current.y = THREE.MathUtils.clamp(
+        dy / (window.innerHeight / 2),
+        -1,
+        1,
+      );
+    };
+    window.addEventListener("mousemove", onMove, { passive: true });
+    return () => window.removeEventListener("mousemove", onMove);
+  }, []);
+
   return (
-    <div
-      className={`relative ${className}`}
-      onPointerMove={(event) => {
-        const rect = event.currentTarget.getBoundingClientRect();
-        pointer.current.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-        pointer.current.y = -(((event.clientY - rect.top) / rect.height) * 2 - 1);
-      }}
-      onPointerLeave={() => {
-        pointer.current = { x: 0, y: 0 };
-      }}
-    >
+    <div ref={wrapRef} className={`relative ${className}`}>
       {webgl ? (
         <Canvas
           dpr={[1, 2]}
