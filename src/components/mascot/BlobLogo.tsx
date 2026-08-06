@@ -1,32 +1,35 @@
 import { useId } from "react";
 
-/** Small SVG version of the Achievo blob mascot, used as the brand mark. */
+/** Clean cloud mark derived from the Achievo mascot, used as the brand logo. */
 export function BlobLogo({ className = "size-8" }: { className?: string }) {
-  const gradientId = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const baseId = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const bodyId = `${baseId}b`;
+  const glowId = `${baseId}g`;
+
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
       <defs>
-        <radialGradient id={gradientId} cx="0.34" cy="0.28" r="0.85">
+        <radialGradient id={bodyId} cx="0.35" cy="0.26" r="0.95">
           <stop offset="0" stopColor="#ffffff" />
-          <stop offset="0.55" stopColor="#f2f2f3" />
-          <stop offset="1" stopColor="#d9d9dd" />
+          <stop offset="0.5" stopColor="#f4f7fd" />
+          <stop offset="0.85" stopColor="#e3eaf7" />
+          <stop offset="1" stopColor="#ccd9ee" />
+        </radialGradient>
+        <radialGradient id={glowId} cx="0.5" cy="0.75" r="0.6">
+          <stop offset="0" stopColor="#9db8ff" stopOpacity="0.5" />
+          <stop offset="1" stopColor="#9db8ff" stopOpacity="0" />
         </radialGradient>
       </defs>
-      <path
-        d="M32.8 5.2c6.1-.6 12.2 3 14.6 8.5 2.3 5.3 1.1 11.9-3 16.4-3.9 4.3-10.1 6.4-15.7 5.1-5.7-1.3-9.9-6.5-10.3-12.3-.4-6.1 2.7-12.4 8.1-15.2 1.9-1 4.2-1.8 6.3-2.5z"
-        fill={`url(#${gradientId})`}
-      />
-      <ellipse cx="26" cy="25.5" rx="2.6" ry="3.2" fill="#18181b" />
-      <ellipse cx="38.5" cy="25.5" rx="2.6" ry="3.2" fill="#18181b" />
-      <circle cx="27.1" cy="24.2" r="0.9" fill="#ffffff" />
-      <circle cx="39.6" cy="24.2" r="0.9" fill="#ffffff" />
-      <path
-        d="M29 34.5c2.4 1.9 4.9 1.9 7 0"
-        stroke="#18181b"
-        strokeWidth="2"
-        strokeLinecap="round"
-        fill="none"
-      />
+      <ellipse cx="32" cy="47" rx="16" ry="7" fill={`url(#${glowId})`} />
+      <g fill={`url(#${bodyId})`}>
+        <ellipse cx="32" cy="33" rx="20" ry="17" />
+        <circle cx="32" cy="15" r="10" />
+        <circle cx="21" cy="23" r="8" />
+        <circle cx="43" cy="23" r="8" />
+        <circle cx="13.5" cy="33" r="6" />
+        <circle cx="50.5" cy="33" r="5.5" />
+      </g>
+      <ellipse cx="24" cy="14" rx="5.5" ry="3" fill="#ffffff" opacity="0.9" />
     </svg>
   );
 }

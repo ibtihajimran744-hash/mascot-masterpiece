@@ -17,6 +17,17 @@ const Catalog = lazy(() => import("./pages/Catalog.tsx"));
 const ProductDetail = lazy(() => import("./pages/ProductDetail.tsx"));
 const Checkout = lazy(() => import("./pages/Checkout.tsx"));
 const NotFound = lazy(() => import("./pages/NotFound.tsx"));
+const Features = lazy(() => import("./pages/Features.tsx"));
+const Tutor = lazy(() => import("./pages/Tutor.tsx"));
+const Leaderboards = lazy(() => import("./pages/Leaderboards.tsx"));
+const Schools = lazy(() => import("./pages/Schools.tsx"));
+const SchoolProfile = lazy(() => import("./pages/SchoolProfile.tsx"));
+const Competitions = lazy(() => import("./pages/Competitions.tsx"));
+const Blog = lazy(() => import("./pages/Blog.tsx"));
+const BlogPost = lazy(() => import("./pages/BlogPost.tsx"));
+const Pricing = lazy(() => import("./pages/Pricing.tsx"));
+const About = lazy(() => import("./pages/About.tsx"));
+const Contact = lazy(() => import("./pages/Contact.tsx"));
 
 // Simple loading fallback for route transitions
 function RouteLoading() {
@@ -96,6 +107,11 @@ function RouteSyncer() {
     );
   }, [location.pathname]);
 
+  // Restore scroll position to the top on route change.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
+
   useEffect(() => {
     function handleMessage(event: MessageEvent) {
       if (event.data?.type === "navigate") {
@@ -123,6 +139,17 @@ createRoot(document.getElementById("root")!).render(
           <Suspense fallback={<RouteLoading />}>
             <Routes>
               <Route path="/" element={<Landing />} />
+              <Route path="/features" element={<Features />} />
+              <Route path="/tutor" element={<Tutor />} />
+              <Route path="/leaderboards" element={<Leaderboards />} />
+              <Route path="/schools" element={<Schools />} />
+              <Route path="/schools/:slug" element={<SchoolProfile />} />
+              <Route path="/competitions" element={<Competitions />} />
+              <Route path="/blog" element={<Blog />} />
+              <Route path="/blog/:slug" element={<BlogPost />} />
+              <Route path="/pricing" element={<Pricing />} />
+              <Route path="/about" element={<About />} />
+              <Route path="/contact" element={<Contact />} />
               <Route path="/catalog" element={<Catalog />} />
               <Route path="/catalog/:slug" element={<ProductDetail />} />
               <Route

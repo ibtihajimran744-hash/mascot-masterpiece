@@ -139,3 +139,23 @@
     @apply text-[11px] font-medium uppercase tracking-[0.22em] text-muted-foreground;
   }
 }
+
+/* Slow, seamless logo marquee for the trusted-by strip */
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  animation: marquee 42s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee {
+    animation: none;
+  }
+}
