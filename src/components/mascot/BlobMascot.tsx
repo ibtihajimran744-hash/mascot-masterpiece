@@ -6,21 +6,28 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 
 type Pointer = RefObject<{ x: number; y: number }>;
 
-/** Gentle smile — a soft tube bent into a calm arc. */
+/** Gentle smile — a soft white tube bent into a calm arc. It is slightly
+ *  emissive so it glows softly through the translucent jelly, like a smile
+ *  carved into the material itself. */
 function Smile() {
   const geometry = useMemo(() => {
     const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.16, -0.08, 0.93),
-      new THREE.Vector3(-0.08, -0.14, 0.95),
-      new THREE.Vector3(0, -0.165, 0.96),
-      new THREE.Vector3(0.08, -0.14, 0.95),
-      new THREE.Vector3(0.16, -0.08, 0.93),
+      new THREE.Vector3(-0.2, -0.09, 0.92),
+      new THREE.Vector3(-0.1, -0.16, 0.95),
+      new THREE.Vector3(0, -0.185, 0.96),
+      new THREE.Vector3(0.1, -0.16, 0.95),
+      new THREE.Vector3(0.2, -0.09, 0.92),
     ]);
-    return new THREE.TubeGeometry(curve, 24, 0.015, 10, false);
+    return new THREE.TubeGeometry(curve, 32, 0.02, 12, false);
   }, []);
   return (
     <mesh geometry={geometry}>
-      <meshStandardMaterial color="#1c1d24" roughness={0.3} />
+      <meshStandardMaterial
+        color="#ffffff"
+        emissive="#ffffff"
+        emissiveIntensity={0.5}
+        roughness={0.15}
+      />
     </mesh>
   );
 }
@@ -56,7 +63,7 @@ function buildCloudGeometry(): THREE.BufferGeometry {
   const merged = mergeGeometries(parts);
   if (!merged) throw new Error("Failed to build cloud geometry");
 
-  // Gentle radial displacement — keeps the silhouette organic, never perfect.
+  // Organic radial displacement — gives the silhouette sculpted, soft volume.
   const position = merged.attributes.position as THREE.BufferAttribute;
   const v = new THREE.Vector3();
   for (let i = 0; i < position.count; i++) {
@@ -65,7 +72,7 @@ function buildCloudGeometry(): THREE.BufferGeometry {
       Math.sin(v.x * 4.2 + 1.6) *
       Math.cos(v.y * 3.4 + 0.5) *
       Math.sin(v.z * 5.3 + 2.2);
-    v.multiplyScalar(1 + n * 0.022);
+    v.multiplyScalar(1 + n * 0.028);
     position.setXYZ(i, v.x, v.y, v.z);
   }
   position.needsUpdate = true;
@@ -94,56 +101,83 @@ function Blob({ pointer }: { pointer: Pointer }) {
       -py * 0.2 + Math.sin(t * 0.42) * 0.03,
       0.05,
     );
+    // A gentle head tilt for personality.
+    g.rotation.z = THREE.MathUtils.lerp(
+      g.rotation.z,
+      Math.sin(t * 0.6) * 0.025,
+      0.04,
+    );
     g.position.y = Math.sin(t * 1.0) * 0.075;
 
     // Marshmallow "breathe" — a soft, jelly-like squash and stretch.
     const breathe = Math.sin(t * 1.5);
-    g.scale.set(1.06 + breathe * 0.012, 1 + breathe * 0.02, 0.9 + breathe * 0.01);
+    g.scale.set(1.06 + breathe * 0.014, 1 + breathe * 0.024, 0.9 + breathe * 0.012);
   });
 
   return (
     <group ref={group}>
       <mesh geometry={geometry}>
         <MeshTransmissionMaterial
-          samples={6}
+          samples={8}
           resolution={512}
           transmission={1}
-          roughness={0.1}
-          thickness={0.9}
+          roughness={0.08}
+          thickness={1.05}
           ior={1.33}
-          chromaticAberration={0.02}
-          anisotropicBlur={0.15}
-          distortion={0.12}
-          distortionScale={0.35}
-          temporalDistortion={0.04}
-          attenuationDistance={4.5}
+          chromaticAberration={0.025}
+          anisotropicBlur={0.12}
+          distortion={0.14}
+          distortionScale={0.4}
+          temporalDistortion={0.05}
+          attenuationDistance={4.2}
           attenuationColor="#eef2ff"
           color="#ffffff"
-          iridescence={0.35}
+          iridescence={0.45}
           iridescenceIOR={1.35}
-          iridescenceThicknessRange={[100, 400]}
+          iridescenceThicknessRange={[100, 420]}
           clearcoat={1}
-          clearcoatRoughness={0.12}
+          clearcoatRoughness={0.1}
         />
       </mesh>
 
-      {/* Eyes — small ovals, sunk just under the jelly surface */}
-      <mesh position={[-0.3, 0.18, 0.94]} scale={[1, 1.3, 0.65]}>
-        <sphereGeometry args={[0.075, 32, 32]} />
-        <meshStandardMaterial color="#1c1d24" roughness={0.3} />
-      </mesh>
-      <mesh position={[0.3, 0.18, 0.94]} scale={[1, 1.3, 0.65]}>
-        <sphereGeometry args={[0.075, 32, 32]} />
-        <meshStandardMaterial color="#1c1d24" roughness={0.3} />
+      {/* Soft inner core — gives the jelly real volumetric depth. */}
+      <mesh position={[0, -0.06, 0.05]} scale={0.55}>
+        <sphereGeometry args={[1, 48, 48]} />
+        <meshStandardMaterial
+          color="#e3ecff"
+          emissive="#dbe7ff"
+          emissiveIntensity={0.25}
+          roughness={0.6}
+          transparent
+          opacity={0.5}
+        />
       </mesh>
 
-      {/* Eye sparkles */}
-      <mesh position={[-0.25, 0.24, 1.0]} scale={[0.7, 0.7, 0.5]}>
-        <sphereGeometry args={[0.02, 16, 16]} />
+      {/* Eyes — round, softly dark, placed low and close for a friendly face */}
+      <mesh position={[-0.27, 0.14, 0.94]} scale={[1, 1.22, 0.65]}>
+        <sphereGeometry args={[0.08, 32, 32]} />
+        <meshStandardMaterial color="#2b2e3b" roughness={0.25} />
+      </mesh>
+      <mesh position={[0.27, 0.14, 0.94]} scale={[1, 1.22, 0.65]}>
+        <sphereGeometry args={[0.08, 32, 32]} />
+        <meshStandardMaterial color="#2b2e3b" roughness={0.25} />
+      </mesh>
+
+      {/* Eye sparkles — one bright, one tiny, for a lively gaze */}
+      <mesh position={[-0.215, 0.2, 1.01]} scale={[0.8, 0.8, 0.5]}>
+        <sphereGeometry args={[0.026, 16, 16]} />
         <meshBasicMaterial color="#ffffff" />
       </mesh>
-      <mesh position={[0.34, 0.24, 1.0]} scale={[0.7, 0.7, 0.5]}>
-        <sphereGeometry args={[0.02, 16, 16]} />
+      <mesh position={[0.325, 0.2, 1.01]} scale={[0.8, 0.8, 0.5]}>
+        <sphereGeometry args={[0.026, 16, 16]} />
+        <meshBasicMaterial color="#ffffff" />
+      </mesh>
+      <mesh position={[-0.31, 0.1, 0.99]} scale={[0.5, 0.5, 0.4]}>
+        <sphereGeometry args={[0.011, 12, 12]} />
+        <meshBasicMaterial color="#ffffff" />
+      </mesh>
+      <mesh position={[0.225, 0.1, 0.99]} scale={[0.5, 0.5, 0.4]}>
+        <sphereGeometry args={[0.011, 12, 12]} />
         <meshBasicMaterial color="#ffffff" />
       </mesh>
 
@@ -155,21 +189,24 @@ function Blob({ pointer }: { pointer: Pointer }) {
 function Scene({ pointer }: { pointer: Pointer }) {
   return (
     <>
-      <ambientLight intensity={0.6} />
-      {/* Key studio light */}
-      <directionalLight position={[4, 6, 5]} intensity={1.9} />
-      {/* Cool soft fill */}
-      <directionalLight position={[-4, 1, 4]} intensity={0.55} color="#e8eefc" />
-      {/* Brand blue rim from behind */}
-      <directionalLight position={[-3, 4, -5]} intensity={1.15} color="#9db8ff" />
+      <ambientLight intensity={0.55} />
+      {/* Key studio light — crisp, warm-white */}
+      <directionalLight position={[4, 6, 5]} intensity={2.3} />
+      {/* Cool soft fill from the left */}
+      <directionalLight position={[-4, 1, 4]} intensity={0.6} color="#e8eefc" />
+      {/* Brand blue rim from behind for depth */}
+      <directionalLight position={[-3, 4, -5]} intensity={1.3} color="#9db8ff" />
+      <directionalLight position={[3, 2, -4]} intensity={0.5} color="#c6d8ff" />
       {/* Inner glow + iridescent tints */}
-      <pointLight position={[0, 0.4, 1.1]} intensity={0.55} color="#ffffff" />
-      <pointLight position={[-2.5, 1.2, 2]} intensity={0.4} color="#dbe7ff" />
-      <pointLight position={[2.6, -0.4, 1.9]} intensity={0.32} color="#fff1e6" />
+      <pointLight position={[0, 0.4, 1.1]} intensity={0.6} color="#ffffff" />
+      <pointLight position={[-2.5, 1.2, 2]} intensity={0.42} color="#dbe7ff" />
+      <pointLight position={[2.6, -0.4, 1.9]} intensity={0.34} color="#fff1e6" />
+      {/* Warm front kiss-light to lift the face */}
+      <pointLight position={[0, -0.2, 2.4]} intensity={0.35} color="#ffffff" />
       <Blob pointer={pointer} />
       <ContactShadows
         position={[0, -1.28, 0]}
-        opacity={0.2}
+        opacity={0.22}
         scale={7.5}
         blur={2.9}
         far={2.8}
@@ -201,9 +238,15 @@ function StaticMascot() {
             <stop offset="0" stopColor="#ffffff" />
             <stop offset="0.5" stopColor="#f4f7fd" />
             <stop offset="0.85" stopColor="#e3eaf7" />
-            <stop offset="1" stopColor="#ccd9ee" />
+            <stop offset="1" stopColor="#c9d7ee" />
+          </radialGradient>
+          <radialGradient id="staticMascotCore" cx="0.45" cy="0.42" r="0.7">
+            <stop offset="0" stopColor="#e7eeff" stopOpacity="0.85" />
+            <stop offset="1" stopColor="#e7eeff" stopOpacity="0" />
           </radialGradient>
         </defs>
+        {/* Soft inner core for depth */}
+        <ellipse cx="32" cy="36" rx="16" ry="14" fill="url(#staticMascotCore)" />
         <g fill="url(#staticMascotG)">
           <ellipse cx="32" cy="34" rx="20.5" ry="18" />
           <circle cx="32" cy="15" r="10.5" />
@@ -215,27 +258,39 @@ function StaticMascot() {
         {/* Blue underside glow — a hint of the brand colour */}
         <ellipse cx="32" cy="48" rx="15" ry="5" fill="#c6d6f6" opacity="0.55" />
         <ellipse cx="24" cy="13" rx="6" ry="3.5" fill="#ffffff" opacity="0.9" />
-        <ellipse cx="25" cy="30" rx="2.1" ry="2.7" fill="#1c1d24" />
-        <ellipse cx="38.5" cy="30" rx="2.1" ry="2.7" fill="#1c1d24" />
-        <circle cx="25.8" cy="28.9" r="0.8" fill="#ffffff" />
-        <circle cx="39.3" cy="28.9" r="0.8" fill="#ffffff" />
+        {/* Soft shadow under the smile so the white reads on the white body */}
         <path
-          d="M29 38c1.9 1.7 4.1 1.7 6 0"
-          stroke="#1c1d24"
+          d="M28.4 39.6c2.3 2 5 2 7.2 0"
+          stroke="#9fb4e0"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          fill="none"
+          opacity="0.8"
+        />
+        <path
+          d="M28.4 39.6c2.3 2 5 2 7.2 0"
+          stroke="#ffffff"
           strokeWidth="1.7"
           strokeLinecap="round"
           fill="none"
         />
+        {/* Friendly eyes with bright highlights */}
+        <ellipse cx="25" cy="30" rx="2.2" ry="2.8" fill="#2b2e3b" />
+        <ellipse cx="38.5" cy="30" rx="2.2" ry="2.8" fill="#2b2e3b" />
+        <circle cx="25.8" cy="28.8" r="0.9" fill="#ffffff" />
+        <circle cx="39.3" cy="28.8" r="0.9" fill="#ffffff" />
+        <circle cx="24.2" cy="31.2" r="0.35" fill="#ffffff" opacity="0.9" />
+        <circle cx="37.7" cy="31.2" r="0.35" fill="#ffffff" opacity="0.9" />
       </svg>
     </div>
   );
 }
 
 /**
- * The floating Achievo mascot — a translucent white jelly cloud with tiny
- * expressive eyes and a gentle smile. Bobs and breathes softly, leans
- * toward the pointer, and glows with a subtle blue rim. Falls back to a
- * static SVG when WebGL is unavailable.
+ * The floating Achievo mascot — a translucent white jelly cloud with a soft
+ * white smile, round friendly eyes and a gentle bob. Leans toward the
+ * pointer and glows with a subtle blue rim. Falls back to a static SVG when
+ * WebGL is unavailable.
  */
 export function BlobMascot({ className = "" }: { className?: string }) {
   const pointer = useRef({ x: 0, y: 0 });
