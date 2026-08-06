@@ -5,21 +5,21 @@ import * as THREE from "three";
 
 type Pointer = RefObject<{ x: number; y: number }>;
 
-/** A small smiling mouth — a thin white arc bent from a slim tube. */
+/** A small smiling mouth — a thin arc resting on the sphere's surface. */
 function Smile() {
   const geometry = useMemo(() => {
     const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.13, -0.05, 0.88),
-      new THREE.Vector3(-0.06, -0.1, 0.9),
-      new THREE.Vector3(0, -0.115, 0.9),
-      new THREE.Vector3(0.06, -0.1, 0.9),
-      new THREE.Vector3(0.13, -0.05, 0.88),
+      new THREE.Vector3(-0.13, -0.05, 1.0),
+      new THREE.Vector3(-0.06, -0.1, 1.02),
+      new THREE.Vector3(0, -0.115, 1.02),
+      new THREE.Vector3(0.06, -0.1, 1.02),
+      new THREE.Vector3(0.13, -0.05, 1.0),
     ]);
     return new THREE.TubeGeometry(curve, 20, 0.018, 8, false);
   }, []);
   return (
     <mesh geometry={geometry}>
-      <meshStandardMaterial color="#ffffff" roughness={0.4} />
+      <meshStandardMaterial color="#33384a" roughness={0.4} />
     </mesh>
   );
 }
@@ -47,12 +47,12 @@ function Blob({ pointer }: { pointer: Pointer }) {
         <meshStandardMaterial color="#ffffff" roughness={0.3} metalness={0} />
       </mesh>
 
-      {/* Two dot eyes */}
-      <mesh position={[-0.22, 0.25, 0.87]}>
+      {/* Two dot eyes — resting on the surface (z = 1) */}
+      <mesh position={[-0.22, 0.25, 1.0]}>
         <sphereGeometry args={[0.055, 24, 24]} />
         <meshStandardMaterial color="#1c1e26" roughness={0.3} />
       </mesh>
-      <mesh position={[0.22, 0.25, 0.87]}>
+      <mesh position={[0.22, 0.25, 1.0]}>
         <sphereGeometry args={[0.055, 24, 24]} />
         <meshStandardMaterial color="#1c1e26" roughness={0.3} />
       </mesh>
@@ -112,7 +112,7 @@ function StaticMascot() {
         {/* Smile */}
         <path
           d="M27.8 40.5c2 1.7 6.4 1.7 8.4 0"
-          stroke="#ffffff"
+          stroke="#33384a"
           strokeWidth="2.4"
           strokeLinecap="round"
           fill="none"
