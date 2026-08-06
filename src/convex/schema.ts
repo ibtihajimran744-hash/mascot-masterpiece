@@ -32,12 +32,23 @@ const schema = defineSchema(
       role: v.optional(roleValidator), // role of the user. do not remove
     }).index("email", ["email"]), // index for the email. do not remove or modify
 
-    // add other tables here
-
-    // tableName: defineTable({
-    //   ...
-    //   // table fields
-    // }).index("by_field", ["field"])
+    // purchases records orders for catalog products. The checkout action
+    // (src/convex/payments.ts) inserts demo orders today; once a payment
+    // gateway (Paddle or another) is wired up, its webhook should insert
+    // pending/paid orders through purchases.recordPurchase.
+    purchases: defineTable({
+      userId: v.string(), // convex user id of the buyer
+      productSlug: v.string(), // product slug from src/lib/catalog.ts
+      productName: v.string(), // snapshot of the product name
+      amount: v.number(), // price in cents
+      currency: v.string(), // e.g. "usd"
+      status: v.union(
+        v.literal("demo"), // placed without a connected gateway
+        v.literal("pending"), // payment started
+        v.literal("paid"), // payment confirmed
+      ),
+      provider: v.string(), // "demo" | "paddle" | "stripe" | ...
+    }).index("by_user", ["userId"]),
   },
   {
     schemaValidation: false,
