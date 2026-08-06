@@ -14,7 +14,14 @@ export function BlobLogo({ className = "size-8" }: { className?: string }) {
           <stop offset="1" stopColor="#e6ebf3" />
         </radialGradient>
       </defs>
-      <circle cx="32" cy="33" r="20" fill={`url(#${bodyId})`} />
+      <circle
+        cx="32"
+        cy="33"
+        r="20"
+        fill={`url(#${bodyId})`}
+        stroke="rgba(112, 137, 178, 0.5)"
+        strokeWidth="1.5"
+      />
       <ellipse cx="25" cy="21" rx="5" ry="2.5" fill="#ffffff" opacity="0.9" />
     </svg>
   );

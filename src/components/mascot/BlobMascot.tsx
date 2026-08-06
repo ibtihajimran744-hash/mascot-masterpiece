@@ -7,14 +7,16 @@ function clamp(value: number, min: number, max: number): number {
 /**
  * The Achievo mascot — a plain white 3D sphere with a smiley face.
  *
- * Built with pure CSS/SVG (no WebGL) so the sphere body always renders:
- * a glossy radial-gradient sphere with a soft specular highlight, two dot
- * eyes and a small smile. It gently floats, and turns to look toward the
- * cursor from anywhere on the page — direction only, it never moves.
+ * Rendered as a single inline SVG (no WebGL, no CSS gradients on divs, no
+ * Tailwind arbitrary classes) so the sphere body can never fail to appear:
+ * the circle has an explicit visible edge, a shaded gradient, and a soft
+ * halo so it pops off the white page. It gently floats, and turns to look
+ * toward the cursor from anywhere on the page — direction only, it never
+ * moves from its spot.
  */
 export function BlobMascot({ className = "" }: { className?: string }) {
   const wrapRef = useRef<HTMLDivElement>(null);
-  const tiltRef = useRef<HTMLDivElement>(null);
+  const tiltRef = useRef<SVGSVGElement>(null);
   const pointer = useRef({ x: 0, y: 0 });
 
   // Track the cursor across the whole website and work out the direction
@@ -39,6 +41,10 @@ export function BlobMascot({ className = "" }: { className?: string }) {
 
   // Ease the tilt toward the pointer every frame, with a whisper of idle
   // sway so the face stays alive when the cursor is still.
+  // Sign conventions (CSS, +Y points down):
+  //   rotateY(+deg)  → face turns RIGHT  → use +x directly
+  //   rotateX(-deg)  → face turns DOWN   → use -y so the face looks down
+  //                    at a cursor below the mascot
   useEffect(() => {
     let raf = 0;
     const eased = { x: 0, y: 0 };
@@ -49,7 +55,7 @@ export function BlobMascot({ className = "" }: { className?: string }) {
       const tilt = tiltRef.current;
       if (tilt) {
         const ry = eased.x * 16 + Math.sin(t * 0.4) * 2;
-        const rx = eased.y * 14 + Math.sin(t * 0.3) * 1.5;
+        const rx = -eased.y * 14 + Math.sin(t * 0.3) * 1.5;
         tilt.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
       }
       raf = requestAnimationFrame(tick);
@@ -61,56 +67,105 @@ export function BlobMascot({ className = "" }: { className?: string }) {
   return (
     <div
       ref={wrapRef}
-      className={`relative h-full w-full [perspective:900px] ${className}`}
+      className={className}
+      style={{ position: "relative", overflow: "visible" }}
     >
-      <div className="absolute inset-0 flex items-center justify-center pb-[7%]">
-        <div
-          className="relative aspect-square h-[66%] max-h-[420px] [transform-style:preserve-3d]"
-          style={{ animation: "blob-float 5.5s ease-in-out infinite" }}
-        >
-          <div
-            ref={tiltRef}
-            className="h-full w-full [transform-style:preserve-3d] will-change-transform"
-          >
-            {/* Glossy white sphere body — the gradient guarantees a visible
-                silhouette even on a near-white page */}
-            <div
-              className="absolute inset-0 rounded-full shadow-[inset_-16px_-20px_40px_rgba(70,90,130,0.18),inset_10px_12px_30px_rgba(255,255,255,0.95)]"
-              style={{
-                background:
-                  "radial-gradient(circle at 33% 27%, #ffffff 0%, #fdfeff 22%, #f1f5fb 56%, #dce5f1 100%)",
-              }}
-            />
-            {/* Soft specular highlight */}
-            <div className="absolute left-[15%] top-[9%] h-[26%] w-[40%] rounded-full bg-white/95 blur-lg" />
-
-            {/* Face — two dot eyes and a small smile */}
-            <div className="absolute inset-0">
-              <span className="absolute left-[42%] top-[40%] size-[4.2%] -translate-x-1/2 rounded-full bg-[#23262f]" />
-              <span className="absolute left-[58%] top-[40%] size-[4.2%] -translate-x-1/2 rounded-full bg-[#23262f]" />
-              <svg
-                viewBox="0 0 100 60"
-                className="absolute left-1/2 top-[52%] h-[9%] w-[34%] -translate-x-1/2 overflow-visible"
-                fill="none"
-                aria-hidden
-              >
-                <path
-                  d="M14 14c14 13 58 13 72 0"
-                  stroke="#23262f"
-                  strokeWidth="7"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Soft ground shadow */}
+      {/* Soft contact shadow — stays on the ground while the sphere floats */}
       <div
         aria-hidden
-        className="pointer-events-none absolute bottom-[1%] left-1/2 h-4 w-[52%] -translate-x-1/2 rounded-[100%] bg-slate-900/15 blur-xl"
+        style={{
+          position: "absolute",
+          bottom: "1.5%",
+          left: "50%",
+          width: "52%",
+          height: "6%",
+          transform: "translateX(-50%)",
+          borderRadius: "100%",
+          background: "rgba(30, 41, 59, 0.14)",
+          filter: "blur(10px)",
+        }}
       />
+
+      {/* Floating layer */}
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          transformStyle: "preserve-3d",
+          animation: "blob-float 5.5s ease-in-out infinite",
+        }}
+      >
+        {/* Tilting sphere */}
+        <svg
+          ref={tiltRef}
+          viewBox="0 0 200 200"
+          role="img"
+          aria-label="Achievo — your AI study companion"
+          style={{
+            display: "block",
+            width: "100%",
+            height: "100%",
+            transformOrigin: "50% 50%",
+          }}
+        >
+          <defs>
+            <radialGradient id="ach-sphere" cx="33%" cy="30%" r="88%">
+              <stop offset="0%" stopColor="#ffffff" />
+              <stop offset="30%" stopColor="#f7faff" />
+              <stop offset="62%" stopColor="#e9eff9" />
+              <stop offset="85%" stopColor="#d6e0f2" />
+              <stop offset="100%" stopColor="#c6d4ec" />
+            </radialGradient>
+            <radialGradient id="ach-halo" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="rgba(150, 175, 230, 0.35)" />
+              <stop offset="62%" stopColor="rgba(150, 175, 230, 0.12)" />
+              <stop offset="100%" stopColor="rgba(150, 175, 230, 0)" />
+            </radialGradient>
+          </defs>
+
+          {/* Soft ambient glow so the white sphere pops off the page */}
+          <circle cx="100" cy="98" r="94" fill="url(#ach-halo)" />
+
+          {/* Sphere body — explicit edge stroke keeps the silhouette visible */}
+          <circle
+            cx="100"
+            cy="100"
+            r="78"
+            fill="url(#ach-sphere)"
+            stroke="rgba(112, 137, 178, 0.55)"
+            strokeWidth="2"
+          />
+
+          {/* Specular highlights */}
+          <ellipse
+            cx="71"
+            cy="57"
+            rx="25"
+            ry="13"
+            transform="rotate(-24 71 57)"
+            fill="rgba(255, 255, 255, 0.95)"
+          />
+          <ellipse
+            cx="137"
+            cy="90"
+            rx="5"
+            ry="9"
+            transform="rotate(38 137 90)"
+            fill="rgba(255, 255, 255, 0.6)"
+          />
+
+          {/* Face — two dot eyes and a small smile */}
+          <circle cx="79" cy="99" r="6" fill="#23262f" />
+          <circle cx="121" cy="99" r="6" fill="#23262f" />
+          <path
+            d="M 84 119 Q 100 134 116 119"
+            stroke="#23262f"
+            strokeWidth="5.5"
+            strokeLinecap="round"
+            fill="none"
+          />
+        </svg>
+      </div>
     </div>
   );
 }
