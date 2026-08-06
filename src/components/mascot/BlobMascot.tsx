@@ -5,8 +5,7 @@ import * as THREE from "three";
 
 type Pointer = RefObject<{ x: number; y: number }>;
 
-/** Small friendly smile — a slim white tube bent into a calm, understated arc.
- *  Slightly emissive so it glows softly through the translucent jelly. */
+/** Small friendly smile — a slim white tube bent into a calm, understated arc. */
 function Smile() {
   const geometry = useMemo(() => {
     const curve = new THREE.CatmullRomCurve3([
@@ -16,64 +15,23 @@ function Smile() {
       new THREE.Vector3(0.07, -0.1, 0.92),
       new THREE.Vector3(0.14, -0.04, 0.9),
     ]);
-    return new THREE.TubeGeometry(curve, 24, 0.014, 10, false);
+    return new THREE.TubeGeometry(curve, 24, 0.016, 10, false);
   }, []);
   return (
     <mesh geometry={geometry}>
       <meshStandardMaterial
         color="#ffffff"
         emissive="#ffffff"
-        emissiveIntensity={0.4}
+        emissiveIntensity={0.35}
         roughness={0.15}
       />
     </mesh>
   );
 }
 
-/**
- * Droplet silhouette — a single smooth, sculpted surface. Rounded and full in
- * the lower mass, tapering to a soft apex above, with faint organic
- * asymmetry so the form feels crafted rather than geometric. Abstract and
- * calm — no hair, ears, or limbs.
- */
-function buildDropletGeometry(): THREE.BufferGeometry {
-  const geometry = new THREE.SphereGeometry(1, 128, 128);
-  const position = geometry.attributes.position as THREE.BufferAttribute;
-  const v = new THREE.Vector3();
-
-  for (let i = 0; i < position.count; i++) {
-    v.fromBufferAttribute(position, i);
-    // Profile parameter: 0 at the base, 1 at the apex.
-    const t = (v.y + 1) / 2;
-
-    // Full rounded base, gentle lower "belly", smooth taper to the apex.
-    const base = 0.9 + 0.1 * Math.pow(1 - t, 1.4);
-    const belly = 0.04 * Math.exp(-Math.pow((t - 0.1) / 0.13, 2));
-    let radius = base + belly;
-
-    // Faint organic surface noise — keeps it soft, never mechanical.
-    const noise =
-      Math.sin(v.x * 3.8 + 1.7) *
-        Math.cos(v.y * 3.1 + 0.6) *
-        Math.sin(v.z * 4.6 + 2.2) +
-      0.5 * Math.sin(v.y * 5.2 + 3.1);
-    radius *= 1 + noise * 0.02;
-
-    // Subtle left-right fullness so the silhouette is unique.
-    radius *= 1 + 0.016 * Math.sin(v.x * 2.1);
-
-    v.multiplyScalar(radius);
-    position.setXYZ(i, v.x, v.y, v.z);
-  }
-
-  position.needsUpdate = true;
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
 function Blob({ pointer }: { pointer: Pointer }) {
   const group = useRef<THREE.Group>(null);
-  const geometry = useMemo(() => buildDropletGeometry(), []);
+  const geometry = useMemo(() => new THREE.SphereGeometry(1, 128, 128), []);
 
   useFrame((state) => {
     const t = state.clock.elapsedTime;
@@ -85,7 +43,7 @@ function Blob({ pointer }: { pointer: Pointer }) {
     // Calm, deliberate lean toward the pointer.
     g.rotation.y = THREE.MathUtils.lerp(
       g.rotation.y,
-      px * 0.24 + Math.sin(t * 0.26) * 0.1,
+      px * 0.24 + Math.sin(t * 0.26) * 0.08,
       0.04,
     );
     g.rotation.x = THREE.MathUtils.lerp(
@@ -97,11 +55,12 @@ function Blob({ pointer }: { pointer: Pointer }) {
 
     // Barely-there jelly breathing.
     const breathe = Math.sin(t * 1.3);
-    g.scale.set(1.05 + breathe * 0.008, 1 + breathe * 0.014, 0.92 + breathe * 0.008);
+    g.scale.set(1.04 + breathe * 0.006, 1 + breathe * 0.012, 0.94 + breathe * 0.006);
   });
 
   return (
     <group ref={group}>
+      {/* Pure white jelly sphere */}
       <mesh geometry={geometry}>
         <MeshTransmissionMaterial
           samples={8}
@@ -118,7 +77,7 @@ function Blob({ pointer }: { pointer: Pointer }) {
           attenuationDistance={4.2}
           attenuationColor="#f1f4ff"
           color="#ffffff"
-          iridescence={0.4}
+          iridescence={0.35}
           iridescenceIOR={1.35}
           iridescenceThicknessRange={[100, 420]}
           clearcoat={1}
@@ -127,7 +86,7 @@ function Blob({ pointer }: { pointer: Pointer }) {
       </mesh>
 
       {/* Soft inner core — subtle volumetric depth. */}
-      <mesh position={[0, -0.18, 0.08]} scale={0.48}>
+      <mesh position={[0, -0.15, 0.1]} scale={0.5}>
         <sphereGeometry args={[1, 48, 48]} />
         <meshStandardMaterial
           color="#e6edff"
@@ -135,26 +94,26 @@ function Blob({ pointer }: { pointer: Pointer }) {
           emissiveIntensity={0.22}
           roughness={0.6}
           transparent
-          opacity={0.45}
+          opacity={0.4}
         />
       </mesh>
 
-      {/* Tiny minimalist eyes — calm, slightly above centre */}
-      <mesh position={[-0.22, 0.22, 0.83]} scale={[1, 1.15, 0.6]}>
-        <sphereGeometry args={[0.055, 32, 32]} />
+      {/* Two minimalist dot eyes */}
+      <mesh position={[-0.22, 0.22, 0.84]} scale={[1, 1.1, 0.6]}>
+        <sphereGeometry args={[0.06, 32, 32]} />
         <meshStandardMaterial color="#2b2e3b" roughness={0.25} />
       </mesh>
-      <mesh position={[0.22, 0.22, 0.83]} scale={[1, 1.15, 0.6]}>
-        <sphereGeometry args={[0.055, 32, 32]} />
+      <mesh position={[0.22, 0.22, 0.84]} scale={[1, 1.1, 0.6]}>
+        <sphereGeometry args={[0.06, 32, 32]} />
         <meshStandardMaterial color="#2b2e3b" roughness={0.25} />
       </mesh>
 
       {/* Single quiet sparkle per eye */}
-      <mesh position={[-0.185, 0.26, 0.86]} scale={[0.7, 0.7, 0.5]}>
+      <mesh position={[-0.185, 0.26, 0.87]} scale={[0.7, 0.7, 0.5]}>
         <sphereGeometry args={[0.016, 16, 16]} />
         <meshBasicMaterial color="#ffffff" />
       </mesh>
-      <mesh position={[0.255, 0.26, 0.86]} scale={[0.7, 0.7, 0.5]}>
+      <mesh position={[0.255, 0.26, 0.87]} scale={[0.7, 0.7, 0.5]}>
         <sphereGeometry args={[0.016, 16, 16]} />
         <meshBasicMaterial color="#ffffff" />
       </mesh>
@@ -225,17 +184,14 @@ function StaticMascot() {
         </defs>
         {/* Soft inner core for depth */}
         <ellipse cx="32" cy="36" rx="15" ry="12" fill="url(#staticMascotCore)" />
-        {/* Droplet body */}
-        <path
-          d="M32 9 C 39.5 9 48 20.5 48 33 A 16 16 0 1 1 16 33 C 16 20.5 24.5 9 32 9 Z"
-          fill="url(#staticMascotG)"
-        />
+        {/* Simple sphere body */}
+        <circle cx="32" cy="34" r="19" fill="url(#staticMascotG)" />
         {/* Blue underside glow — a hint of the brand colour */}
-        <ellipse cx="32" cy="47.5" rx="14" ry="4.5" fill="#c6d6f6" opacity="0.5" />
-        <ellipse cx="24" cy="15" rx="5.5" ry="3" fill="#ffffff" opacity="0.9" />
+        <ellipse cx="32" cy="47" rx="13" ry="4" fill="#c6d6f6" opacity="0.5" />
+        <ellipse cx="24" cy="21" rx="5.5" ry="3" fill="#ffffff" opacity="0.9" />
         {/* Small friendly smile — white with a soft shadow so it reads */}
         <path
-          d="M28.6 37.4c2 1.6 4.8 1.6 6.8 0"
+          d="M28.6 40c2 1.5 4.8 1.5 6.8 0"
           stroke="#9fb4e0"
           strokeWidth="2.2"
           strokeLinecap="round"
@@ -243,28 +199,27 @@ function StaticMascot() {
           opacity="0.8"
         />
         <path
-          d="M28.6 37.4c2 1.6 4.8 1.6 6.8 0"
+          d="M28.6 40c2 1.5 4.8 1.5 6.8 0"
           stroke="#ffffff"
           strokeWidth="1.5"
           strokeLinecap="round"
           fill="none"
         />
-        {/* Tiny minimalist eyes with a quiet sparkle */}
-        <ellipse cx="27.2" cy="30.5" rx="1.6" ry="1.9" fill="#2b2e3b" />
-        <ellipse cx="36.8" cy="30.5" rx="1.6" ry="1.9" fill="#2b2e3b" />
-        <circle cx="27.8" cy="29.7" r="0.55" fill="#ffffff" />
-        <circle cx="37.4" cy="29.7" r="0.55" fill="#ffffff" />
+        {/* Two minimalist dot eyes with a quiet sparkle */}
+        <ellipse cx="27.2" cy="33" rx="1.7" ry="2" fill="#2b2e3b" />
+        <ellipse cx="36.8" cy="33" rx="1.7" ry="2" fill="#2b2e3b" />
+        <circle cx="27.8" cy="32.2" r="0.6" fill="#ffffff" />
+        <circle cx="37.4" cy="32.2" r="0.6" fill="#ffffff" />
       </svg>
     </div>
   );
 }
 
 /**
- * The Achievo mascot — an abstract AI entity. A translucent white jelly
- * droplet with a smooth, unique silhouette, tiny minimalist eyes and a small
- * friendly smile. It floats calmly, leans gently toward the pointer, and
- * glows with a subtle blue rim. Falls back to a static SVG when WebGL is
- * unavailable.
+ * The Achievo mascot — a simple translucent white jelly sphere with two
+ * minimalist dot eyes and a small friendly smile. It floats calmly, leans
+ * gently toward the pointer, and glows with a subtle blue rim. Falls back to
+ * a static SVG when WebGL is unavailable.
  */
 export function BlobMascot({ className = "" }: { className?: string }) {
   const pointer = useRef({ x: 0, y: 0 });
