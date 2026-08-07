@@ -1,5 +1,5 @@
 /**
- * Public content for Achievo — leaderboards, schools, competitions, blog,
+ * Public content for Zorbi — leaderboards, schools, competitions, blog,
  * pricing and FAQs. Deterministic (seeded) generation keeps the demo data
  * stable between reloads while giving the site real depth.
  */
@@ -93,7 +93,7 @@ export const SCHOOLS: School[] = [
     ],
     announcements: [
       "New AI Study Lab now open to Grades 11–12",
-      "Semester exams begin March 2 — revision schedules are live in Achievo",
+      "Semester exams begin March 2 — revision schedules are live in Zorbi",
     ],
     featuredStudents: [
       { name: "Aarav Sharma", xp: 48210, level: 96 },
@@ -172,7 +172,7 @@ export const SCHOOLS: School[] = [
     ],
     gallery: ["#e3e9f4", "#eef1f8", "#dce6f4", "#e8edf6", "#e1e8f3", "#eef2f9"],
     description:
-      "A neighbourhood public school with an outsized robotics and science record. Riverview uses Achievo across every AP classroom, and its weekly review circles are the most active in the state.",
+      "A neighbourhood public school with an outsized robotics and science record. Riverview uses Zorbi across every AP classroom, and its weekly review circles are the most active in the state.",
     joinedYear: 2019,
   },
   {
@@ -207,7 +207,7 @@ export const SCHOOLS: School[] = [
     ],
     gallery: ["#e5eaf4", "#dde5f3", "#eef1f8", "#e2e9f5", "#dae3f2", "#e9edf7"],
     description:
-      "Kingsbridge is a selective grammar with a quiet, disciplined culture. It runs the capital's largest reading programme, and its sixth form uses Achievo to coach younger students through mock exams.",
+      "Kingsbridge is a selective grammar with a quiet, disciplined culture. It runs the capital's largest reading programme, and its sixth form uses Zorbi to coach younger students through mock exams.",
     joinedYear: 2017,
   },
   {
@@ -233,7 +233,7 @@ export const SCHOOLS: School[] = [
       { name: "Science Fair Sprint", status: "Upcoming" },
     ],
     announcements: [
-      "IGCSE coursework deadline — submit via Achievo uploads",
+      "IGCSE coursework deadline — submit via Zorbi uploads",
       "Sustainability week starts Monday",
     ],
     featuredStudents: [
@@ -347,7 +347,7 @@ export const SCHOOLS: School[] = [
     ],
     gallery: ["#e4eaf5", "#eef1f8", "#dfe7f4", "#e6ecf6", "#dde6f3", "#eaEef7"],
     description:
-      "Harborview is a community charter with a nationally recognised coding and music programme. Its teachers use Achievo to keep every student visible, whatever their starting point.",
+      "Harborview is a community charter with a nationally recognised coding and music programme. Its teachers use Zorbi to keep every student visible, whatever their starting point.",
     joinedYear: 2022,
   },
   {
@@ -514,7 +514,7 @@ export const COMPETITIONS: Competition[] = [
     scope: "Schools",
     status: "Live",
     timeMs: 1000 * 60 * 60 * 53,
-    reward: "Championship trophy + 3 months of Achievo Pro for every participant",
+    reward: "Championship trophy + 3 months of Zorbi Pro for every participant",
     participants: 420,
     region: "National",
     teams: [
@@ -546,7 +546,7 @@ export const COMPETITIONS: Competition[] = [
     scope: "Schools",
     status: "Live",
     timeMs: 1000 * 60 * 60 * 118,
-    reward: "Championship trophy + a feature story on the Achievo blog",
+    reward: "Championship trophy + a feature story on the Zorbi blog",
     participants: 512,
     region: "Worldwide",
     teams: [
@@ -562,7 +562,7 @@ export const COMPETITIONS: Competition[] = [
     scope: "Schools",
     status: "Upcoming",
     timeMs: 1000 * 60 * 60 * 24 * 12,
-    reward: "Prototype funding + a lab day with the Achievo science team",
+    reward: "Prototype funding + a lab day with the Zorbi science team",
     participants: 96,
     region: "Regional",
     teams: [
@@ -683,7 +683,7 @@ export const BLOG_POSTS: BlogPost[] = [
         heading: "The practical version",
         paragraphs: [
           "You don't need an app to start. After a study session, review the material the next day, then three days later, then a week later, then a month later. Each review should be an active recall test — cover the notes and try to reproduce the idea — not a re-read.",
-          "Achievo's AI tutor can automate this for you — ask it to quiz you on what you studied, and it will generate daily review questions based on what you last practised.",
+          "Zorbi's AI tutor can automate this for you — ask it to quiz you on what you studied, and it will generate daily review questions based on what you last practised.",
         ],
       },
     ],
@@ -709,18 +709,18 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         heading: "Make the streak easy to keep",
         paragraphs: [
-          "Set the bar embarrassingly low: one question, one page, one flashcard. The streak keeps you showing up, and showing up is what compounds. Achievo's daily check-ins are designed around this — a gentle nudge at the moment you usually study, never a guilt trip.",
+          "Set the bar embarrassingly low: one question, one page, one flashcard. The streak keeps you showing up, and showing up is what compounds. Zorbi's daily check-ins are designed around this — a gentle nudge at the moment you usually study, never a guilt trip.",
         ],
       },
     ],
   },
   {
-    slug: "achievo-2-0-leaderboards-schools-competitions",
-    title: "Achievo 2.0: leaderboards, schools and competitions",
+    slug: "zorbi-2-0-leaderboards-schools-competitions",
+    title: "Zorbi 2.0: leaderboards, schools and competitions",
     excerpt:
       "The biggest update yet — public rankings, school profiles, and live academic competitions.",
     category: "Product Update",
-    author: "The Achievo Team",
+    author: "The Zorbi Team",
     role: "Product",
     date: "2026-06-12",
     readTime: "7 min read",
@@ -728,7 +728,7 @@ export const BLOG_POSTS: BlogPost[] = [
     sections: [
       {
         paragraphs: [
-          "Today we're shipping the largest update in Achievo's history. Learning on Achievo was always personal; now it's communal too. Students can explore public leaderboards — global, national, city, school and class — without even signing in.",
+          "Today we're shipping the largest update in Zorbi's history. Learning on Zorbi was always personal; now it's communal too. Students can explore public leaderboards — global, national, city, school and class — without even signing in.",
         ],
       },
       {
@@ -767,7 +767,7 @@ export const BLOG_POSTS: BlogPost[] = [
         heading: "A plan that works",
         paragraphs: [
           "Map every subject onto the days before each exam, starting from the end and working backwards. Allocate harder subjects to your peak hours. Build in one rest day per week — it's not a reward, it's part of the method.",
-          "In each session, alternate between active recall (testing yourself) and practice (past papers). Achievo's exam countdown coaching can pace this for you, day by day, right down to the night before.",
+          "In each session, alternate between active recall (testing yourself) and practice (past papers). Zorbi's exam countdown coaching can pace this for you, day by day, right down to the night before.",
         ],
       },
     ],
@@ -793,7 +793,7 @@ export const BLOG_POSTS: BlogPost[] = [
         heading: "Designed to be earned, not gamed",
         paragraphs: [
           "You earn XP for actions that genuinely help you learn — completing review sessions, answering practice questions, teaching a concept to a classmate, keeping a streak. The system deliberately avoids rewarding raw time, so there's no incentive to leave the app open.",
-          "Levels and achievements exist to give your effort a shape. But the real product is the streak of days you show up, which is why every leaderboard on Achievo starts with consistency, not just points.",
+          "Levels and achievements exist to give your effort a shape. But the real product is the streak of days you show up, which is why every leaderboard on Zorbi starts with consistency, not just points.",
         ],
       },
     ],
@@ -840,9 +840,9 @@ export const PRICING_PLANS: PricingPlan[] = [
     price: "$12",
     period: "/month",
     description:
-      "The full Achievo Companion. Unlimited AI tutoring, adaptive plans, and every gamified feature unlocked.",
+      "The full Zorbi Companion. Unlimited AI tutoring, adaptive plans, and every gamified feature unlocked.",
     cta: "Start Pro",
-    href: "/catalog/achievo-companion",
+    href: "/catalog/zorbi-companion",
     highlighted: true,
     features: [
       "Unlimited AI tutor conversations",
@@ -850,7 +850,7 @@ export const PRICING_PLANS: PricingPlan[] = [
       "Adaptive study plans for any subject",
       "Daily review questions and spaced reminders",
       "Compete in all competitions and win rewards",
-      "Priority support from the Achievo team",
+      "Priority support from the Zorbi team",
     ],
   },
   {
@@ -912,14 +912,14 @@ export const FAQS: Faq[] = [
       "Yes. Your uploaded documents are only used to answer your own questions. They're never used to train shared models, and you can delete any document — and your whole account — at any time.",
   },
   {
-    question: "Do I need to pay to use Achievo?",
+    question: "Do I need to pay to use Zorbi?",
     answer:
       "No. The free Student plan includes daily AI tutor chats, training on up to five documents, and full access to streaks, XP and public leaderboards. Student Pro removes the limits for $12 a month.",
   },
   {
     question: "Can my school join even if we're not a private school?",
     answer:
-      "Absolutely. Public, charter, private and international schools all use Achievo. The School plan is designed around what teachers actually need — accounts, classes, resources and analytics — regardless of institution type.",
+      "Absolutely. Public, charter, private and international schools all use Zorbi. The School plan is designed around what teachers actually need — accounts, classes, resources and analytics — regardless of institution type.",
   },
   {
     question: "How do competitions and rankings work?",
@@ -927,9 +927,9 @@ export const FAQS: Faq[] = [
       "Schools and classes compete in timed academic challenges with live scores and rewards. Rankings run on weekly and monthly cycles across global, country, city, school and class levels, based on XP, consistency, achievements and participation.",
   },
   {
-    question: "What devices does Achievo work on?",
+    question: "What devices does Zorbi work on?",
     answer:
-      "Achievo runs in any modern browser on desktop, tablet and phone. There's nothing to install — your streaks, documents and progress follow your account across devices.",
+      "Zorbi runs in any modern browser on desktop, tablet and phone. There's nothing to install — your streaks, documents and progress follow your account across devices.",
   },
 ];
 

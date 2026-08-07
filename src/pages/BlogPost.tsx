@@ -110,7 +110,7 @@ export default function BlogPost() {
               Put it into practice today.
             </h2>
             <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-muted-foreground">
-              Achievo turns every technique on this blog into a daily routine —
+              Zorbi turns every technique on this blog into a daily routine —
               with a tutor that knows your material.
             </p>
             <Link to="/auth" className="mt-7 inline-block">

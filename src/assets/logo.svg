@@ -1,6 +1,6 @@
 <svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <radialGradient id="achievoBlob" cx="0.34" cy="0.28" r="0.85">
+    <radialGradient id="zorbiBlob" cx="0.34" cy="0.28" r="0.85">
       <stop offset="0" stop-color="#ffffff" />
       <stop offset="0.55" stop-color="#f4f4f5" />
       <stop offset="1" stop-color="#dcdcdf" />
@@ -8,7 +8,7 @@
   </defs>
   <path
     d="M32.8 5.2c6.1-.6 12.2 3 14.6 8.5 2.3 5.3 1.1 11.9-3 16.4-3.9 4.3-10.1 6.4-15.7 5.1-5.7-1.3-9.9-6.5-10.3-12.3-.4-6.1 2.7-12.4 8.1-15.2 1.9-1 4.2-1.8 6.3-2.5z"
-    fill="url(#achievoBlob)"
+    fill="url(#zorbiBlob)"
   />
   <ellipse cx="26" cy="25.5" rx="2.6" ry="3.2" fill="#18181b" />
   <ellipse cx="38.5" cy="25.5" rx="2.6" ry="3.2" fill="#18181b" />

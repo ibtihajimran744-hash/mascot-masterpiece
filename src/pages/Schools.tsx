@@ -74,7 +74,7 @@ export default function Schools() {
     <PageShell>
       <PageHero
         eyebrow="Schools directory"
-        title="Discover the schools learning with Achievo."
+        title="Discover the schools learning with Zorbi."
         description="Explore public school profiles — stats, achievements, competitions and featured students — and find the schools leading their cities, countries and boards."
       >
         <Link to="/contact">
@@ -246,7 +246,7 @@ export default function Schools() {
             </h2>
             <p className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
               Try widening your search, or clear the filters to see every
-              school on Achievo.
+              school on Zorbi.
             </p>
             {activeFilters && (
               <button

@@ -4,7 +4,7 @@ import { v } from "convex/values";
 import { action } from "./_generated/server";
 
 /**
- * Achievo AI chat.
+ * Zorbi AI chat.
  *
  * This is the single seam where the AI companion's brain plugs in. It sends
  * the conversation history to an LLM and returns the assistant's reply.
@@ -32,7 +32,7 @@ import { action } from "./_generated/server";
  * the UI never breaks.
  */
 
-const SYSTEM_PROMPT = `You are Achievo, the friendly AI study companion for a learning app used by students and schools.
+const SYSTEM_PROMPT = `You are Zorbi, the friendly AI study companion for a learning app used by students and schools.
 
 How to talk:
 - Be warm, encouraging, and genuinely helpful — like a smart older friend who loves teaching.
@@ -45,7 +45,7 @@ How to talk:
 Never:
 - Claim you can access, read, or are "trained on" the user's uploaded notes or documents. You answer from your general knowledge.
 - Mention uploading files, training on notes, citations, or source documents.
-- Pretend to be a human. If asked, say you're Achievo, an AI companion.`;
+- Pretend to be a human. If asked, say you're Zorbi, an AI companion.`;
 
 export const chat = action({
   args: {
@@ -63,7 +63,7 @@ export const chat = action({
       return {
         ok: false,
         reply:
-          "Achievo's AI isn't connected yet — add an API key (`DEEPSEEK_API_KEY`) in the project's Keys tab, and I'll be able to chat with you for real.",
+          "Zorbi's AI isn't connected yet — add an API key (`DEEPSEEK_API_KEY`) in the project's Keys tab, and I'll be able to chat with you for real.",
       };
     }
 
@@ -113,7 +113,7 @@ export const chat = action({
       if (!response.ok) {
         const detail = await response.text();
         console.error(
-          `[achievo-chat] LLM error ${response.status}: ${detail.slice(0, 300)}`,
+          `[zorbi-chat] LLM error ${response.status}: ${detail.slice(0, 300)}`,
         );
         const snippet = detail.slice(0, 160).replace(/\n+/g, " ");
         return {
@@ -131,7 +131,7 @@ export const chat = action({
         ? { ok: true, reply }
         : { ok: false, reply: "I came back empty-handed — try rephrasing that?" };
     } catch (error) {
-      console.error("[achievo-chat] request failed", error);
+      console.error("[zorbi-chat] request failed", error);
       return {
         ok: false,
         reply:

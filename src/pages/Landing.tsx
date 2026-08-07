@@ -138,7 +138,7 @@ export default function Landing() {
             transition={{ delay: 0.16 }}
             className="mx-auto mt-6 max-w-xl text-pretty text-base leading-7 text-muted-foreground sm:text-lg"
           >
-            Achievo is your AI study companion. Chat with a friendly AI about
+            Zorbi is your AI study companion. Chat with a friendly AI about
             anything you're learning, earn XP, keep streaks — and grow
             alongside your school and classmates.
           </motion.p>
@@ -236,7 +236,7 @@ export default function Landing() {
       </section>
 
       {/* ------------------------------------------------------------ */}
-      {/* Why Achievo                                                    */}
+      {/* Why Zorbi                                                    */}
       {/* ------------------------------------------------------------ */}
       <section className="mx-auto max-w-6xl px-5 py-24 sm:px-8 sm:py-32">
         <motion.div
@@ -247,9 +247,9 @@ export default function Landing() {
         >
           <motion.div variants={fadeUp} className="max-w-xl">
             <SectionHeading
-              eyebrow="Why Achievo"
+              eyebrow="Why Zorbi"
               title="A study companion, not another app to ignore."
-              description="Most study apps hand you a library and leave. Achievo stays — guiding each session, celebrating progress, and keeping you accountable without ever being pushy."
+              description="Most study apps hand you a library and leave. Zorbi stays — guiding each session, celebrating progress, and keeping you accountable without ever being pushy."
             />
           </motion.div>
           <div className="mt-14 grid gap-px overflow-hidden rounded-2xl border border-border/80 bg-border/60 sm:grid-cols-3">
@@ -292,7 +292,7 @@ export default function Landing() {
               <SectionHeading
                 eyebrow="AI Tutor"
                 title="An AI tutor that explains things your way."
-                description="Ask anything, in plain language. Achievo breaks down tough concepts, quizzes you, and adapts to how you learn — no setup required."
+                description="Ask anything, in plain language. Zorbi breaks down tough concepts, quizzes you, and adapts to how you learn — no setup required."
               />
             </motion.div>
             <motion.div
@@ -335,7 +335,7 @@ export default function Landing() {
                 </span>
                 <div>
                   <p className="text-sm font-semibold tracking-tight">
-                    Achievo
+                    Zorbi
                   </p>
                   <p className="text-[11px] text-muted-foreground">
                     Always here when you need it
@@ -656,7 +656,7 @@ export default function Landing() {
                     {plan.note}
                   </p>
                   <div className="mt-6 flex-1" />
-                  <Link to={plan.name === "School" ? "/pricing" : plan.highlighted ? "/catalog/achievo-companion" : "/auth"}>
+                  <Link to={plan.name === "School" ? "/pricing" : plan.highlighted ? "/catalog/zorbi-companion" : "/auth"}>
                     <Button
                       className={`w-full cursor-pointer ${
                         plan.highlighted

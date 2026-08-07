@@ -33,15 +33,15 @@ const inquiryCards = [
     title: "Student support",
     description:
       "Questions about your account, streaks, or your AI tutor? We'll help you get back to studying.",
-    email: "support@achievo.example",
+    email: "support@zorbi.example",
     action: "Email support",
   },
   {
     icon: Building2,
     title: "Schools & districts",
     description:
-      "Ready to bring Achievo to your school? A member of our schools team will reach out within a day.",
-    email: "schools@achievo.example",
+      "Ready to bring Zorbi to your school? A member of our schools team will reach out within a day.",
+    email: "schools@zorbi.example",
     action: "Talk to sales",
   },
   {
@@ -49,7 +49,7 @@ const inquiryCards = [
     title: "Press & partnerships",
     description:
       "Stories, research collaborations, or integration partnerships — we'd love to hear from you.",
-    email: "press@achievo.example",
+    email: "press@zorbi.example",
     action: "Email the team",
   },
 ];

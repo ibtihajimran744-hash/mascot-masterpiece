@@ -5,7 +5,7 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 /**
- * The Achievo mascot — a plain white 3D sphere with a smiley face.
+ * The Zorbi mascot — a plain white 3D sphere with a smiley face.
  *
  * Rendered as a single inline SVG (no WebGL, no CSS gradients on divs, no
  * Tailwind arbitrary classes) so the sphere body can never fail to appear:
@@ -24,16 +24,24 @@ export function BlobMascot({ className = "" }: { className?: string }) {
   // pointer wherever the mascot appears and wherever the cursor happens
   // to be.
   useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const onMove = (event: MouseEvent) => {
       const el = wrapRef.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
-      const dx = event.clientX - cx;
-      const dy = event.clientY - cy;
-      pointer.current.x = clamp(dx / (window.innerWidth / 2), -1, 1);
-      pointer.current.y = clamp(dy / (window.innerHeight / 2), -1, 1);
+      const nx = clamp((event.clientX - cx) / (window.innerWidth / 2), -1, 1);
+      const ny = clamp((event.clientY - cy) / (window.innerHeight / 2), -1, 1);
+      // Skip redundant updates — the easing loop reuses the last value.
+      if (
+        Math.abs(nx - pointer.current.x) < 0.001 &&
+        Math.abs(ny - pointer.current.y) < 0.001
+      ) {
+        return;
+      }
+      pointer.current.x = nx;
+      pointer.current.y = ny;
     };
     window.addEventListener("mousemove", onMove, { passive: true });
     return () => window.removeEventListener("mousemove", onMove);
@@ -46,17 +54,21 @@ export function BlobMascot({ className = "" }: { className?: string }) {
   //   rotateX(-deg)  → face turns DOWN   → use -y so the face looks down
   //                    at a cursor below the mascot
   useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let raf = 0;
     const eased = { x: 0, y: 0 };
     const tick = (time: number) => {
-      const t = time / 1000;
-      eased.x += (pointer.current.x - eased.x) * 0.08;
-      eased.y += (pointer.current.y - eased.y) * 0.08;
-      const tilt = tiltRef.current;
-      if (tilt) {
-        const ry = eased.x * 16 + Math.sin(t * 0.4) * 2;
-        const rx = -eased.y * 14 + Math.sin(t * 0.3) * 1.5;
-        tilt.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+      // Skip all per-frame work while the tab is hidden.
+      if (!document.hidden) {
+        const t = time / 1000;
+        eased.x += (pointer.current.x - eased.x) * 0.08;
+        eased.y += (pointer.current.y - eased.y) * 0.08;
+        const tilt = tiltRef.current;
+        if (tilt) {
+          const ry = eased.x * 16 + Math.sin(t * 0.4) * 2;
+          const rx = -eased.y * 14 + Math.sin(t * 0.3) * 1.5;
+          tilt.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+        }
       }
       raf = requestAnimationFrame(tick);
     };
@@ -100,12 +112,13 @@ export function BlobMascot({ className = "" }: { className?: string }) {
           ref={tiltRef}
           viewBox="0 0 200 200"
           role="img"
-          aria-label="Achievo — your AI study companion"
+          aria-label="Zorbi — your AI study companion"
           style={{
             display: "block",
             width: "100%",
             height: "100%",
             transformOrigin: "50% 50%",
+            willChange: "transform",
           }}
         >
           <defs>

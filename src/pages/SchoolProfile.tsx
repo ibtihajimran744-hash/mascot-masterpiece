@@ -43,7 +43,7 @@ export default function SchoolProfile() {
           </h1>
           <p className="mt-3 max-w-md text-sm leading-6 text-muted-foreground">
             This school profile doesn't exist or has been removed. Browse the
-            directory to find schools learning with Achievo.
+            directory to find schools learning with Zorbi.
           </p>
           <Link to="/schools" className="mt-8">
             <Button className="cursor-pointer px-7">

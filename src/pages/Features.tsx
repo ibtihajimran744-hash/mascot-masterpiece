@@ -136,7 +136,7 @@ export default function Features() {
       <PageHero
         eyebrow="Features"
         title="Everything you need to study smarter."
-        description="From a friendly AI tutor to XP, streaks, and school-wide rankings — Achievo turns scattered study sessions into visible, compounding progress."
+        description="From a friendly AI tutor to XP, streaks, and school-wide rankings — Zorbi turns scattered study sessions into visible, compounding progress."
       >
         <Link to={"/auth"}>
           <Button className="cursor-pointer px-7">
@@ -206,9 +206,9 @@ export default function Features() {
           >
             <motion.div variants={fadeUp}>
               <SectionHeading
-                eyebrow="The heart of Achievo"
+                eyebrow="The heart of Zorbi"
                 title="A companion that explains things your way."
-                description="Most study tools leave you to figure things out alone. Achievo's companion answers any question in plain language, quizzes you, and builds study plans around how you learn — whenever you need it."
+                description="Most study tools leave you to figure things out alone. Zorbi's companion answers any question in plain language, quizzes you, and builds study plans around how you learn — whenever you need it."
               />
             </motion.div>
             <motion.div
@@ -229,7 +229,7 @@ export default function Features() {
             <motion.div variants={fadeUp} className="mt-9">
               <Link to="/tutor">
                 <Button className="cursor-pointer px-7">
-                  Try the AI Tutor
+                  Meet your AI companion
                   <ArrowRight className="ml-2 size-4" />
                 </Button>
               </Link>
@@ -310,7 +310,7 @@ export default function Features() {
           >
             <div className="max-w-xl">
               <h3 className="text-xl font-bold tracking-tight">
-                Bring your school onto Achievo
+                Bring your school onto Zorbi
               </h3>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">
                 We'll set up your school, onboard your teachers, and help you

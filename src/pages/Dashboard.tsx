@@ -86,7 +86,7 @@ export default function Dashboard() {
             </h2>
             <p className="mt-3 max-w-sm text-sm leading-6 text-muted-foreground">
               Browse the catalog and enroll in your first program — or start the
-              Achievo Companion membership.
+              Zorbi Companion membership.
             </p>
             <Link to="/catalog" className="mt-8">
               <Button className="cursor-pointer">

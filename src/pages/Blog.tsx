@@ -15,7 +15,7 @@ export default function Blog() {
       <PageHero
         eyebrow="Blog"
         title="Learn how to learn."
-        description="Evidence-based study techniques, AI study tips, and the latest from the Achievo team — written for students, teachers, and lifelong learners."
+        description="Evidence-based study techniques, AI study tips, and the latest from the Zorbi team — written for students, teachers, and lifelong learners."
       />
 
       <section className="mx-auto max-w-6xl px-5 pb-24 sm:px-8">
@@ -127,7 +127,7 @@ export default function Blog() {
             Prefer to learn by doing?
           </h2>
           <p className="max-w-md text-sm leading-6 text-muted-foreground">
-            The blog is the theory. Achievo is the practice — upload a note and
+            The blog is the theory. Zorbi is the practice — upload a note and
             put these techniques to work today.
           </p>
           <Link to="/auth">

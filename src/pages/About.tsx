@@ -45,7 +45,7 @@ const milestones = [
     year: "2023",
     title: "The idea",
     description:
-      "Achievo began as a study-coaching prototype: an AI that could talk with students like a patient, knowledgeable friend — answering any question, at any hour.",
+      "Zorbi began as a study-coaching prototype: an AI that could talk with students like a patient, knowledgeable friend — answering any question, at any hour.",
   },
   {
     year: "2024",
@@ -68,7 +68,7 @@ const milestones = [
 ];
 
 const stats = [
-  { value: "1.2M+", label: "students learning with Achievo" },
+  { value: "1.2M+", label: "students learning with Zorbi" },
   { value: "2,400+", label: "schools on the platform" },
   { value: "30", label: "countries, and growing" },
   { value: "340M", label: "XP earned by the community" },
@@ -78,9 +78,9 @@ export default function About() {
   return (
     <PageShell>
       <PageHero
-        eyebrow="About Achievo"
+        eyebrow="About Zorbi"
         title="Making learning engaging, personalized, and rewarding."
-        description="Achievo is an AI-powered learning ecosystem for students, schools, and educators. We believe the student who shows up every day beats the one who crams — and we build software that makes showing up feel good."
+        description="Zorbi is an AI-powered learning ecosystem for students, schools, and educators. We believe the student who shows up every day beats the one who crams — and we build software that makes showing up feel good."
       />
 
       {/* Mascot + mission */}
@@ -118,7 +118,7 @@ export default function About() {
                 clear picture of whether they're actually improving.
               </p>
               <p>
-                Achievo gives every student one calm, intelligent companion:
+                Zorbi gives every student one calm, intelligent companion:
                 always ready to explain, quiz and encourage, tuned to their
                 own pace, and connected to their school and classmates. We
                 turn effort into XP, consistency into streaks, and learning
@@ -250,7 +250,7 @@ export default function About() {
             className="mx-auto mt-5 max-w-md text-pretty text-base leading-7 text-muted-foreground"
           >
             Whether you're a student starting out or a school building a culture
-            of learning, Achievo is ready when you are.
+            of learning, Zorbi is ready when you are.
           </motion.p>
           <motion.div
             variants={fadeUp}

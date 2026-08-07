@@ -94,7 +94,7 @@ const moments = [
     chip: "10pm",
     title: "You're stuck, and everything else is waiting",
     description:
-      "Your homework grinds to a halt on one confusing problem. Ask Achievo and get a plain-English explanation that unblocks the whole page — not just the answer.",
+      "Your homework grinds to a halt on one confusing problem. Ask Zorbi and get a plain-English explanation that unblocks the whole page — not just the answer.",
   },
   {
     chip: "7 days",
@@ -123,7 +123,7 @@ export default function Tutor() {
       <PageHero
         eyebrow="AI Tutor"
         title="A tutor built to help you achieve more."
-        description="Achievo is a friendly AI companion that explains anything in plain language, quizzes you, plans your study time — and keeps you motivated until the work pays off."
+        description="Zorbi is a friendly AI companion that explains anything in plain language, quizzes you, plans your study time — and keeps you motivated until the work pays off."
       />
 
       {/* How it works */}
@@ -157,7 +157,7 @@ export default function Tutor() {
         </motion.div>
       </section>
 
-      {/* The Achievo effect — stats */}
+      {/* The Zorbi effect — stats */}
       <section className="border-y border-border/70 bg-card/40">
         <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-28">
           <motion.div
@@ -169,9 +169,9 @@ export default function Tutor() {
             <motion.div variants={fadeUp}>
               <SectionHeading
                 align="center"
-                eyebrow="The Achievo effect"
+                eyebrow="The Zorbi effect"
                 title="What happens when effort meets a great study partner."
-                description="Students who study with Achievo report understanding faster, staying consistent longer, and walking into exams with real confidence."
+                description="Students who study with Zorbi report understanding faster, staying consistent longer, and walking into exams with real confidence."
               />
             </motion.div>
             <div className="mt-14 grid gap-px overflow-hidden rounded-2xl border border-border/80 bg-border/60 sm:grid-cols-2 lg:grid-cols-4">
@@ -216,7 +216,7 @@ export default function Tutor() {
         </div>
       </section>
 
-      {/* How Achievo helps you achieve more */}
+      {/* How Zorbi helps you achieve more */}
       <section className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-28">
         <motion.div
           variants={staggerContainer}
@@ -227,7 +227,7 @@ export default function Tutor() {
           <motion.div variants={fadeUp}>
             <SectionHeading
               eyebrow="How it helps"
-              title="Six ways Achievo moves your grades forward."
+              title="Six ways Zorbi moves your grades forward."
               description="Every feature exists for one reason: to turn the time you already spend studying into better outcomes."
             />
           </motion.div>
@@ -266,7 +266,7 @@ export default function Tutor() {
               <SectionHeading
                 eyebrow="Where it shows up"
                 title="The moments every student knows."
-                description="Achievo is built for the real, unglamorous parts of studying — the late nights, the exam weeks, and the days you start behind."
+                description="Zorbi is built for the real, unglamorous parts of studying — the late nights, the exam weeks, and the days you start behind."
               />
             </motion.div>
             <div className="mt-14 grid gap-5 md:grid-cols-3">
@@ -319,7 +319,7 @@ export default function Tutor() {
               <SectionHeading
                 eyebrow="Why it works"
                 title="The companion your studying was missing."
-                description="Most study tools give you content and leave you alone. Achievo stays with you — explaining, quizzing and cheering you on until the results show."
+                description="Most study tools give you content and leave you alone. Zorbi stays with you — explaining, quizzing and cheering you on until the results show."
               />
             </motion.div>
             <motion.div

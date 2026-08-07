@@ -49,11 +49,11 @@ export default function Catalog() {
         >
           <p className="eyebrow">Catalog</p>
           <h1 className="mt-4 text-4xl font-bold tracking-tight sm:text-5xl">
-            Everything Achievo offers.
+            Everything Zorbi offers.
           </h1>
           <p className="mt-5 max-w-xl text-pretty text-base leading-7 text-muted-foreground">
             Structured learning programs for the subjects that matter, plus the
-            Achievo Companion membership that keeps you on track all year.
+            Zorbi Companion membership that keeps you on track all year.
           </p>
         </motion.div>
 

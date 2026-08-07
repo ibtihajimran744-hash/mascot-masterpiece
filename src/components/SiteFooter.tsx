@@ -58,7 +58,7 @@ export function SiteFooter() {
             <Link to="/" className="flex items-center gap-2.5">
               <BlobLogo className="size-8" />
               <span className="text-[16px] font-semibold tracking-tight">
-                Achievo
+                Zorbi
               </span>
             </Link>
             <p className="mt-4 max-w-xs text-sm leading-6 text-muted-foreground">
@@ -113,7 +113,7 @@ export function SiteFooter() {
         </div>
 
         <div className="mt-14 flex flex-col gap-3 border-t border-border/70 pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          <p>© {new Date().getFullYear()} Achievo. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} Zorbi. All rights reserved.</p>
           <p>Making learning engaging, personalized, and rewarding.</p>
         </div>
       </div>

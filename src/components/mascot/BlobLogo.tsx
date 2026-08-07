@@ -1,6 +1,6 @@
 import { useId } from "react";
 
-/** The Achievo mark — a plain white circle, distilled from the mascot. */
+/** The Zorbi mark — a smiling white sphere, distilled from the mascot. */
 export function BlobLogo({ className = "size-8" }: { className?: string }) {
   const baseId = useId().replace(/[^a-zA-Z0-9]/g, "");
   const bodyId = `${baseId}b`;
@@ -22,6 +22,18 @@ export function BlobLogo({ className = "size-8" }: { className?: string }) {
         stroke="rgba(112, 137, 178, 0.5)"
         strokeWidth="1.5"
       />
+      {/* Two dot eyes */}
+      <circle cx="26.5" cy="32" r="2.6" fill="#23262f" />
+      <circle cx="37.5" cy="32" r="2.6" fill="#23262f" />
+      {/* Small smile */}
+      <path
+        d="M 28 37.5 Q 32 41.5 36 37.5"
+        stroke="#23262f"
+        strokeWidth="2"
+        strokeLinecap="round"
+        fill="none"
+      />
+      {/* Specular highlight */}
       <ellipse cx="25" cy="21" rx="5" ry="2.5" fill="#ffffff" opacity="0.9" />
     </svg>
   );

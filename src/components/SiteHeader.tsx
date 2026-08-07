@@ -69,7 +69,7 @@ export function SiteHeader() {
         <Link to="/" className="flex shrink-0 items-center gap-2.5">
           <BlobLogo className="size-8" />
           <span className="text-[17px] font-semibold tracking-tight">
-            Achievo
+            Zorbi
           </span>
         </Link>
 
