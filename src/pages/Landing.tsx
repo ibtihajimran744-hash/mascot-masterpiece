@@ -2,7 +2,6 @@ import { motion } from "framer-motion";
 import {
   ArrowRight,
   BarChart3,
-  BookOpen,
   BrainCircuit,
   Flame,
   LineChart,
@@ -71,20 +70,19 @@ const gamification = [
 const chatBubbles = [
   {
     from: "user" as const,
-    text: "Explain photosynthesis using the diagram from my Chapter 5 notes.",
+    text: "Can you explain photosynthesis in plain English?",
   },
   {
     from: "tutor" as const,
-    text: "Great — in your notes, the light-dependent stage happens in the thylakoid (Slide 14). The diagram labels the ATP synthase channel, which your teacher highlighted as an exam favourite.",
-    citation: "Source: Biology Notes · Chapter 5, Slide 14",
+    text: "Sure! Plants use sunlight, water and CO₂ to make sugar — their food — and oxygen. Think of it as the plant's kitchen: light is the power source, chlorophyll is the chef, and the sugar is the meal it stores for later.",
   },
   {
     from: "user" as const,
-    text: "Give me a practice question about it.",
+    text: "Now quiz me on it.",
   },
   {
     from: "tutor" as const,
-    text: "Here's one drawn from your Chapter 5 practice set: “Explain how the proton gradient forms during the light-dependent reactions, and why photolysis is required.” Want a hint?",
+    text: "Ready — first one: “What are the three ingredients of photosynthesis, and what two things come out?” Take a guess and I'll grade it.",
   },
 ];
 
@@ -140,9 +138,9 @@ export default function Landing() {
             transition={{ delay: 0.16 }}
             className="mx-auto mt-6 max-w-xl text-pretty text-base leading-7 text-muted-foreground sm:text-lg"
           >
-            Achievo is your AI study companion. Chat with a tutor trained on
-            your own notes, earn XP, keep streaks — and grow alongside your
-            school and classmates.
+            Achievo is your AI study companion. Chat with a friendly AI about
+            anything you're learning, earn XP, keep streaks — and grow
+            alongside your school and classmates.
           </motion.p>
 
           <motion.div
@@ -293,8 +291,8 @@ export default function Landing() {
             <motion.div variants={fadeUp}>
               <SectionHeading
                 eyebrow="AI Tutor"
-                title="A tutor trained on your notes. Not the internet."
-                description="Upload your PDFs, slides, and handwritten notes — Achievo learns your syllabus, then answers with citations you can verify."
+                title="An AI tutor that explains things your way."
+                description="Ask anything, in plain language. Achievo breaks down tough concepts, quizzes you, and adapts to how you learn — no setup required."
               />
             </motion.div>
             <motion.div
@@ -302,9 +300,9 @@ export default function Landing() {
               className="mt-8 flex flex-col gap-3.5 text-sm text-muted-foreground"
             >
               {[
-                "Answers quoted straight from your own material",
-                "Practice questions generated from your chapters",
-                "Daily reviews of exactly what you're about to forget",
+                "Friendly, clear answers to any question",
+                "Practice questions and quizzes on any topic",
+                "Study plans and memory tips that stick",
               ].map((item) => (
                 <p key={item} className="flex items-start gap-3">
                   <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-[#7ea2ff]" />
@@ -337,10 +335,10 @@ export default function Landing() {
                 </span>
                 <div>
                   <p className="text-sm font-semibold tracking-tight">
-                    Biology Tutor
+                    Achievo
                   </p>
                   <p className="text-[11px] text-muted-foreground">
-                    Trained on 6 documents · Chapter 1–8
+                    Always here when you need it
                   </p>
                 </div>
                 <span className="ml-auto flex items-center gap-1.5 rounded-full border border-border/80 px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
@@ -363,12 +361,6 @@ export default function Landing() {
                     }
                   >
                     {bubble.text}
-                    {"citation" in bubble && bubble.citation && (
-                      <p className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-[#5b7fd4]">
-                        <BookOpen className="size-3" />
-                        {bubble.citation}
-                      </p>
-                    )}
                   </motion.div>
                 ))}
               </div>
@@ -620,7 +612,7 @@ export default function Landing() {
                   name: "Student Pro",
                   price: "$12",
                   period: "/month",
-                  note: "Unlimited tutor + train on unlimited notes",
+                  note: "Unlimited AI tutoring, plus every feature",
                   highlighted: true,
                 },
                 {

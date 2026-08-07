@@ -628,10 +628,10 @@ export interface BlogPost {
 
 export const BLOG_POSTS: BlogPost[] = [
   {
-    slug: "train-an-ai-tutor-on-your-own-notes",
-    title: "How to train an AI tutor on your own notes",
+    slug: "how-to-get-the-most-from-your-ai-tutor",
+    title: "How to get the most from your AI tutor",
     excerpt:
-      "Upload your PDFs, slides and handwritten notes, and Achievo builds a tutor that answers from your material — not from the internet.",
+      "Your AI companion can explain, quiz and plan with you. Here's how to turn it into a genuinely better study habit.",
     category: "AI Study Tips",
     author: "Dr. Priya Raman",
     role: "Head of Learning Science",
@@ -640,24 +640,24 @@ export const BLOG_POSTS: BlogPost[] = [
     accent: "#9db8ff",
     sections: [
       {
-        heading: "Why your material matters",
+        heading: "Ask specific questions",
         paragraphs: [
-          "Textbooks explain concepts in general terms, but your course has its own emphasis — your teacher's examples, your syllabus, the way marks are awarded. A tutor that only knows general knowledge can answer questions, but it can't answer them the way your course expects.",
-          "When Achievo trains on your own notes, PDFs, books and slides, it grounds every answer in the material you'll actually be examined on. It can quote your lecture slides, reference the exact page of your textbook, and explain a concept using the notation your class uses.",
+          "Your AI tutor is smart, but it shines when you are specific. Instead of “help me with physics”, try “explain Newton's second law and give me a real-world example”. The more context you give, the more useful the answer.",
+          "Do not be shy about follow-ups either. Say “that was too complicated, try simpler”, or “now make it harder”. The tutor adapts to exactly the depth you want — which is why it works for a quick recap or deep revision alike.",
         ],
       },
       {
-        heading: "How it works",
+        heading: "Turn answers into practice",
         paragraphs: [
-          "Upload your files in the AI Tutor — we accept PDFs, Word documents, PowerPoint decks and text notes. Achievo indexes each document, understands its structure, and maps the ideas to a knowledge graph of your subject.",
-          "The whole process takes a few minutes. You don't need to tag, organise or clean anything: the tutor figures out which chapter a concept belongs to, and it updates as you upload new material through the year.",
+          "Ask it to quiz you: “give me five practice questions on fractions”, then answer them and let it grade your work. Turning passive reading into active recall is one of the best-researched ways to remember more.",
+          "Before a big test, ask for a plan — “build me a week-by-week revision plan for my history exam” — and tick topics off as you go. A clear plan turns anxiety into a to-do list.",
         ],
       },
       {
-        heading: "Good questions to ask",
+        heading: "Build a habit, not a crunch",
         paragraphs: [
-          "The best questions are the ones your teacher would ask: “Explain the Krebs cycle using the notation from Lecture 6”, “Generate five practice questions on Chapter 3”, or “Where did we cover hypothesis testing, and what were the three assumptions?”.",
-          "Every answer is cited, so you can jump straight back to the source slide or page and verify it yourself — the way a good study partner would.",
+          "Ten focused minutes with your tutor every day beats a four-hour session the night before an exam. Use it to review yesterday's topic, preview today's, and clear up anything that felt fuzzy.",
+          "One last thing: the tutor is an AI. It is brilliant for explaining and practising, but always double-check critical facts against your textbook or teacher before an exam.",
         ],
       },
     ],
@@ -683,7 +683,7 @@ export const BLOG_POSTS: BlogPost[] = [
         heading: "The practical version",
         paragraphs: [
           "You don't need an app to start. After a study session, review the material the next day, then three days later, then a week later, then a month later. Each review should be an active recall test — cover the notes and try to reproduce the idea — not a re-read.",
-          "Achievo automates this for you. When you train a tutor on your notes, it can generate daily review questions from exactly the topics you're most likely to forget, based on when you last practised them.",
+          "Achievo's AI tutor can automate this for you — ask it to quiz you on what you studied, and it will generate daily review questions based on what you last practised.",
         ],
       },
     ],
@@ -828,7 +828,7 @@ export const PRICING_PLANS: PricingPlan[] = [
     href: "/auth",
     features: [
       "Chat with your AI tutor (daily limit)",
-      "Upload and train on up to 5 documents",
+      "Quizzes and practice on any topic",
       "XP, levels, streaks and achievements",
       "Explore public leaderboards",
       "Join school and class rankings",
@@ -840,15 +840,15 @@ export const PRICING_PLANS: PricingPlan[] = [
     price: "$12",
     period: "/month",
     description:
-      "The full Achievo Companion. Unlimited tutoring, unlimited training, and every gamified feature unlocked.",
+      "The full Achievo Companion. Unlimited AI tutoring, adaptive plans, and every gamified feature unlocked.",
     cta: "Start Pro",
     href: "/catalog/achievo-companion",
     highlighted: true,
     features: [
       "Unlimited AI tutor conversations",
-      "Train the AI on unlimited notes, PDFs and slides",
+      "Tutoring on any subject, at any level",
       "Adaptive study plans for any subject",
-      "Daily review questions from your own material",
+      "Daily review questions and spaced reminders",
       "Compete in all competitions and win rewards",
       "Priority support from the Achievo team",
     ],

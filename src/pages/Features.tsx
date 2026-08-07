@@ -5,11 +5,9 @@ import {
   BarChart3,
   BookOpen,
   BrainCircuit,
-  FileUp,
   Flame,
   Globe,
   GraduationCap,
-  Layers,
   Library,
   LineChart,
   Medal,
@@ -31,17 +29,17 @@ const studentFeatures = [
     icon: BrainCircuit,
     title: "AI Tutor",
     description:
-      "Chat with a tutor that knows your syllabus. It answers from your own notes, cites its sources, and explains things your way.",
+      "Chat with a friendly AI about anything you're learning. It explains concepts clearly, quizzes you, and adapts to how you think.",
     href: "/tutor",
     cta: "Meet your tutor",
   },
   {
-    icon: FileUp,
-    title: "Train on your notes",
+    icon: Sparkles,
+    title: "Study plans & quizzes",
     description:
-      "Upload PDFs, books, slides and handwritten notes. Achievo builds a private tutor around exactly what you study.",
+      "Turn any topic into quizzes, flashcards or a step-by-step study plan — generated on the spot by your AI companion.",
     href: "/tutor",
-    cta: "Upload your notes",
+    cta: "Try it",
   },
   {
     icon: Zap,
@@ -110,7 +108,7 @@ const schoolFeatures = [
     icon: Library,
     title: "Upload study resources",
     description:
-      "Share lesson decks, worksheets and reading lists with the whole school — ready for Achievo to train on.",
+      "Share lesson decks, worksheets and reading lists with the whole school — ready for any class to pick up.",
   },
   {
     icon: BarChart3,
@@ -138,7 +136,7 @@ export default function Features() {
       <PageHero
         eyebrow="Features"
         title="Everything you need to study smarter."
-        description="From an AI tutor trained on your own notes to XP, streaks, and school-wide rankings — Achievo turns scattered study sessions into visible, compounding progress."
+        description="From a friendly AI tutor to XP, streaks, and school-wide rankings — Achievo turns scattered study sessions into visible, compounding progress."
       >
         <Link to={"/auth"}>
           <Button className="cursor-pointer px-7">
@@ -209,8 +207,8 @@ export default function Features() {
             <motion.div variants={fadeUp}>
               <SectionHeading
                 eyebrow="The heart of Achievo"
-                title="Your material, your tutor."
-                description="Most AI tutors know everything except your course. Achievo's tutor is trained on the notes, PDFs, books and slides you actually use — so every answer is grounded in what you'll be examined on."
+                title="A companion that explains things your way."
+                description="Most study tools leave you to figure things out alone. Achievo's companion answers any question in plain language, quizzes you, and builds study plans around how you learn — whenever you need it."
               />
             </motion.div>
             <motion.div
@@ -218,9 +216,9 @@ export default function Features() {
               className="mt-8 flex flex-col gap-3.5 text-sm text-muted-foreground"
             >
               {[
-                "Citations — every answer links back to its source slide or page",
-                "Practice — generates questions from your own chapters",
-                "Memory — reviews the topics you're about to forget",
+                "Clarity — tough concepts explained in plain language",
+                "Practice — quizzes and flashcards on any topic",
+                "Plans — study schedules built around your pace",
               ].map((item) => (
                 <p key={item} className="flex items-start gap-3">
                   <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-[#7ea2ff]" />
@@ -246,10 +244,10 @@ export default function Features() {
             className="grid grid-cols-2 gap-4"
           >
             {[
-              { icon: BookOpen, label: "Textbooks", detail: "PDF · epub" },
-              { icon: FileUp, label: "Slides", detail: "pptx · pdf" },
-              { icon: Layers, label: "Handwritten notes", detail: "jpg · png" },
-              { icon: Sparkles, label: "Documents", detail: "docx · txt" },
+              { icon: BookOpen, label: "Explain anything", detail: "Any subject, any level" },
+              { icon: Sparkles, label: "Quiz me", detail: "Practice on demand" },
+              { icon: Zap, label: "Study plans", detail: "Built around your pace" },
+              { icon: Flame, label: "Keep me motivated", detail: "Encouragement that sticks" },
             ].map((item) => (
               <div
                 key={item.label}

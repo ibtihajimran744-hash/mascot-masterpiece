@@ -45,7 +45,7 @@ const milestones = [
     year: "2023",
     title: "The idea",
     description:
-      "Achievo began as a study-coaching prototype: an AI that could follow a student's own notes instead of giving generic answers.",
+      "Achievo began as a study-coaching prototype: an AI that could talk with students like a patient, knowledgeable friend — answering any question, at any hour.",
   },
   {
     year: "2024",
@@ -119,10 +119,10 @@ export default function About() {
               </p>
               <p>
                 Achievo gives every student one calm, intelligent companion:
-                trained on their own material, tuned to their own pace, and
-                connected to their school and classmates. We turn effort into
-                XP, consistency into streaks, and learning into something
-                students genuinely want to come back to.
+                always ready to explain, quiz and encourage, tuned to their
+                own pace, and connected to their school and classmates. We
+                turn effort into XP, consistency into streaks, and learning
+                into something students genuinely want to come back to.
               </p>
               <p>
                 For schools, that same energy becomes a measurable, nationwide
