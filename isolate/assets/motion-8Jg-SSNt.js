@@ -1,0 +1,1 @@
+const i=[.21,.47,.32,.98],e={hidden:{opacity:0,y:26},visible:{opacity:1,y:0,transition:{duration:.7,ease:i}}},n={hidden:{},visible:{transition:{staggerChildren:.08,delayChildren:.05}}};export{e as f,n as s};
