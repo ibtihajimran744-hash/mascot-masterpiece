@@ -25,6 +25,7 @@
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="Zorbi — your AI study companion" />
   <meta property="og:url" content="/" />
+  <link rel="canonical" href="/" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Zorbi — Your AI learning companion" />
   <meta
@@ -43,9 +44,14 @@
         var el = document.querySelector(selector);
         if (el) el.setAttribute("content", value);
       };
+      var fixHref = function (selector, value) {
+        var el = document.querySelector(selector);
+        if (el) el.setAttribute("href", value);
+      };
       fix('meta[property="og:url"]', origin + path);
       fix('meta[property="og:image"]', origin + "/og-image.png");
       fix('meta[name="twitter:image"]', origin + "/og-image.png");
+      fixHref('link[rel="canonical"]', origin + path);
     })();
   </script>
 

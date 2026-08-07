@@ -112,6 +112,21 @@ function RouteSyncer() {
     window.scrollTo(0, 0);
   }, [location.pathname]);
 
+  // Keep private/transactional routes out of search results.
+  useEffect(() => {
+    const privatePaths = ["/auth", "/dashboard", "/checkout"];
+    const noindex = privatePaths.some((path) =>
+      location.pathname.startsWith(path),
+    );
+    let meta = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    if (!meta) {
+      meta = document.createElement("meta");
+      meta.name = "robots";
+      document.head.appendChild(meta);
+    }
+    meta.content = noindex ? "noindex, nofollow" : "index, follow";
+  }, [location.pathname]);
+
   useEffect(() => {
     function handleMessage(event: MessageEvent) {
       if (event.data?.type === "navigate") {
