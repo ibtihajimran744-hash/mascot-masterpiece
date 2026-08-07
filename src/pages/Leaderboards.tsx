@@ -120,12 +120,14 @@ function Podium({ students }: { students: Student[] }) {
         const student = top[position];
         if (!student) return null;
         const rank = position + 1;
+        // Podium layout on sm+: 2nd, 1st, 3rd. On mobile (stacked): 1st, 2nd, 3rd.
         const heights = ["sm:pt-0", "sm:pt-6", "sm:pt-12"];
+        const orders = ["order-2 sm:order-none", "order-1 sm:order-none", "order-3 sm:order-none"];
         return (
           <motion.div
             key={student.id}
             variants={fadeUp}
-            className={`rounded-2xl border border-border/80 bg-card p-6 text-center transition-transform duration-300 hover:-translate-y-1 ${heights[position]}`}
+            className={`rounded-2xl border border-border/80 bg-card p-6 text-center transition-transform duration-300 hover:-translate-y-1 ${heights[position]} ${orders[position]}`}
           >
             {rank === 1 && (
               <Crown className="mx-auto size-5 text-[#c9a227]" />

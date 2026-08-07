@@ -1,5 +1,6 @@
-import { ChevronDown } from "lucide-react";
-import { Link, NavLink } from "react-router";
+import { ChevronDown, Menu, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, NavLink, useLocation } from "react-router";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -24,15 +25,39 @@ const companyNav = [
   { label: "Contact", to: "/contact", description: "Sales, support and FAQs" },
 ];
 
-function AuthButtons() {
+function AuthButtons({ stacked = false }: { stacked?: boolean }) {
   const { isAuthenticated } = useAuth();
   if (isAuthenticated) {
     return (
-      <Link to="/dashboard">
-        <Button variant="outline" size="sm" className="cursor-pointer">
+      <Link to="/dashboard" className={stacked ? "w-full" : ""}>
+        <Button
+          variant="outline"
+          size="sm"
+          className="w-full cursor-pointer sm:w-auto"
+        >
           My learning
         </Button>
       </Link>
+    );
+  }
+  if (stacked) {
+    return (
+      <>
+        <Link to="/auth" className="w-full">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-full cursor-pointer text-muted-foreground hover:text-foreground"
+          >
+            Sign in
+          </Button>
+        </Link>
+        <Link to="/auth" className="w-full">
+          <Button size="sm" className="w-full cursor-pointer">
+            Get started
+          </Button>
+        </Link>
+      </>
     );
   }
   return (
@@ -56,6 +81,24 @@ function AuthButtons() {
 }
 
 export function SiteHeader() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const location = useLocation();
+
+  // Close the mobile menu whenever the route changes.
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname]);
+
+  // Close the mobile menu on Escape.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [menuOpen]);
+
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     `whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm transition-colors ${
       isActive
@@ -73,10 +116,8 @@ export function SiteHeader() {
           </span>
         </Link>
 
-        {/* Top navigation — always on the top bar at every screen width.
-            On very small screens it scrolls horizontally instead of hiding
-            behind a side drawer. */}
-        <nav className="flex min-w-0 flex-1 items-center justify-start gap-0.5 overflow-x-auto whitespace-nowrap [scrollbar-width:none] lg:justify-center [&::-webkit-scrollbar]:hidden">
+        {/* Top navigation — shown on md+ screens. */}
+        <nav className="hidden min-w-0 flex-1 items-center justify-start gap-0.5 md:flex lg:justify-center">
           {primaryNav.map((item) => (
             <NavLink key={item.to} to={item.to} className={navLinkClass}>
               {item.label}
@@ -104,8 +145,69 @@ export function SiteHeader() {
 
         <div className="flex shrink-0 items-center gap-2">
           <AuthButtons />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="cursor-pointer md:hidden"
+            onClick={() => setMenuOpen((open) => !open)}
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={menuOpen}
+          >
+            {menuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+          </Button>
         </div>
       </div>
+
+      {/* Mobile menu — drops down from the top bar instead of a side drawer. */}
+      {menuOpen && (
+        <div className="border-t border-border/70 bg-background/95 backdrop-blur-md md:hidden">
+          <nav className="mx-auto max-w-6xl px-4 py-4 sm:px-6">
+            <div className="flex flex-col gap-0.5">
+              {primaryNav.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={({ isActive }) =>
+                    `rounded-md px-3 py-2.5 text-[15px] transition-colors ${
+                      isActive
+                        ? "bg-muted font-medium text-foreground"
+                        : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                    }`
+                  }
+                >
+                  {item.label}
+                </NavLink>
+              ))}
+            </div>
+
+            <div className="mt-3 border-t border-border/70 pt-3">
+              <p className="eyebrow px-3 pb-2">Company</p>
+              <div className="flex flex-col gap-0.5">
+                {companyNav.map((item) => (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    className={({ isActive }) =>
+                      `rounded-md px-3 py-2.5 text-[15px] transition-colors ${
+                        isActive
+                          ? "bg-muted font-medium text-foreground"
+                          : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                      }`
+                    }
+                  >
+                    {item.label}
+                  </NavLink>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-3 flex flex-col gap-2 border-t border-border/70 pt-4">
+              <AuthButtons stacked />
+            </div>
+          </nav>
+        </div>
+      )}
     </header>
   );
 }

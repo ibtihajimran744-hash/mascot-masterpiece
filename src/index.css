@@ -123,6 +123,8 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
+    /* Prevent accidental horizontal scroll on small screens (clip keeps sticky working). */
+    overflow-x: clip;
     font-feature-settings: "cv11", "ss01";
   }
   ::selection {

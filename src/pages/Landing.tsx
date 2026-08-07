@@ -150,17 +150,17 @@ export default function Landing() {
             transition={{ delay: 0.24 }}
             className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row"
           >
-            <Link to={isAuthenticated ? "/dashboard" : "/auth"}>
-              <Button size="lg" className="cursor-pointer px-7">
+            <Link to={isAuthenticated ? "/dashboard" : "/auth"} className="w-full sm:w-auto">
+              <Button size="lg" className="w-full cursor-pointer px-7 sm:w-auto">
                 Start learning free
                 <ArrowRight className="ml-2 size-4" />
               </Button>
             </Link>
-            <Link to="/features">
+            <Link to="/features" className="w-full sm:w-auto">
               <Button
                 size="lg"
                 variant="outline"
-                className="cursor-pointer px-7"
+                className="w-full cursor-pointer px-7 sm:w-auto"
               >
                 Explore features
               </Button>
@@ -787,14 +787,14 @@ export default function Landing() {
             transition={{ duration: 0.7, delay: 0.26 }}
             className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row"
           >
-            <Link to={isAuthenticated ? "/dashboard" : "/auth"}>
-              <Button size="lg" className="cursor-pointer px-7">
+            <Link to={isAuthenticated ? "/dashboard" : "/auth"} className="w-full sm:w-auto">
+              <Button size="lg" className="w-full cursor-pointer px-7 sm:w-auto">
                 Start learning free
                 <ArrowRight className="ml-2 size-4" />
               </Button>
             </Link>
-            <Link to="/pricing">
-              <Button size="lg" variant="outline" className="cursor-pointer px-7">
+            <Link to="/pricing" className="w-full sm:w-auto">
+              <Button size="lg" variant="outline" className="w-full cursor-pointer px-7 sm:w-auto">
                 See pricing
               </Button>
             </Link>

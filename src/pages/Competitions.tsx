@@ -61,8 +61,8 @@ function CountdownTimer({ target }: { target: number }) {
     <div className="flex items-center gap-2">
       {units.map((unit, index) => (
         <div key={unit.label} className="flex items-center gap-2">
-          <div className="flex flex-col items-center rounded-lg border border-border/80 bg-muted/50 px-2.5 py-1.5 min-w-[46px]">
-            <span className="text-lg font-bold tabular-nums tracking-tight">
+          <div className="flex min-w-[42px] flex-col items-center rounded-lg border border-border/80 bg-muted/50 px-2 py-1.5 sm:min-w-[46px] sm:px-2.5">
+            <span className="text-base font-bold tabular-nums tracking-tight sm:text-lg">
               {String(unit.value).padStart(2, "0")}
             </span>
             <span className="text-[9px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
@@ -137,7 +137,7 @@ function CompetitionCard({
       </div>
 
       {/* Countdown */}
-      <div className="mt-6 flex items-center justify-between gap-4 rounded-xl border border-border/70 bg-muted/30 px-4 py-3">
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-xl border border-border/70 bg-muted/30 px-4 py-3">
         <span className="flex items-center gap-2 text-sm font-medium">
           <Clock className="size-4 text-[#5b7fd4]" />
           {isLive ? "Ends in" : isUpcoming ? "Starts in" : "Result"}
