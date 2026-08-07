@@ -7,17 +7,17 @@ import { action } from "./_generated/server";
  * Achievo AI chat.
  *
  * This is the single seam where the AI companion's brain plugs in. It sends
- * the conversation history to an LLM (OpenAI by default) and returns the
- * assistant's reply. The API key is read from the Convex environment, never
- * from the client.
+ * the conversation history to an LLM (DeepSeek, an OpenAI-compatible API) and
+ * returns the assistant's reply. The API key is read from the Convex
+ * environment, never from the client.
  *
  * SETUP
  * -----
- * 1. Add `OPENAI_API_KEY` in the project's Keys / API keys tab.
+ * 1. Add `DEEPSEEK_API_KEY` in the project's Keys / API keys tab.
  * 2. The action gracefully reports "not connected" until then, so the UI
  *    never breaks while the key is missing.
  *
- * The client can swap in any OpenAI-compatible endpoint by changing the
+ * The client can swap in any other OpenAI-compatible endpoint by changing the
  * model / URL below.
  */
 
@@ -46,13 +46,13 @@ export const chat = action({
     ),
   },
   handler: async (ctx, args): Promise<{ ok: boolean; reply: string }> => {
-    const apiKey = process.env.OPENAI_API_KEY;
+    const apiKey = process.env.DEEPSEEK_API_KEY;
 
     if (!apiKey) {
       return {
         ok: false,
         reply:
-          "Achievo's AI isn't connected yet — add an OpenAI API key (`OPENAI_API_KEY`) in the project's Keys tab, and I'll be able to chat with you for real.",
+          "Achievo's AI isn't connected yet — add a DeepSeek API key (`DEEPSEEK_API_KEY`) in the project's Keys tab, and I'll be able to chat with you for real.",
       };
     }
 
@@ -63,14 +63,14 @@ export const chat = action({
     }));
 
     try {
-      const response = await fetch("https://api.openai.com/v1/chat/completions", {
+      const response = await fetch("https://api.deepseek.com/chat/completions", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${apiKey}`,
         },
         body: JSON.stringify({
-          model: process.env.ACHIEVO_CHAT_MODEL ?? "gpt-4o-mini",
+          model: process.env.ACHIEVO_CHAT_MODEL ?? "deepseek-chat",
           messages: [{ role: "system", content: SYSTEM_PROMPT }, ...history],
           max_tokens: 700,
           temperature: 0.7,
@@ -80,7 +80,7 @@ export const chat = action({
       if (!response.ok) {
         const detail = await response.text();
         console.error(
-          `[achievo-chat] OpenAI error ${response.status}: ${detail.slice(0, 300)}`,
+          `[achievo-chat] DeepSeek error ${response.status}: ${detail.slice(0, 300)}`,
         );
         return {
           ok: false,
