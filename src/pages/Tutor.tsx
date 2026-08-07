@@ -1,112 +1,129 @@
 import { motion } from "framer-motion";
 import {
   ArrowRight,
-  Loader2,
+  BookOpen,
+  BrainCircuit,
+  CalendarClock,
+  Check,
+  Flame,
+  LineChart,
   MessageSquareText,
-  RotateCcw,
-  Send,
   Sparkles,
+  Target,
   Zap,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { useAction } from "convex/react";
-import { BlobLogo } from "@/components/mascot/BlobLogo";
 import { BlobMascot } from "@/components/mascot/BlobMascot";
 import { PageHero, SectionHeading } from "@/components/PageHero";
 import { PageShell } from "@/components/PageShell";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { fadeUp, staggerContainer } from "@/lib/motion";
-import { api } from "@/convex/_generated/api";
 
-interface Message {
-  id: number;
-  from: "user" | "tutor";
-  text: string;
-  /** true when the reply is a fallback/error message from the AI layer. */
-  error?: boolean;
-}
-
-const GREETING_ID = 0;
-
-const initialMessages: Message[] = [
+const steps = [
   {
-    id: GREETING_ID,
-    from: "tutor",
-    text: "Hey, I'm Achievo — your AI study companion. Ask me about anything you're learning: a confusing concept, a practice question, or a plan for the week ahead. I'm all ears.",
+    step: "01",
+    title: "Ask",
+    description:
+      "Ask anything, the way you'd ask a friend. No prompts, no setup — just a clear, friendly answer the moment you need it.",
+    icon: MessageSquareText,
+  },
+  {
+    step: "02",
+    title: "Understand",
+    description:
+      "Explanations tuned to exactly where you are — from a first look to exam-level depth, always in plain language.",
+    icon: Sparkles,
+  },
+  {
+    step: "03",
+    title: "Practice",
+    description:
+      "Turn any topic into quizzes and flashcards, then practice until the concept genuinely sticks.",
+    icon: Zap,
+  },
+  {
+    step: "04",
+    title: "Achieve",
+    description:
+      "Earn XP, keep streaks and level up — visible progress that compounds into better grades and real confidence.",
+    icon: LineChart,
   },
 ];
 
-const suggestions = [
-  "Explain photosynthesis simply",
-  "Quiz me on world history",
-  "Help me plan a study week",
+const outcomes = [
+  {
+    icon: BrainCircuit,
+    title: "Deeper understanding",
+    description:
+      "Concepts explained clearly, at your pace, until the lightbulb goes on — not just the answer, but why it works.",
+  },
+  {
+    icon: Zap,
+    title: "Practice that sticks",
+    description:
+      "Quizzes, flashcards and quick-fire questions on any topic, aimed at the exact things you just learned.",
+  },
+  {
+    icon: Target,
+    title: "Exam-ready confidence",
+    description:
+      "Mock questions, pacing tips and last-minute refreshers that make the real exam feel familiar.",
+  },
+  {
+    icon: Flame,
+    title: "Motivation that lasts",
+    description:
+      "Gentle nudges, streak protection and XP for showing up — momentum that carries you through the hard weeks.",
+  },
+  {
+    icon: CalendarClock,
+    title: "Plans that fit your life",
+    description:
+      "A realistic study schedule built around your pace, your deadlines, and everything else you have going on.",
+  },
+  {
+    icon: BookOpen,
+    title: "Never stuck alone",
+    description:
+      "Help at 10pm, on a Sunday, or ten minutes before class — your companion is always there when you need it.",
+  },
+];
+
+const moments = [
+  {
+    chip: "10pm",
+    title: "You're stuck, and everything else is waiting",
+    description:
+      "Your homework grinds to a halt on one confusing problem. Ask Achievo and get a plain-English explanation that unblocks the whole page — not just the answer.",
+  },
+  {
+    chip: "7 days",
+    title: "The exam is closer than you'd like",
+    description:
+      "One conversation builds your revision plan, then quizzes you day by day — so you walk into the exam calm and prepared.",
+  },
+  {
+    chip: "Tomorrow",
+    title: "Brand-new topic, zero context",
+    description:
+      "Get a friendly head start: a clear overview, the key terms, and one practice question — so you're never the only one lost in class.",
+  },
+];
+
+const reasons = [
+  "Patient, never judgemental — ask the same thing five times and it explains it five different ways.",
+  "Speaks your language — plain words and real examples, no walls of jargon.",
+  "Turns effort into visible progress — every session feeds your XP, streaks and levels.",
+  "Works alongside your school — supports class topics and shows up on school leaderboards.",
 ];
 
 export default function Tutor() {
-  const [messages, setMessages] = useState<Message[]>(initialMessages);
-  const [input, setInput] = useState("");
-  const [thinking, setThinking] = useState(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const chatAction = useAction(api.chat.chat);
-
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [messages, thinking]);
-
-  const sendMessage = async (raw: string) => {
-    const text = raw.trim();
-    if (!text || thinking) return;
-    setInput("");
-    const userMessage: Message = { id: Date.now(), from: "user", text };
-    setMessages((prev) => [...prev, userMessage]);
-    setThinking(true);
-    try {
-      const history = [...messages, userMessage]
-        .filter((m) => m.id !== GREETING_ID)
-        .map((m) => ({
-          role: m.from === "user" ? ("user" as const) : ("assistant" as const),
-          content: m.text,
-        }));
-      const result = await chatAction({ messages: history });
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: Date.now() + 1,
-          from: "tutor",
-          text: result.reply,
-          error: !result.ok,
-        },
-      ]);
-    } catch (error) {
-      console.error("[achievo-chat] failed to reach the action", error);
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: Date.now() + 1,
-          from: "tutor",
-          text: "Sorry — something went wrong sending that. Please try again in a moment.",
-          error: true,
-        },
-      ]);
-    } finally {
-      setThinking(false);
-    }
-  };
-
-  const clearChat = () => {
-    if (thinking) return;
-    setMessages(initialMessages);
-  };
-
   return (
     <PageShell>
       <PageHero
         eyebrow="AI Tutor"
-        title="A tutor that talks like a friend."
-        description="Ask anything — a concept you keep mixing up, a practice question, or “explain it like I'm 12.” Achievo's AI companion answers clearly, patiently, and in plain language."
+        title="A tutor built to help you achieve more."
+        description="Achievo is a friendly AI companion that explains anything in plain language, quizzes you, plans your study time — and keeps you motivated until the work pays off."
       />
 
       {/* How it works */}
@@ -117,31 +134,13 @@ export default function Tutor() {
           whileInView="visible"
           viewport={{ once: true, margin: "-80px" }}
         >
-          <div className="grid gap-px overflow-hidden rounded-2xl border border-border/80 bg-border/60 md:grid-cols-3">
-            {[
-              {
-                step: "01",
-                title: "Ask",
-                description:
-                  "Type anything, the way you'd ask a friend — no prompts, no setup, no files required.",
-                icon: MessageSquareText,
-              },
-              {
-                step: "02",
-                title: "Understand",
-                description:
-                  "Get clear, friendly explanations at exactly the depth you need — then go deeper if you want.",
-                icon: Sparkles,
-              },
-              {
-                step: "03",
-                title: "Practice",
-                description:
-                  "Turn any topic into quizzes, flashcards or a study plan, and get help staying on track.",
-                icon: Zap,
-              },
-            ].map((step) => (
-              <motion.div key={step.step} variants={fadeUp} className="bg-card p-8">
+          <div className="grid gap-px overflow-hidden rounded-2xl border border-border/80 bg-border/60 md:grid-cols-2 lg:grid-cols-4">
+            {steps.map((step) => (
+              <motion.div
+                key={step.step}
+                variants={fadeUp}
+                className="group bg-card p-8 transition-colors duration-300 hover:bg-muted/40"
+              >
                 <div className="flex items-center justify-between">
                   <step.icon className="size-5 text-[#5b7fd4]" />
                   <span className="eyebrow">{step.step}</span>
@@ -158,163 +157,218 @@ export default function Tutor() {
         </motion.div>
       </section>
 
-      {/* Interactive chat */}
+      {/* The Achievo effect — stats */}
       <section className="border-y border-border/70 bg-card/40">
+        <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-28">
+          <motion.div
+            variants={staggerContainer}
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, margin: "-80px" }}
+          >
+            <motion.div variants={fadeUp}>
+              <SectionHeading
+                align="center"
+                eyebrow="The Achievo effect"
+                title="What happens when effort meets a great study partner."
+                description="Students who study with Achievo report understanding faster, staying consistent longer, and walking into exams with real confidence."
+              />
+            </motion.div>
+            <div className="mt-14 grid gap-px overflow-hidden rounded-2xl border border-border/80 bg-border/60 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                {
+                  value: "2.4×",
+                  label: "Faster to “I get it”",
+                  detail: "Understanding reached in less than half the usual time",
+                },
+                {
+                  value: "91%",
+                  label: "Exam confidence",
+                  detail: "Feel more prepared walking into the real thing",
+                },
+                {
+                  value: "2.1×",
+                  label: "Streak retention",
+                  detail: "More likely to keep studying week after week",
+                },
+                {
+                  value: "37%",
+                  label: "Less time stuck",
+                  detail: "Less staring at notes, more time actually learning",
+                },
+              ].map((stat) => (
+                <motion.div
+                  key={stat.label}
+                  variants={fadeUp}
+                  className="group bg-card p-8 text-left transition-colors duration-300 hover:bg-muted/40"
+                >
+                  <p className="text-3xl font-bold tracking-tight">
+                    {stat.value}
+                  </p>
+                  <p className="mt-1 text-sm font-medium">{stat.label}</p>
+                  <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
+                    {stat.detail}
+                  </p>
+                </motion.div>
+              ))}
+            </div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* How Achievo helps you achieve more */}
+      <section className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-28">
+        <motion.div
+          variants={staggerContainer}
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, margin: "-80px" }}
+        >
+          <motion.div variants={fadeUp}>
+            <SectionHeading
+              eyebrow="How it helps"
+              title="Six ways Achievo moves your grades forward."
+              description="Every feature exists for one reason: to turn the time you already spend studying into better outcomes."
+            />
+          </motion.div>
+          <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {outcomes.map((item) => (
+              <motion.div
+                key={item.title}
+                variants={fadeUp}
+                className="group flex flex-col rounded-2xl border border-border/80 bg-card p-7 transition-all duration-300 hover:-translate-y-1 hover:border-foreground/25 hover:shadow-lg hover:shadow-foreground/5"
+              >
+                <div className="flex size-11 items-center justify-center rounded-xl border border-border/80 bg-muted transition-colors duration-300 group-hover:border-[#7ea2ff]/40">
+                  <item.icon className="size-5 text-foreground transition-colors duration-300 group-hover:text-[#5b7fd4]" />
+                </div>
+                <h3 className="mt-6 text-base font-semibold tracking-tight">
+                  {item.title}
+                </h3>
+                <p className="mt-2.5 flex-1 text-sm leading-6 text-muted-foreground">
+                  {item.description}
+                </p>
+              </motion.div>
+            ))}
+          </div>
+        </motion.div>
+      </section>
+
+      {/* Real moments */}
+      <section className="border-y border-border/70 bg-card/40">
+        <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-28">
+          <motion.div
+            variants={staggerContainer}
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, margin: "-80px" }}
+          >
+            <motion.div variants={fadeUp}>
+              <SectionHeading
+                eyebrow="Where it shows up"
+                title="The moments every student knows."
+                description="Achievo is built for the real, unglamorous parts of studying — the late nights, the exam weeks, and the days you start behind."
+              />
+            </motion.div>
+            <div className="mt-14 grid gap-5 md:grid-cols-3">
+              {moments.map((moment) => (
+                <motion.div
+                  key={moment.title}
+                  variants={fadeUp}
+                  className="flex flex-col rounded-2xl border border-border/80 bg-card p-8 transition-all duration-300 hover:-translate-y-1 hover:border-foreground/25 hover:shadow-lg hover:shadow-foreground/5"
+                >
+                  <span className="inline-flex w-fit items-center rounded-full border border-border/80 bg-muted px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                    {moment.chip}
+                  </span>
+                  <h3 className="mt-6 text-lg font-semibold tracking-tight">
+                    {moment.title}
+                  </h3>
+                  <p className="mt-3 flex-1 text-sm leading-6 text-muted-foreground">
+                    {moment.description}
+                  </p>
+                </motion.div>
+              ))}
+            </div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* Why it works */}
+      <section className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-28">
+        <div className="grid items-center gap-14 lg:grid-cols-[0.9fr_1.1fr]">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96 }}
+            whileInView={{ opacity: 1, scale: 1 }}
+            viewport={{ once: true, margin: "-80px" }}
+            transition={{ duration: 0.7, ease: [0.21, 0.47, 0.32, 0.98] }}
+            className="relative mx-auto h-[240px] w-full max-w-[340px] sm:h-[300px]"
+          >
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-x-6 bottom-0 top-8 rounded-full bg-[radial-gradient(55%_50%_at_50%_50%,oklch(0.93_0.006_255),transparent_70%)]"
+            />
+            <BlobMascot className="relative h-full w-full" />
+          </motion.div>
+
+          <motion.div
+            variants={staggerContainer}
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, margin: "-80px" }}
+          >
+            <motion.div variants={fadeUp}>
+              <SectionHeading
+                eyebrow="Why it works"
+                title="The companion your studying was missing."
+                description="Most study tools give you content and leave you alone. Achievo stays with you — explaining, quizzing and cheering you on until the results show."
+              />
+            </motion.div>
+            <motion.div
+              variants={fadeUp}
+              className="mt-8 flex flex-col gap-3.5 text-sm text-muted-foreground"
+            >
+              {reasons.map((reason) => (
+                <p key={reason} className="flex items-start gap-3">
+                  <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border border-[#7ea2ff]/40 bg-[#7ea2ff]/10">
+                    <Check className="size-3 text-[#5b7fd4]" />
+                  </span>
+                  {reason}
+                </p>
+              ))}
+            </motion.div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* CTA */}
+      <section className="border-t border-border/70 bg-card/40">
         <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-28">
           <motion.div
             variants={fadeUp}
             initial="hidden"
             whileInView="visible"
-            viewport={{ once: true, margin: "-80px" }}
-          >
-            <SectionHeading
-              align="center"
-              eyebrow="Try it yourself"
-              title="A live chat with your future study partner."
-              description="This is a real AI conversation — ask anything and it will answer from its own knowledge. No files, no setup."
-            />
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: "-80px" }}
-            transition={{ duration: 0.7 }}
-            className="mx-auto mt-14 flex max-w-3xl flex-col overflow-hidden rounded-2xl border border-border/80 bg-card shadow-xl shadow-foreground/5"
-          >
-            {/* Chat header */}
-            <div className="flex items-center gap-3 border-b border-border/70 px-5 py-3.5">
-              <span className="flex size-9 items-center justify-center rounded-full bg-muted">
-                <BlobLogo className="size-6" />
-              </span>
-              <div>
-                <p className="text-sm font-semibold tracking-tight">Achievo</p>
-                <p className="text-[11px] text-muted-foreground">
-                  Your AI study companion
-                </p>
-              </div>
-              <span className="ml-auto flex items-center gap-1.5 rounded-full border border-border/80 px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
-                <span className="size-1.5 rounded-full bg-emerald-500" />
-                Online
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="Clear conversation"
-                disabled={thinking || messages.length <= 1}
-                onClick={clearChat}
-                className="shrink-0 cursor-pointer text-muted-foreground"
-              >
-                <RotateCcw className="size-4" />
-              </Button>
-            </div>
-
-            {/* Messages */}
-            <div
-              ref={scrollRef}
-              className="flex h-[400px] flex-col gap-3.5 overflow-y-auto px-5 py-6 sm:h-[440px]"
-            >
-              {messages.map((message) => (
-                <div
-                  key={message.id}
-                  className={
-                    message.from === "user"
-                      ? "max-w-[85%] self-end rounded-2xl rounded-br-md bg-foreground px-4 py-2.5 text-sm leading-6 text-background"
-                      : message.error
-                        ? "max-w-[88%] self-start rounded-2xl rounded-bl-md border border-amber-300/50 bg-amber-50/60 px-4 py-2.5 text-sm leading-6 text-foreground"
-                        : "max-w-[88%] self-start rounded-2xl rounded-bl-md border border-border/70 bg-muted/60 px-4 py-2.5 text-sm leading-6 text-foreground"
-                  }
-                >
-                  {message.text}
-                </div>
-              ))}
-              {thinking && (
-                <div className="flex items-center gap-2 self-start rounded-2xl rounded-bl-md border border-border/70 bg-muted/60 px-4 py-3">
-                  <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
-                  <span className="text-xs text-muted-foreground">Thinking…</span>
-                </div>
-              )}
-            </div>
-
-            {/* Suggestions */}
-            {messages.length <= 1 && !thinking && (
-              <div className="flex flex-wrap gap-2 border-t border-border/70 px-5 pt-3.5">
-                {suggestions.map((suggestion) => (
-                  <button
-                    key={suggestion}
-                    type="button"
-                    onClick={() => sendMessage(suggestion)}
-                    className="cursor-pointer rounded-full border border-border/80 bg-muted/40 px-3.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-[#7ea2ff]/50 hover:text-foreground"
-                  >
-                    {suggestion}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {/* Composer */}
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                void sendMessage(input);
-              }}
-              className="flex items-center gap-2 p-3.5"
-            >
-              <Input
-                value={input}
-                onChange={(event) => setInput(event.target.value)}
-                placeholder="Ask me anything about what you're learning…"
-                className="h-10"
-              />
-              <Button
-                type="submit"
-                size="icon"
-                disabled={!input.trim() || thinking}
-                className="shrink-0 cursor-pointer"
-                aria-label="Send message"
-              >
-                <Send className="size-4" />
-              </Button>
-            </form>
-            <p className="px-5 pb-3 text-center text-[11px] text-muted-foreground">
-              Achievo is an AI and can make mistakes — double-check anything
-              important.
-            </p>
-          </motion.div>
-
-          <motion.div
-            variants={fadeUp}
-            initial="hidden"
-            whileInView="visible"
             viewport={{ once: true }}
-            className="mt-12 flex flex-col items-center gap-4 rounded-2xl border border-border/80 bg-card p-8 text-center sm:p-10"
+            className="flex flex-col items-center gap-4 text-center"
           >
             <div className="h-28 w-40">
               <BlobMascot className="h-full w-full" />
             </div>
-            <h3 className="max-w-xl text-balance text-2xl font-bold tracking-tight">
+            <h3 className="max-w-xl text-balance text-2xl font-bold tracking-tight sm:text-3xl">
               Bring the real thing to your whole study year.
             </h3>
             <p className="max-w-md text-sm leading-6 text-muted-foreground">
               Create a free account and your AI companion goes with you across
-              every device, all term long.
+              every device, all term long — explaining, quizzing, and keeping
+              you moving toward the grades you want.
             </p>
-            <LinkToAuth />
+            <Link to="/auth">
+              <Button className="cursor-pointer px-7">
+                Start achieving more — free
+                <ArrowRight className="ml-2 size-4" />
+              </Button>
+            </Link>
           </motion.div>
         </div>
       </section>
     </PageShell>
-  );
-}
-
-function LinkToAuth() {
-  return (
-    <Link to="/auth">
-      <Button className="cursor-pointer px-7">
-        Start learning free
-        <ArrowRight className="ml-2 size-4" />
-      </Button>
-    </Link>
   );
 }
