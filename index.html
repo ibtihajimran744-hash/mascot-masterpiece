@@ -11,6 +11,44 @@
     name="description"
     content="Zorbi is your friendly AI companion that guides, motivates, and helps students learn smarter every step of the way."
   />
+
+  <!-- Social / link previews (Open Graph + Twitter Cards) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Zorbi" />
+  <meta property="og:title" content="Zorbi — Your AI learning companion" />
+  <meta
+    property="og:description"
+    content="Your friendly AI companion that guides, motivates, and helps students learn smarter every step of the way."
+  />
+  <meta property="og:image" content="/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Zorbi — your AI study companion" />
+  <meta property="og:url" content="/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Zorbi — Your AI learning companion" />
+  <meta
+    name="twitter:description"
+    content="Your friendly AI companion that guides, motivates, and helps students learn smarter every step of the way."
+  />
+  <meta name="twitter:image" content="/og-image.png" />
+  <script>
+    // Make preview URLs absolute using the live origin (crawlers and chat apps
+    // need absolute image/url values; this covers whatever host the site is
+    // deployed on).
+    (function () {
+      var origin = window.location.origin;
+      var path = window.location.pathname;
+      var fix = function (selector, value) {
+        var el = document.querySelector(selector);
+        if (el) el.setAttribute("content", value);
+      };
+      fix('meta[property="og:url"]', origin + path);
+      fix('meta[property="og:image"]', origin + "/og-image.png");
+      fix('meta[name="twitter:image"]', origin + "/og-image.png");
+    })();
+  </script>
+
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
