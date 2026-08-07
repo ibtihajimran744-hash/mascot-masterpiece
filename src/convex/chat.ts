@@ -7,18 +7,23 @@ import { action } from "./_generated/server";
  * Achievo AI chat.
  *
  * This is the single seam where the AI companion's brain plugs in. It sends
- * the conversation history to an LLM (DeepSeek, an OpenAI-compatible API) and
- * returns the assistant's reply. The API key is read from the Convex
- * environment, never from the client.
+ * the conversation history to an LLM and returns the assistant's reply.
+ * It works with any OpenAI-compatible chat completions API — DeepSeek,
+ * a Modal-deployed vLLM/SGLang server, OpenRouter, Groq, etc.
  *
- * SETUP
+ * The API key is read from the Convex environment, never from the client.
+ *
+ * SETUP (Keys / API keys tab)
  * -----
- * 1. Add `DEEPSEEK_API_KEY` in the project's Keys / API keys tab.
- * 2. The action gracefully reports "not connected" until then, so the UI
- *    never breaks while the key is missing.
+ * 1. `DEEPSEEK_API_KEY`            — the bearer key for your provider.
+ * 2. `ACHIEVO_CHAT_BASE_URL`       — optional. Defaults to DeepSeek
+ *    (https://api.deepseek.com). For a Modal deployment, set this to your
+ *    endpoint URL, e.g. https://your-workspace--app.modal.run
+ * 3. `ACHIEVO_CHAT_MODEL`          — optional. Defaults to deepseek-v4-flash.
+ *    For Modal, use whatever model your server serves (e.g. deepseek-v4-flash).
  *
- * The client can swap in any other OpenAI-compatible endpoint by changing the
- * model / URL below.
+ * The action gracefully reports "not connected" until a key is present, so
+ * the UI never breaks.
  */
 
 const SYSTEM_PROMPT = `You are Achievo, the friendly AI study companion for a learning app used by students and schools.
@@ -52,9 +57,15 @@ export const chat = action({
       return {
         ok: false,
         reply:
-          "Achievo's AI isn't connected yet — add a DeepSeek API key (`DEEPSEEK_API_KEY`) in the project's Keys tab, and I'll be able to chat with you for real.",
+          "Achievo's AI isn't connected yet — add an API key (`DEEPSEEK_API_KEY`) in the project's Keys tab, and I'll be able to chat with you for real.",
       };
     }
+
+    // Base URL is configurable so the same code can hit DeepSeek, a Modal
+    // deployment, or any other OpenAI-compatible endpoint.
+    const baseUrl = (
+      process.env.ACHIEVO_CHAT_BASE_URL ?? "https://api.deepseek.com"
+    ).replace(/\/+$/, "");
 
     // Keep the context window bounded: the last ~20 turns plus the system prompt.
     const history = args.messages.slice(-20).map((message) => ({
@@ -63,16 +74,16 @@ export const chat = action({
     }));
 
     try {
-      const response = await fetch("https://api.deepseek.com/chat/completions", {
+      const response = await fetch(`${baseUrl}/chat/completions`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${apiKey}`,
         },
         body: JSON.stringify({
-          // NOTE: legacy names (deepseek-chat / deepseek-reasoner) were retired
-          // by DeepSeek on 2026-07-24. Current public models:
-          // deepseek-v4-flash and deepseek-v4-pro.
+          // Legacy DeepSeek names (deepseek-chat / deepseek-reasoner) were
+          // retired on 2026-07-24. Current DeepSeek models: deepseek-v4-flash
+          // and deepseek-v4-pro. For Modal, use the model your server serves.
           model: process.env.ACHIEVO_CHAT_MODEL ?? "deepseek-v4-flash",
           messages: [{ role: "system", content: SYSTEM_PROMPT }, ...history],
           max_tokens: 700,
@@ -83,7 +94,7 @@ export const chat = action({
       if (!response.ok) {
         const detail = await response.text();
         console.error(
-          `[achievo-chat] DeepSeek error ${response.status}: ${detail.slice(0, 300)}`,
+          `[achievo-chat] LLM error ${response.status}: ${detail.slice(0, 300)}`,
         );
         const snippet = detail.slice(0, 160).replace(/\n+/g, " ");
         return {
