@@ -70,7 +70,10 @@ export const chat = action({
           Authorization: `Bearer ${apiKey}`,
         },
         body: JSON.stringify({
-          model: process.env.ACHIEVO_CHAT_MODEL ?? "deepseek-chat",
+          // NOTE: legacy names (deepseek-chat / deepseek-reasoner) were retired
+          // by DeepSeek on 2026-07-24. Current public models:
+          // deepseek-v4-flash and deepseek-v4-pro.
+          model: process.env.ACHIEVO_CHAT_MODEL ?? "deepseek-v4-flash",
           messages: [{ role: "system", content: SYSTEM_PROMPT }, ...history],
           max_tokens: 700,
           temperature: 0.7,
@@ -82,10 +85,10 @@ export const chat = action({
         console.error(
           `[achievo-chat] DeepSeek error ${response.status}: ${detail.slice(0, 300)}`,
         );
+        const snippet = detail.slice(0, 160).replace(/\n+/g, " ");
         return {
           ok: false,
-          reply:
-            "I hit a snag reaching my AI brain — give me a moment and try again.",
+          reply: `I hit a snag reaching my AI brain (HTTP ${response.status}). ${snippet}`,
         };
       }
 
