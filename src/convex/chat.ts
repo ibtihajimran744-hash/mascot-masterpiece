@@ -18,7 +18,8 @@ import { action } from "./_generated/server";
  * 1. `DEEPSEEK_API_KEY`            — the bearer key for your provider.
  * 2. `ACHIEVO_CHAT_BASE_URL`       — optional. Defaults to DeepSeek
  *    (https://api.deepseek.com). For a Modal deployment, set this to your
- *    endpoint URL, e.g. https://your-workspace--app.modal.run
+ *    app's WEB ENDPOINT URL (the `.modal.run` address shown in the app
+ *    dashboard), e.g. https://ibtihajimran744--main.modal.run
  * 3. `ACHIEVO_CHAT_MODEL`          — optional. Defaults to deepseek-v4-flash.
  *    For Modal, use whatever model your server serves (e.g. deepseek-v4-flash).
  *
@@ -62,10 +63,23 @@ export const chat = action({
     }
 
     // Base URL is configurable so the same code can hit DeepSeek, a Modal
-    // deployment, or any other OpenAI-compatible endpoint.
-    const baseUrl = (
+    // deployment, or any other OpenAI-compatible endpoint. Strip trailing
+    // slashes so the path join below is predictable.
+    const rawBase = (
       process.env.ACHIEVO_CHAT_BASE_URL ?? "https://api.deepseek.com"
     ).replace(/\/+$/, "");
+
+    // Normalize to the chat completions path. Most OpenAI-compatible servers
+    // (DeepSeek, vLLM/SGLang on Modal) serve it under /v1/chat/completions,
+    // but accept a base URL that already includes /v1 or the full path.
+    let chatUrl: string;
+    if (/\/chat\/completions$/.test(rawBase)) {
+      chatUrl = rawBase;
+    } else if (/\/v1$/.test(rawBase)) {
+      chatUrl = `${rawBase}/chat/completions`;
+    } else {
+      chatUrl = `${rawBase}/v1/chat/completions`;
+    }
 
     // Keep the context window bounded: the last ~20 turns plus the system prompt.
     const history = args.messages.slice(-20).map((message) => ({
@@ -74,7 +88,7 @@ export const chat = action({
     }));
 
     try {
-      const response = await fetch(`${baseUrl}/chat/completions`, {
+      const response = await fetch(chatUrl, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
