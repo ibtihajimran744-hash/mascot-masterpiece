@@ -15,13 +15,18 @@ import { action } from "./_generated/server";
  *
  * SETUP (Keys / API keys tab)
  * -----
- * 1. `DEEPSEEK_API_KEY`            — the bearer key for your provider.
- * 2. `ACHIEVO_CHAT_BASE_URL`       — optional. Defaults to DeepSeek
- *    (https://api.deepseek.com). For a Modal deployment, set this to your
- *    app's WEB ENDPOINT URL (the `.modal.run` address shown in the app
- *    dashboard), e.g. https://ibtihajimran744--main.modal.run
- * 3. `ACHIEVO_CHAT_MODEL`          — optional. Defaults to deepseek-v4-flash.
- *    For Modal, use whatever model your server serves (e.g. deepseek-v4-flash).
+ * The chatbot runs against a Modal-deployed SGLang server (see
+ * `modal/achievo_llm.py`). That server serves a small Qwen2.5-7B-Instruct
+ * model under the alias `deepseek-v4-flash`, so the defaults below match it
+ * with no extra configuration.
+ *
+ * 1. `DEEPSEEK_API_KEY`      — required. For Modal, this is your combined
+ *    proxy token: `wk-<id>.ws-<secret>` (Modal: Settings -> Proxy tokens).
+ * 2. `ACHIEVO_CHAT_BASE_URL` — required for Modal. The endpoint's web URL,
+ *    e.g. https://ibtihajimran744--ep-deepseek-v4-flash-server.us-west.modal.direct
+ *    (shown in the Modal app dashboard).
+ * 3. `ACHIEVO_CHAT_MODEL`    — optional. Defaults to `deepseek-v4-flash`,
+ *    which is the alias the Modal server serves the model under.
  *
  * The action gracefully reports "not connected" until a key is present, so
  * the UI never breaks.
