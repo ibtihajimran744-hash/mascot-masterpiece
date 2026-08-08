@@ -1,73 +1,71 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Zorbi sitemap.
-  IMPORTANT: Replace YOUR-DOMAIN-HERE with your real domain (e.g. https://zorbi.com)
-  in EVERY <loc> below before submitting to Google Search Console.
+  Zorbi sitemap — live domain: https://zorbi.site
 -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <!-- Static pages -->
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/</loc>
+    <loc>https://zorbi.site/</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/features</loc>
+    <loc>https://zorbi.site/features</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/tutor</loc>
+    <loc>https://zorbi.site/tutor</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/catalog</loc>
+    <loc>https://zorbi.site/catalog</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/leaderboards</loc>
+    <loc>https://zorbi.site/leaderboards</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/schools</loc>
+    <loc>https://zorbi.site/schools</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/competitions</loc>
+    <loc>https://zorbi.site/competitions</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/pricing</loc>
+    <loc>https://zorbi.site/pricing</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/blog</loc>
+    <loc>https://zorbi.site/blog</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/about</loc>
+    <loc>https://zorbi.site/about</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/contact</loc>
+    <loc>https://zorbi.site/contact</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.5</priority>
@@ -75,37 +73,37 @@
 
   <!-- Blog posts -->
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/blog/how-to-get-the-most-from-your-ai-tutor</loc>
+    <loc>https://zorbi.site/blog/how-to-get-the-most-from-your-ai-tutor</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/blog/spaced-repetition-in-five-minutes</loc>
+    <loc>https://zorbi.site/blog/spaced-repetition-in-five-minutes</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/blog/streaks-work-heres-the-science</loc>
+    <loc>https://zorbi.site/blog/streaks-work-heres-the-science</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/blog/zorbi-2-0-leaderboards-schools-competitions</loc>
+    <loc>https://zorbi.site/blog/zorbi-2-0-leaderboards-schools-competitions</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/blog/study-for-exams-without-burning-out</loc>
+    <loc>https://zorbi.site/blog/study-for-exams-without-burning-out</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/blog/why-xp-beats-grades-for-building-habits</loc>
+    <loc>https://zorbi.site/blog/why-xp-beats-grades-for-building-habits</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
@@ -113,37 +111,37 @@
 
   <!-- Catalog products -->
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/catalog/zorbi-companion</loc>
+    <loc>https://zorbi.site/catalog/zorbi-companion</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/catalog/focused-study-foundations</loc>
+    <loc>https://zorbi.site/catalog/focused-study-foundations</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/catalog/math-without-fear</loc>
+    <loc>https://zorbi.site/catalog/math-without-fear</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/catalog/memory-that-lasts</loc>
+    <loc>https://zorbi.site/catalog/memory-that-lasts</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/catalog/essay-craft</loc>
+    <loc>https://zorbi.site/catalog/essay-craft</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/catalog/exam-season-bootcamp</loc>
+    <loc>https://zorbi.site/catalog/exam-season-bootcamp</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
@@ -151,55 +149,55 @@
 
   <!-- School profiles -->
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/schools/meridian-school-of-science</loc>
+    <loc>https://zorbi.site/schools/meridian-school-of-science</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/schools/bluebell-international-academy</loc>
+    <loc>https://zorbi.site/schools/bluebell-international-academy</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/schools/riverview-high-school</loc>
+    <loc>https://zorbi.site/schools/riverview-high-school</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/schools/kingsbridge-grammar</loc>
+    <loc>https://zorbi.site/schools/kingsbridge-grammar</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/schools/orchard-fields-college</loc>
+    <loc>https://zorbi.site/schools/orchard-fields-college</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/schools/al-noor-model-school</loc>
+    <loc>https://zorbi.site/schools/al-noor-model-school</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/schools/pacific-crest-academy</loc>
+    <loc>https://zorbi.site/schools/pacific-crest-academy</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/schools/harborview-charter-school</loc>
+    <loc>https://zorbi.site/schools/harborview-charter-school</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://YOUR-DOMAIN-HERE/schools/stratford-stem-institute</loc>
+    <loc>https://zorbi.site/schools/stratford-stem-institute</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>

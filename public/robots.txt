@@ -6,6 +6,4 @@ Disallow: /auth
 Disallow: /checkout
 Disallow: /dashboard
 
-# IMPORTANT: Replace YOUR-DOMAIN-HERE with your real domain before submitting
-# to Google Search Console.
-Sitemap: https://YOUR-DOMAIN-HERE/sitemap.xml
+Sitemap: https://zorbi.site/sitemap.xml
