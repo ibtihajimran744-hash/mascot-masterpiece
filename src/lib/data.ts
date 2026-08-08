@@ -803,93 +803,8 @@ export const BLOG_POSTS: BlogPost[] = [
 /* ------------------------------------------------------------------ */
 /* Pricing                                                             */
 /* ------------------------------------------------------------------ */
-
-export interface PricingPlan {
-  name: string;
-  audience: string;
-  price: string;
-  period: string;
-  description: string;
-  cta: string;
-  href: string;
-  highlighted?: boolean;
-  features: string[];
-}
-
-export const PRICING_PLANS: PricingPlan[] = [
-  {
-    name: "Student",
-    audience: "For individual learners",
-    price: "$0",
-    period: "forever",
-    description:
-      "Everything you need to start learning smarter — free, for as long as you study.",
-    cta: "Start free",
-    href: "/auth",
-    features: [
-      "Chat with your AI tutor (daily limit)",
-      "Quizzes and practice on any topic",
-      "XP, levels, streaks and achievements",
-      "Explore public leaderboards",
-      "Join school and class rankings",
-    ],
-  },
-  {
-    name: "Student Pro",
-    audience: "For students going all-in",
-    price: "$12",
-    period: "/month",
-    description:
-      "The full Zorbi Companion. Unlimited AI tutoring, adaptive plans, and every gamified feature unlocked.",
-    cta: "Start Pro",
-    href: "/catalog/zorbi-companion",
-    highlighted: true,
-    features: [
-      "Unlimited AI tutor conversations",
-      "Tutoring on any subject, at any level",
-      "Adaptive study plans for any subject",
-      "Daily review questions and spaced reminders",
-      "Compete in all competitions and win rewards",
-      "Priority support from the Zorbi team",
-    ],
-  },
-  {
-    name: "School",
-    audience: "For schools and classrooms",
-    price: "$4",
-    period: "/student/mo",
-    description:
-      "A complete learning ecosystem for your school — accounts, classes, analytics and national rankings.",
-    cta: "Contact sales",
-    href: "/contact",
-    features: [
-      "Create and manage student accounts",
-      "Manage teachers, classes and timetables",
-      "Upload study resources for the whole school",
-      "Analytics dashboard with engagement tracking",
-      "Monitor progress and intervene early",
-      "Participate in nationwide rankings and competitions",
-    ],
-  },
-  {
-    name: "Enterprise",
-    audience: "For districts and institutions",
-    price: "Custom",
-    period: "annual",
-    description:
-      "Multi-campus deployments, advanced security, and a dedicated team that grows with you.",
-    cta: "Talk to us",
-    href: "/contact",
-    features: [
-      "Multi-campus management and cross-institution analytics",
-      "SSO / SAML and advanced role-based permissions",
-      "Custom integrations with your LMS",
-      "Dedicated success manager and onboarding",
-      "Private cloud or on-premise options",
-      "SLA-backed support, 24/7",
-    ],
-  },
-];
+/* Plan pricing now lives in src/lib/plans.ts — the single source of   */
+/* truth shared by the pricing page, catalog and checkout.             */
 
 /* ------------------------------------------------------------------ */
 /* FAQs                                                                */
@@ -904,7 +819,7 @@ export const FAQS: Faq[] = [
   {
     question: "What exactly does the AI tutor do?",
     answer:
-      "The AI tutor is trained on your own material — notes, PDFs, books and slides. It answers questions using your course's content, cites the exact source, and can generate practice questions and daily reviews from what you're studying. It's a study partner that knows your syllabus, not a generic chatbot.",
+      "The AI tutor explains any topic in plain language, quizzes you to make knowledge stick, and builds revision plans around your exams. It's available the instant you need help — and when you want one-on-one human guidance, the tutoring marketplace is right there too.",
   },
   {
     question: "Is my data private?",
@@ -914,7 +829,7 @@ export const FAQS: Faq[] = [
   {
     question: "Do I need to pay to use Zorbi?",
     answer:
-      "No. The free Student plan includes daily AI tutor chats, training on up to five documents, and full access to streaks, XP and public leaderboards. Student Pro removes the limits for $12 a month.",
+      "No. The free Student plan includes daily AI tutor chats and full access to streaks, XP and public leaderboards. Zorbi Student removes the limits and unlocks the full experience — advanced AI tutoring, personalized study assistance and the human tutoring marketplace — for $5 a month.",
   },
   {
     question: "Can my school join even if we're not a private school?",
@@ -930,6 +845,26 @@ export const FAQS: Faq[] = [
     question: "What devices does Zorbi work on?",
     answer:
       "Zorbi runs in any modern browser on desktop, tablet and phone. There's nothing to install — your streaks, documents and progress follow your account across devices.",
+  },
+  {
+    question: "How much does Zorbi Student cost?",
+    answer:
+      "Zorbi Student is $5 per month and includes advanced AI tutor access, personalized study assistance, full progress tracking, every gamified feature, and access to the human tutoring marketplace. There's also a free Student plan with daily AI tutor conversations — upgrade whenever you're ready, and cancel anytime.",
+  },
+  {
+    question: "How does the human tutoring marketplace work?",
+    answer:
+      "Browse verified independent tutors, pick a subject and a time, and request a booking. Each tutor sets their own hourly rate, which you see up front. Sessions, payments and messages all stay inside Zorbi — students are never asked to share personal contact details, and every tutor profile includes a report option for any concern.",
+  },
+  {
+    question: "Are the tutors on Zorbi verified?",
+    answer:
+      "Every tutor is reviewed by the Zorbi team before they appear in the marketplace, and profiles show their verification status — Verified, Background checked, or New. Tutors are independent educators using the Zorbi marketplace; they are not Zorbi employees.",
+  },
+  {
+    question: "How does the Zorbi Affiliate Program work?",
+    answer:
+      "Anyone with a Zorbi account can join for free and receive a unique referral link. When someone signs up through your link and makes a qualifying payment — a student plan or a school plan — you earn 30% of that payment. Clicks, signups and commissions are tracked automatically in your affiliate dashboard. It's a referral program, not an investment or MLM: commission is paid from real Zorbi purchases only.",
   },
 ];
 

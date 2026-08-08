@@ -1,6 +1,7 @@
 import '@vly-ai/integrations';
 import { Toaster } from "@/components/ui/sonner";
 import { RequireAuth } from "@/components/RequireAuth";
+import { ReferralClaimer } from "@/components/ReferralClaimer";
 import { VlyToolbar } from "../vly-toolbar-readonly.tsx";
 import { ConvexAuthProvider } from "@convex-dev/auth/react";
 import { ConvexReactClient } from "convex/react";
@@ -28,6 +29,11 @@ const BlogPost = lazy(() => import("./pages/BlogPost.tsx"));
 const Pricing = lazy(() => import("./pages/Pricing.tsx"));
 const About = lazy(() => import("./pages/About.tsx"));
 const Contact = lazy(() => import("./pages/Contact.tsx"));
+const Tutors = lazy(() => import("./pages/Tutors.tsx"));
+const TutorProfile = lazy(() => import("./pages/TutorProfile.tsx"));
+const Affiliate = lazy(() => import("./pages/Affiliate.tsx"));
+const AffiliateDashboard = lazy(() => import("./pages/AffiliateDashboard.tsx"));
+const Join = lazy(() => import("./pages/Join.tsx"));
 
 // Simple loading fallback for route transitions
 function RouteLoading() {
@@ -114,7 +120,12 @@ function RouteSyncer() {
 
   // Keep private/transactional routes out of search results.
   useEffect(() => {
-    const privatePaths = ["/auth", "/dashboard", "/checkout"];
+    const privatePaths = [
+      "/auth",
+      "/dashboard",
+      "/checkout",
+      "/affiliate/dashboard",
+    ];
     const noindex = privatePaths.some((path) =>
       location.pathname.startsWith(path),
     );
@@ -151,6 +162,7 @@ createRoot(document.getElementById("root")!).render(
       <ConvexAuthProvider client={convex}>
         <BrowserRouter>
           <RouteSyncer />
+          <ReferralClaimer />
           <Suspense fallback={<RouteLoading />}>
             <Routes>
               <Route path="/" element={<Landing />} />
@@ -167,6 +179,18 @@ createRoot(document.getElementById("root")!).render(
               <Route path="/contact" element={<Contact />} />
               <Route path="/catalog" element={<Catalog />} />
               <Route path="/catalog/:slug" element={<ProductDetail />} />
+              <Route path="/tutors" element={<Tutors />} />
+              <Route path="/tutors/:id" element={<TutorProfile />} />
+              <Route path="/affiliate" element={<Affiliate />} />
+              <Route
+                path="/affiliate/dashboard"
+                element={
+                  <RequireAuth>
+                    <AffiliateDashboard />
+                  </RequireAuth>
+                }
+              />
+              <Route path="/join" element={<Join />} />
               <Route
                 path="/auth"
                 element={<AuthPage redirectAfterAuth="/dashboard" />}

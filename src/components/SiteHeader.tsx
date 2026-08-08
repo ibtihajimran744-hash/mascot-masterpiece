@@ -14,6 +14,7 @@ import { BlobLogo } from "./mascot/BlobLogo";
 const primaryNav = [
   { label: "Features", to: "/features" },
   { label: "AI Tutor", to: "/tutor" },
+  { label: "Tutors", to: "/tutors" },
   { label: "Leaderboards", to: "/leaderboards" },
   { label: "Schools", to: "/schools" },
   { label: "Pricing", to: "/pricing" },
@@ -21,6 +22,7 @@ const primaryNav = [
 
 const companyNav = [
   { label: "About", to: "/about", description: "Our mission and story" },
+  { label: "Affiliate", to: "/affiliate", description: "Share Zorbi, earn 30%" },
   { label: "Blog", to: "/blog", description: "Study tips and product updates" },
   { label: "Contact", to: "/contact", description: "Sales, support and FAQs" },
 ];

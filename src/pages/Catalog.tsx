@@ -53,7 +53,7 @@ export default function Catalog() {
           </h1>
           <p className="mt-5 max-w-xl text-pretty text-base leading-7 text-muted-foreground">
             Structured learning programs for the subjects that matter, plus the
-            Zorbi Companion membership that keeps you on track all year.
+            Zorbi Student plan that keeps you on track all year.
           </p>
         </motion.div>
 

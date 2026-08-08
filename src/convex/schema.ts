@@ -30,6 +30,11 @@ const schema = defineSchema(
       isAnonymous: v.optional(v.boolean()), // is the user anonymous. do not remove
 
       role: v.optional(roleValidator), // role of the user. do not remove
+
+      // Id of the user who referred this account through the affiliate
+      // program. Set once server-side by affiliates.claimReferral; never
+      // trusted from the client.
+      referredBy: v.optional(v.string()),
     }).index("email", ["email"]), // index for the email. do not remove or modify
 
     // purchases records orders for catalog products. The checkout action
@@ -48,6 +53,78 @@ const schema = defineSchema(
         v.literal("paid"), // payment confirmed
       ),
       provider: v.string(), // "demo" | "paddle" | "stripe" | ...
+    }).index("by_user", ["userId"]),
+
+    // One row per affiliate-joined user. `code` is the unique public
+    // referral code used in /join?ref=CODE links.
+    affiliates: defineTable({
+      userId: v.string(), // convex user id of the affiliate
+      code: v.string(), // unique referral code, e.g. "ABC123"
+      status: v.union(v.literal("active"), v.literal("disabled")),
+    })
+      .index("by_user", ["userId"])
+      .index("by_code", ["code"]),
+
+    // Server-verified referral activity: link clicks, attributed signups
+    // and conversions. Commission values are computed on the server from
+    // real purchases — never from client input.
+    referralEvents: defineTable({
+      affiliateUserId: v.string(), // the affiliate who owns this event
+      kind: v.union(
+        v.literal("click"), // a referral link was opened
+        v.literal("signup"), // a new account was attributed to this affiliate
+        v.literal("conversion"), // an attributed account made a qualifying purchase
+      ),
+      refCode: v.string(), // code used when the event happened
+      revenueCents: v.optional(v.number()), // conversion: purchase amount in cents
+      commissionCents: v.optional(v.number()), // conversion: 30% of revenueCents
+      status: v.optional(v.union(v.literal("pending"), v.literal("paid"))), // conversion lifecycle
+      customerKind: v.optional(v.union(v.literal("student"), v.literal("school"))),
+    }).index("by_affiliate", ["affiliateUserId"]),
+
+    // Human tutoring marketplace bookings. Tutors themselves are public
+    // catalog data (src/lib/tutors.ts); bookings are the real, private state.
+    tutorBookings: defineTable({
+      studentUserId: v.string(), // the signed-in student who booked
+      tutorId: v.string(), // slug from src/lib/tutors.ts
+      tutorName: v.string(), // snapshot of the tutor's name
+      subject: v.string(),
+      scheduledAt: v.number(), // epoch ms
+      durationMin: v.number(),
+      priceCents: v.number(), // derived server-side from the tutor's rate
+      status: v.union(
+        v.literal("requested"),
+        v.literal("confirmed"),
+        v.literal("completed"),
+        v.literal("cancelled"),
+      ),
+      notes: v.optional(v.string()),
+    })
+      .index("by_student", ["studentUserId"])
+      .index("by_tutor", ["tutorId"]),
+
+    // Safety & moderation: students can report a tutor or a problem with a
+    // session. Reports are reviewed by the Zorbi team.
+    tutorReports: defineTable({
+      tutorId: v.string(),
+      reporterUserId: v.string(),
+      reason: v.string(),
+      details: v.optional(v.string()),
+    }).index("by_tutor", ["tutorId"]),
+
+    // Tutor-side onboarding applications. Real tutor profiles are reviewed
+    // and approved by Zorbi before they appear in the marketplace.
+    tutorApplications: defineTable({
+      userId: v.string(),
+      name: v.string(),
+      subjects: v.array(v.string()),
+      desiredRateCents: v.number(), // the tutor sets their own rate
+      bio: v.optional(v.string()),
+      status: v.union(
+        v.literal("pending"),
+        v.literal("approved"),
+        v.literal("rejected"),
+      ),
     }).index("by_user", ["userId"]),
   },
   {

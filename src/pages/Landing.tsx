@@ -597,7 +597,7 @@ export default function Landing() {
                 align="center"
                 eyebrow="Pricing"
                 title="Free to start. Powerful to grow."
-                description="A free plan for every student, a Pro plan that unlocks the full companion, and flexible plans for schools and institutions."
+                description="A free plan for every student, a Zorbi Student plan that unlocks the full experience, and flexible plans for schools and institutions."
               />
             </motion.div>
             <div className="mx-auto mt-14 grid max-w-4xl gap-5 md:grid-cols-3">
@@ -609,10 +609,10 @@ export default function Landing() {
                   note: "Daily tutor chats, streaks and public rankings",
                 },
                 {
-                  name: "Student Pro",
-                  price: "$12",
+                  name: "Zorbi Student",
+                  price: "$5",
                   period: "/month",
-                  note: "Unlimited AI tutoring, plus every feature",
+                  note: "Advanced AI tutoring, plus every feature",
                   highlighted: true,
                 },
                 {
@@ -664,7 +664,7 @@ export default function Landing() {
                           : ""
                       }`}
                     >
-                      {plan.name === "School" ? "View plans" : plan.highlighted ? "Start Pro" : "Start free"}
+                      {plan.name === "School" ? "View plans" : plan.highlighted ? "Get Zorbi" : "Start free"}
                     </Button>
                   </Link>
                 </motion.div>

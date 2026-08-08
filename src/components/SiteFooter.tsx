@@ -10,6 +10,7 @@ const columns = [
     links: [
       { label: "Features", to: "/features" },
       { label: "AI Tutor", to: "/tutor" },
+      { label: "Tutors", to: "/tutors" },
       { label: "Pricing", to: "/pricing" },
       { label: "Catalog", to: "/catalog" },
     ],
@@ -27,6 +28,7 @@ const columns = [
     heading: "Company",
     links: [
       { label: "About", to: "/about" },
+      { label: "Affiliate", to: "/affiliate" },
       { label: "Contact", to: "/contact" },
       { label: "My learning", to: "/dashboard" },
     ],
