@@ -31,6 +31,7 @@ const About = lazy(() => import("./pages/About.tsx"));
 const Contact = lazy(() => import("./pages/Contact.tsx"));
 const Tutors = lazy(() => import("./pages/Tutors.tsx"));
 const TutorProfile = lazy(() => import("./pages/TutorProfile.tsx"));
+const TutorWorkspace = lazy(() => import("./pages/TutorWorkspace.tsx"));
 const Affiliate = lazy(() => import("./pages/Affiliate.tsx"));
 const AffiliateDashboard = lazy(() => import("./pages/AffiliateDashboard.tsx"));
 const Join = lazy(() => import("./pages/Join.tsx"));
@@ -181,6 +182,14 @@ createRoot(document.getElementById("root")!).render(
               <Route path="/catalog/:slug" element={<ProductDetail />} />
               <Route path="/tutors" element={<Tutors />} />
               <Route path="/tutors/:id" element={<TutorProfile />} />
+              <Route
+                path="/tutors/workspace"
+                element={
+                  <RequireAuth>
+                    <TutorWorkspace />
+                  </RequireAuth>
+                }
+              />
               <Route path="/affiliate" element={<Affiliate />} />
               <Route
                 path="/affiliate/dashboard"

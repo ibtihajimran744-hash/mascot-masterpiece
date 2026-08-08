@@ -5,13 +5,16 @@ import {
   ArrowRight,
   BookOpen,
   CalendarDays,
+  CheckCircle2,
+  GraduationCap,
   Loader2,
   LogOut,
   Megaphone,
   UserRound,
+  Wallet,
 } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { BlobLogo } from "@/components/mascot/BlobLogo";
 import { Button } from "@/components/ui/button";
@@ -54,6 +57,8 @@ export default function Dashboard() {
   const purchases = useQuery(api.purchases.listMyPurchases);
   const bookings = useQuery(api.tutors.listMyBookings);
   const cancelBooking = useMutation(api.tutors.cancelBooking);
+  const payForBooking = useMutation(api.tutors.payForBooking);
+  const [payingId, setPayingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (searchParams.get("purchase") === "success") {
@@ -79,8 +84,23 @@ export default function Dashboard() {
     }
   };
 
+  const handlePay = async (bookingId: string) => {
+    setPayingId(bookingId);
+    try {
+      await payForBooking({ bookingId: bookingId as Doc<"tutorBookings">["_id"] });
+      toast.success("Session paid — see you at the session.");
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "The payment could not be completed.",
+      );
+    } finally {
+      setPayingId(null);
+    }
+  };
+
   const quickLinks = [
     { icon: UserRound, label: "Find a human tutor", to: "/tutors" },
+    { icon: GraduationCap, label: "Tutor workspace", to: "/tutors/workspace" },
     { icon: Megaphone, label: "Affiliate dashboard", to: "/affiliate/dashboard" },
     { icon: BookOpen, label: "Browse the catalog", to: "/catalog" },
   ];
@@ -264,6 +284,12 @@ export default function Dashboard() {
                           >
                             {bookingStatusLabel[booking.status]}
                           </span>
+                          {booking.paid && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-600">
+                              <CheckCircle2 className="size-3" />
+                              Paid
+                            </span>
+                          )}
                         </div>
                         <p className="mt-1.5 text-xs text-muted-foreground">
                           {booking.subject} · {booking.durationMin} min ·{" "}
@@ -280,6 +306,21 @@ export default function Dashboard() {
                       <span className="text-base font-semibold tracking-tight">
                         {formatAmount(booking.priceCents, "usd")}
                       </span>
+                      {booking.status === "confirmed" && !booking.paid && (
+                        <Button
+                          size="sm"
+                          className="cursor-pointer"
+                          disabled={payingId === booking._id}
+                          onClick={() => handlePay(booking._id)}
+                        >
+                          {payingId === booking._id ? (
+                            <Loader2 className="mr-1.5 size-4 animate-spin" />
+                          ) : (
+                            <Wallet className="mr-1.5 size-4" />
+                          )}
+                          Pay now
+                        </Button>
+                      )}
                       {(booking.status === "requested" ||
                         booking.status === "confirmed") && (
                         <Button

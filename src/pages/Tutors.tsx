@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  ArrowRight,
   BadgeCheck,
   Clock,
   GraduationCap,
@@ -335,6 +336,16 @@ export default function Tutors() {
                 Tutors are independent — not Zorbi employees. All communication
                 with students stays inside the platform.
               </motion.p>
+              <motion.div variants={fadeUp} className="mt-7">
+                <Link
+                  to="/tutors/workspace"
+                  className="inline-flex items-center gap-2 rounded-xl border border-border/80 bg-background px-4 py-3 text-sm font-medium transition-colors hover:border-foreground/30"
+                >
+                  <GraduationCap className="size-4 text-[#5b7fd4]" />
+                  Already applied? Open your tutor workspace
+                  <ArrowRight className="size-4" />
+                </Link>
+              </motion.div>
             </motion.div>
 
             <motion.div

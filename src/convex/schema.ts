@@ -99,6 +99,9 @@ const schema = defineSchema(
         v.literal("cancelled"),
       ),
       notes: v.optional(v.string()),
+      // Set once the student pays for a confirmed session. Today the demo
+      // payment seam sets this directly; a real gateway webhook would too.
+      paid: v.optional(v.boolean()),
     })
       .index("by_student", ["studentUserId"])
       .index("by_tutor", ["tutorId"]),
@@ -125,6 +128,11 @@ const schema = defineSchema(
         v.literal("approved"),
         v.literal("rejected"),
       ),
+      // The public marketplace profile linked to this application. In
+      // production the Zorbi team sets this when the application is
+      // approved; the tutor workspace exposes it as a demo preview so the
+      // full request → confirm → pay → complete loop can be exercised.
+      tutorId: v.optional(v.string()),
     }).index("by_user", ["userId"]),
   },
   {

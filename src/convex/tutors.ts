@@ -1,6 +1,12 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import {
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
 import { getTutor } from "../lib/tutors";
 
 /**
@@ -181,5 +187,165 @@ export const applyToBeTutor = mutation({
       bio: args.bio?.trim() || undefined,
       status: "pending",
     });
+  },
+});
+
+/**
+ * The signed-in user's tutor workspace: their application plus, once a
+ * public profile is linked, every booking made against that profile.
+ * Returns null when the user is signed out.
+ */
+export const myTutorWorkspace = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) {
+      return null;
+    }
+    const application = await ctx.db
+      .query("tutorApplications")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .first();
+    let bookings: Awaited<ReturnType<typeof collectBookings>> = [];
+    if (application?.tutorId) {
+      bookings = await collectBookings(ctx, application.tutorId);
+    }
+    return { application, bookings };
+  },
+});
+
+/**
+ * Link the signed-in tutor's application to a public marketplace profile.
+ *
+ * In production the Zorbi team does this when an application is approved.
+ * The workspace exposes it directly as a demo preview (like the demo
+ * payment seam) so the full tutor flow can be exercised end-to-end.
+ */
+export const linkTutorProfile = mutation({
+  args: { tutorId: v.string() },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) {
+      throw new Error("Please sign in to use the tutor workspace.");
+    }
+    const application = await ctx.db
+      .query("tutorApplications")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .first();
+    if (!application) {
+      throw new Error("Apply to become a tutor before linking a profile.");
+    }
+    if (application.status === "rejected") {
+      throw new Error("Your application was not approved.");
+    }
+    if (!getTutor(args.tutorId)) {
+      throw new Error("That tutor profile could not be found.");
+    }
+    await ctx.db.patch(application._id, { tutorId: args.tutorId });
+  },
+});
+
+async function collectBookings(ctx: Pick<QueryCtx, "db">, tutorId: string) {
+  return await ctx.db
+    .query("tutorBookings")
+    .withIndex("by_tutor", (q) => q.eq("tutorId", tutorId))
+    .order("desc")
+    .collect();
+}
+
+/** The booking must belong to the signed-in tutor's linked profile. */
+async function assertTutorOwnsBooking(
+  ctx: MutationCtx,
+  userId: string,
+  bookingId: Id<"tutorBookings">,
+) {
+  const application = await ctx.db
+    .query("tutorApplications")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .first();
+  const booking = await ctx.db.get(bookingId);
+  if (!booking) {
+    throw new Error("That booking could not be found.");
+  }
+  if (!application?.tutorId || application.tutorId !== booking.tutorId) {
+    throw new Error("This session isn't linked to your tutor profile.");
+  }
+  return booking;
+}
+
+/** Tutor-side: accept a requested session. */
+export const confirmBooking = mutation({
+  args: { bookingId: v.id("tutorBookings") },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) {
+      throw new Error("Please sign in.");
+    }
+    const booking = await assertTutorOwnsBooking(ctx, userId, args.bookingId);
+    if (booking.status !== "requested") {
+      throw new Error("Only requested sessions can be confirmed.");
+    }
+    await ctx.db.patch(args.bookingId, { status: "confirmed" });
+  },
+});
+
+/** Tutor-side: turn down a requested session. */
+export const declineBooking = mutation({
+  args: { bookingId: v.id("tutorBookings") },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) {
+      throw new Error("Please sign in.");
+    }
+    const booking = await assertTutorOwnsBooking(ctx, userId, args.bookingId);
+    if (booking.status !== "requested") {
+      throw new Error("Only requested sessions can be declined.");
+    }
+    await ctx.db.patch(args.bookingId, { status: "cancelled" });
+  },
+});
+
+/** Tutor-side: mark a confirmed session as completed. */
+export const completeBooking = mutation({
+  args: { bookingId: v.id("tutorBookings") },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) {
+      throw new Error("Please sign in.");
+    }
+    const booking = await assertTutorOwnsBooking(ctx, userId, args.bookingId);
+    if (booking.status !== "confirmed") {
+      throw new Error("Only confirmed sessions can be marked completed.");
+    }
+    await ctx.db.patch(args.bookingId, { status: "completed" });
+  },
+});
+
+/**
+ * Student-side: pay for a confirmed session.
+ *
+ * PAYMENT GATEWAY SEAM — today this marks the booking paid immediately in
+ * demo mode, exactly like product checkout. When a real gateway is wired
+ * up (see src/convex/payments.ts), its webhook should set `paid` on the
+ * booking instead of calling this directly.
+ */
+export const payForBooking = mutation({
+  args: { bookingId: v.id("tutorBookings") },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) {
+      throw new Error("Please sign in to pay for this session.");
+    }
+    const booking = await ctx.db.get(args.bookingId);
+    if (!booking || booking.studentUserId !== userId) {
+      throw new Error("That booking could not be found.");
+    }
+    if (booking.status !== "confirmed") {
+      throw new Error("This session isn't ready to pay for yet — wait for your tutor to confirm.");
+    }
+    if (booking.paid) {
+      throw new Error("This session is already paid.");
+    }
+    await ctx.db.patch(args.bookingId, { paid: true });
   },
 });
