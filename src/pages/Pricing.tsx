@@ -2,9 +2,12 @@ import { motion } from "framer-motion";
 import {
   ArrowRight,
   BadgeCheck,
+  BellRing,
   Check,
   GraduationCap,
   Handshake,
+  Link2,
+  Rocket,
   ShieldCheck,
   Sparkles,
   UserRound,
@@ -22,16 +25,61 @@ import { PageShell } from "@/components/PageShell";
 import { Button } from "@/components/ui/button";
 import { FAQS } from "@/lib/data";
 import { fadeUp, staggerContainer } from "@/lib/motion";
-import { AFFILIATE_COMMISSION_RATE, PLANS, formatCommissionRate } from "@/lib/plans";
-import { TUTORS } from "@/lib/tutors";
+import { PLANS, formatCommissionRate } from "@/lib/plans";
 
 function planHref(plan: (typeof PLANS)[number]): string {
-  if (plan.action === "checkout" && plan.productSlug) {
-    return `/catalog/${plan.productSlug}`;
-  }
   if (plan.action === "auth") return "/auth";
   return "/contact";
 }
+
+const LAUNCH_FAQS = [
+  {
+    question: "When can I start using Zorbi?",
+    answer:
+      "Zorbi is currently preparing for launch, so the pricing and features on this page are the planned launch offering — nothing is billed yet. Join the waitlist and we'll let you know the moment your Zorbi experience is ready. Schools and affiliates can register their interest today.",
+  },
+];
+
+const EARLY_BENEFITS = [
+  {
+    icon: Rocket,
+    title: "Be there from day one",
+    text: "Waitlist members get first access when Zorbi launches.",
+  },
+  {
+    icon: BellRing,
+    title: "Get notified when Zorbi launches",
+    text: "We'll email you the moment your Zorbi experience is ready.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Lock in your place before launch",
+    text: "Free to join, no commitment — you can leave anytime.",
+  },
+];
+
+const TUTOR_COMING = [
+  {
+    icon: UserRound,
+    title: "Browse tutors",
+    text: "Compare profiles, subjects, qualifications and rates side by side.",
+  },
+  {
+    icon: Link2,
+    title: "Compare rates",
+    text: "Every tutor sets their own hourly price, shown up front.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Verified educators",
+    text: "Every tutor is reviewed before joining the marketplace.",
+  },
+  {
+    icon: GraduationCap,
+    title: "Book & pay in Zorbi",
+    text: "Sessions are scheduled and paid entirely inside Zorbi.",
+  },
+];
 
 export default function Pricing() {
   const studentPlans = PLANS.filter((plan) =>
@@ -43,6 +91,27 @@ export default function Pricing() {
 
   return (
     <PageShell>
+      {/* Pre-launch banner */}
+      <section className="border-b border-[#5b7fd4]/20 bg-[#5b7fd4]/5">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-5 py-3 text-center sm:flex-row sm:px-8 sm:text-left">
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Rocket className="size-4 shrink-0 text-[#5b7fd4]" />
+            <span>
+              <span className="font-semibold text-foreground">
+                Zorbi is launching soon.
+              </span>{" "}
+              Join the waitlist to be among the first to experience Zorbi.
+            </span>
+          </p>
+          <Link
+            to="/auth"
+            className="shrink-0 text-sm font-semibold text-[#4a6fd6] transition-opacity hover:opacity-70"
+          >
+            Join the Waitlist →
+          </Link>
+        </div>
+      </section>
+
       {/* Hero */}
       <section className="relative overflow-hidden">
         <div
@@ -53,36 +122,36 @@ export default function Pricing() {
           variants={staggerContainer}
           initial="hidden"
           animate="visible"
-          className="relative mx-auto max-w-6xl px-5 pb-16 pt-20 text-center sm:px-8 sm:pt-28"
+          className="relative mx-auto max-w-6xl px-5 pb-16 pt-16 text-center sm:px-8 sm:pt-24"
         >
           <motion.p variants={fadeUp} className="eyebrow">
-            Pricing
+            Pricing · Pre-launch
           </motion.p>
           <motion.h1
             variants={fadeUp}
             className="mx-auto mt-5 max-w-3xl text-balance text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl"
           >
-            Choose how you want to learn.
+            Your AI study companion is almost here.
           </motion.h1>
           <motion.p
             variants={fadeUp}
             className="mx-auto mt-6 max-w-xl text-pretty text-base leading-7 text-muted-foreground sm:text-lg"
           >
-            Zorbi brings together AI-powered learning, complete solutions for
-            schools, and one-on-one guidance from real human tutors — so you
-            can pick the way that fits you best.
+            Zorbi is currently preparing for launch. Join the waitlist and
+            we'll let you know when your Zorbi experience is ready — from your
+            AI tutor to human tutoring and complete solutions for schools.
           </motion.p>
           <motion.div
             variants={fadeUp}
             className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row"
           >
-            <a href="#students">
+            <Link to="/auth">
               <Button size="lg" className="w-full cursor-pointer sm:w-auto">
-                For Students
+                Join the Waitlist
                 <ArrowRight className="ml-2 size-4" />
               </Button>
-            </a>
-            <a href="#schools">
+            </Link>
+            <a href="#schools" className="w-full sm:w-auto">
               <Button
                 size="lg"
                 variant="outline"
@@ -92,6 +161,32 @@ export default function Pricing() {
                 <ArrowRight className="ml-2 size-4" />
               </Button>
             </a>
+            <a href="#students" className="w-full sm:w-auto">
+              <Button
+                size="lg"
+                variant="ghost"
+                className="w-full cursor-pointer sm:w-auto"
+              >
+                For Students
+              </Button>
+            </a>
+          </motion.div>
+          <motion.div
+            variants={fadeUp}
+            className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-muted-foreground"
+          >
+            <span className="flex items-center gap-1.5">
+              <Sparkles className="size-3.5 text-[#5b7fd4]" />
+              Planned pricing shown
+            </span>
+            <span className="flex items-center gap-1.5">
+              <ShieldCheck className="size-3.5 text-[#5b7fd4]" />
+              No payments until launch
+            </span>
+            <span className="flex items-center gap-1.5">
+              <BellRing className="size-3.5 text-[#5b7fd4]" />
+              Be there from day one
+            </span>
           </motion.div>
         </motion.div>
       </section>
@@ -107,8 +202,8 @@ export default function Pricing() {
           >
             <SectionHeading
               eyebrow="For students"
-              title="Your AI study companion, from free to unstoppable."
-              description="Start free and upgrade when you're ready for the full experience — advanced AI tutoring, complete progress tracking and access to human tutors."
+              title="Your AI study companion — coming at launch."
+              description="Zorbi is currently preparing for launch. Join the waitlist and we'll let you know when your Zorbi experience is ready — your XP, streaks, progress and human tutors will all be waiting."
             />
           </motion.div>
           <motion.div
@@ -128,10 +223,18 @@ export default function Pricing() {
                     : "border-border/80 bg-card hover:border-foreground/25"
                 }`}
               >
-                {plan.highlighted && (
-                  <span className="absolute -top-3 left-8 inline-flex items-center gap-1 rounded-full bg-[#7ea2ff] px-3 py-1 text-[11px] font-semibold text-white">
+                {plan.badge && (
+                  <span
+                    className={`absolute -top-3 left-8 inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold ${
+                      plan.highlighted
+                        ? "bg-[#7ea2ff] text-white"
+                        : "border border-[#5b7fd4]/30 bg-[#5b7fd4]/10 text-[#4a6fd6]"
+                    }`}
+                  >
                     <Sparkles className="size-3" />
-                    Most popular
+                    {plan.highlighted
+                      ? `Most popular · ${plan.badge}`
+                      : plan.badge}
                   </span>
                 )}
                 <div className="flex items-center gap-3">
@@ -211,6 +314,33 @@ export default function Pricing() {
               </motion.div>
             ))}
           </motion.div>
+          <motion.div
+            variants={staggerContainer}
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true }}
+            className="mt-10 grid gap-4 sm:grid-cols-3"
+          >
+            {EARLY_BENEFITS.map((benefit) => (
+              <motion.div
+                key={benefit.title}
+                variants={fadeUp}
+                className="flex items-start gap-3 rounded-2xl border border-border/80 bg-card p-5"
+              >
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-[#5b7fd4]/30 bg-[#5b7fd4]/10">
+                  <benefit.icon className="size-4 text-[#5b7fd4]" />
+                </span>
+                <div>
+                  <p className="text-sm font-semibold tracking-tight">
+                    {benefit.title}
+                  </p>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                    {benefit.text}
+                  </p>
+                </div>
+              </motion.div>
+            ))}
+          </motion.div>
           <motion.p
             variants={fadeUp}
             initial="hidden"
@@ -218,7 +348,8 @@ export default function Pricing() {
             viewport={{ once: true }}
             className="mt-8 text-center text-sm text-muted-foreground"
           >
-            Cancel anytime. Your XP, streaks and progress are yours to keep.
+            No payments or subscriptions until Zorbi launches — joining the
+            waitlist is free, and you can leave anytime.
           </motion.p>
         </div>
       </section>
@@ -239,8 +370,8 @@ export default function Pricing() {
               <motion.div variants={fadeUp}>
                 <SectionHeading
                   eyebrow="For schools & institutions"
-                  title="One plan for your whole school community."
-                  description="Schools buy access for their students — not a stack of individual subscriptions. Register your school, get an admin account, create student accounts, upload resources and track progress across every class."
+                  title="Bring Zorbi to your whole school community."
+                  description="Schools buy access for their students — not a stack of individual subscriptions. Register your interest today to join the early partner program, and we'll contact you regarding Zorbi's launch."
                 />
               </motion.div>
               <motion.div
@@ -263,7 +394,21 @@ export default function Pricing() {
               </motion.div>
               <motion.div
                 variants={fadeUp}
-                className="mt-9 flex flex-col gap-3 sm:flex-row"
+                className="mt-8 flex items-start gap-3 rounded-2xl border border-[#5b7fd4]/30 bg-[#5b7fd4]/5 p-5"
+              >
+                <Rocket className="mt-0.5 size-5 shrink-0 text-[#5b7fd4]" />
+                <p className="text-xs leading-5 text-muted-foreground">
+                  <span className="font-semibold text-foreground">
+                    Join the early partner program.
+                  </span>{" "}
+                  Schools can express interest in partnering with Zorbi now and
+                  be among the first to launch with us. No payments until
+                  Zorbi launches.
+                </p>
+              </motion.div>
+              <motion.div
+                variants={fadeUp}
+                className="mt-8 flex flex-col gap-3 sm:flex-row"
               >
                 <Link to="/contact">
                   <Button className="w-full cursor-pointer sm:w-auto">
@@ -293,8 +438,14 @@ export default function Pricing() {
                 <motion.div
                   key={plan.name}
                   variants={fadeUp}
-                  className="flex flex-col rounded-2xl border border-border/80 bg-background p-7 transition-all duration-300 hover:-translate-y-0.5 hover:border-foreground/25 sm:flex-row sm:items-center sm:justify-between sm:gap-8"
+                  className="relative flex flex-col rounded-2xl border border-border/80 bg-background p-7 transition-all duration-300 hover:-translate-y-0.5 hover:border-foreground/25 sm:flex-row sm:items-center sm:justify-between sm:gap-8"
                 >
+                  {plan.badge && (
+                    <span className="absolute -top-3 left-8 inline-flex items-center gap-1 rounded-full border border-[#5b7fd4]/30 bg-[#5b7fd4]/10 px-3 py-1 text-[11px] font-semibold text-[#4a6fd6]">
+                      <Sparkles className="size-3" />
+                      {plan.badge}
+                    </span>
+                  )}
                   <div>
                     <div className="flex items-center gap-3">
                       <span className="flex size-10 items-center justify-center rounded-xl border border-border/80 bg-muted">
@@ -348,8 +499,8 @@ export default function Pricing() {
             <motion.div variants={fadeUp}>
               <SectionHeading
                 eyebrow="Learn with a human tutor"
-                title="AI when you need it. A tutor when you want a person."
-                description="Your AI tutor is there the instant you need help. For deeper, one-on-one guidance, browse verified human tutors — independent educators who set their own rates and teach through Zorbi."
+                title="Human tutoring is coming to Zorbi."
+                description="Zorbi will combine instant AI assistance with personalized one-on-one guidance from real human tutors. When the tutoring marketplace launches, students will be able to browse tutors, compare profiles and rates, and book sessions directly through Zorbi."
               />
             </motion.div>
             <motion.div
@@ -360,12 +511,12 @@ export default function Pricing() {
                 {
                   icon: Sparkles,
                   title: "AI Tutor",
-                  text: "Instant explanations, quizzes and daily reviews — included with your Zorbi plan.",
+                  text: "Instant explanations, quizzes and daily reviews — included with your Zorbi plan at launch.",
                 },
                 {
                   icon: GraduationCap,
                   title: "Human tutors",
-                  text: "Personalised one-on-one sessions, bookable and payable entirely inside Zorbi.",
+                  text: "Personalized one-on-one sessions, bookable and payable entirely inside Zorbi — coming at launch.",
                 },
               ].map((item) => (
                 <div
@@ -386,9 +537,9 @@ export default function Pricing() {
               variants={fadeUp}
               className="mt-8 flex flex-col gap-3 sm:flex-row"
             >
-              <Link to="/tutors">
+              <Link to="/auth">
                 <Button className="w-full cursor-pointer sm:w-auto">
-                  Find a Tutor
+                  Join the Waitlist
                   <ArrowRight className="ml-2 size-4" />
                 </Button>
               </Link>
@@ -404,10 +555,10 @@ export default function Pricing() {
             >
               <ShieldCheck className="mt-0.5 size-5 shrink-0 text-[#5b7fd4]" />
               <p className="text-xs leading-5 text-muted-foreground">
-                Tutors are independent educators, not Zorbi employees. Every
-                tutor is reviewed before joining, all contact and payment stays
-                inside Zorbi, and students can report any problem — contact
-                details are never shared publicly.
+                Tutors will be independent educators, not Zorbi employees. All
+                contact, scheduling and payment stays inside Zorbi, and every
+                tutor is reviewed before joining. We'll share full details when
+                the marketplace launches.
               </p>
             </motion.div>
           </motion.div>
@@ -419,37 +570,30 @@ export default function Pricing() {
             viewport={{ once: true, margin: "-60px" }}
             className="grid gap-5"
           >
-            {[
-              {
-                value: `${TUTORS.length}`,
-                label: "tutors in the marketplace",
-                detail: "Maths, sciences, languages, writing and more",
-              },
-              {
-                value: "4.8★",
-                label: "average tutor rating",
-                detail: "Reviewed by real students after each session",
-              },
-              {
-                value: "Own rate",
-                label: "tutors set their price",
-                detail: "From $18/hr — see each tutor's rate up front",
-              },
-              {
-                value: "100%",
-                label: "bookings & payments in Zorbi",
-                detail: "No private contact information required",
-              },
-            ].map((stat) => (
+            <motion.div
+              variants={fadeUp}
+              className="flex items-center justify-between rounded-2xl border border-[#5b7fd4]/30 bg-[#5b7fd4]/5 px-5 py-4"
+            >
+              <p className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+                <Rocket className="size-4 text-[#5b7fd4]" />
+                What's coming at launch
+              </p>
+              <span className="rounded-full border border-[#5b7fd4]/30 bg-background px-3 py-1 text-[11px] font-semibold text-[#4a6fd6]">
+                Planned feature
+              </span>
+            </motion.div>
+            {TUTOR_COMING.map((item) => (
               <motion.div
-                key={stat.label}
+                key={item.title}
                 variants={fadeUp}
                 className="rounded-2xl border border-border/80 bg-card p-6"
               >
-                <p className="text-3xl font-bold tracking-tight">{stat.value}</p>
-                <p className="mt-1 text-sm font-medium">{stat.label}</p>
+                <item.icon className="size-5 text-[#5b7fd4]" />
+                <p className="mt-3 text-sm font-semibold tracking-tight">
+                  {item.title}
+                </p>
                 <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
-                  {stat.detail}
+                  {item.text}
                 </p>
               </motion.div>
             ))}
@@ -472,21 +616,24 @@ export default function Pricing() {
                 Share Zorbi. Earn {formatCommissionRate()}.
               </h2>
               <p className="mt-5 max-w-xl text-pretty text-base leading-7 text-muted-foreground">
-                Invite students, schools and learners to Zorbi and earn{" "}
-                {formatCommissionRate()} from qualifying payments made through
-                your referral — whether they buy a student plan or bring their
-                whole school.
+                Eligible users can join the Zorbi Affiliate Program and receive
+                a unique referral link. When someone signs up through your link
+                and later makes a qualifying purchase after launch, you earn{" "}
+                {formatCommissionRate()} of that qualifying payment — from
+                individual students and schools.
               </p>
               <ul className="mt-8 space-y-3.5">
                 {[
-                  "Get a unique referral link the moment you join",
-                  `Earn ${formatCommissionRate()} of every qualifying payment — student or school`,
-                  "Clicks, signups and commissions tracked automatically",
-                  "Commission is paid from real Zorbi purchases — never from you or your referrals' money",
+                  "Join before launch and reserve your unique referral link — zorbi.site/join?ref=YOURCODE",
+                  `Earn ${formatCommissionRate()} of every qualifying purchase made through your link after launch — student or school`,
+                  "A referred student on the planned $5/month plan earns you $1.50 per qualifying payment; school purchases earn 30% too",
+                  "Build your referral network before launch and be ready to earn when Zorbi goes live.",
                 ].map((item) => (
                   <li key={item} className="flex items-start gap-3 text-sm">
                     <BadgeCheck className="mt-0.5 size-4 shrink-0 text-[#5b7fd4]" />
-                    <span className="text-muted-foreground">{item}</span>
+                    <span className="leading-6 text-muted-foreground">
+                      {item}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -506,7 +653,7 @@ export default function Pricing() {
               <p className="mt-6 flex items-center gap-2 text-xs text-muted-foreground">
                 <Handshake className="size-4 text-[#5b7fd4]" />
                 A referral program — not an investment, MLM or multi-level
-                scheme.
+                scheme. No one can earn before launch.
               </p>
             </motion.div>
 
@@ -522,7 +669,7 @@ export default function Pricing() {
                   Referral preview
                 </p>
                 <span className="rounded-full border border-[#5b7fd4]/30 bg-[#5b7fd4]/10 px-3 py-1 text-[11px] font-semibold text-[#4a6fd6]">
-                  {formatCommissionRate()} commission
+                  Launch feature
                 </span>
               </div>
               <div className="mt-5 rounded-xl border border-dashed border-border/80 bg-muted/50 px-4 py-3 text-sm">
@@ -531,25 +678,25 @@ export default function Pricing() {
               </div>
               <dl className="mt-6 space-y-4 text-sm">
                 {[
-                  { label: "Link clicks", value: "128" },
-                  { label: "Signups", value: "14" },
-                  { label: "Qualifying purchases", value: "6" },
-                  { label: "Commission earned", value: "$21.60" },
+                  { label: "Referred student plan ($5/mo)", value: "+$1.50 / month" },
+                  { label: "Referred school plan", value: "+30% of payment" },
+                  { label: "Commissions", value: "Begin at launch" },
                 ].map((row) => (
                   <div
                     key={row.label}
-                    className="flex items-center justify-between"
+                    className="flex items-center justify-between gap-4"
                   >
                     <dt className="text-muted-foreground">{row.label}</dt>
-                    <dd className="font-semibold tracking-tight">{row.value}</dd>
+                    <dd className="text-right font-semibold tracking-tight">
+                      {row.value}
+                    </dd>
                   </div>
                 ))}
               </dl>
-              <p className="mt-6 text-xs leading-5 text-muted-foreground">
-                Example: a referred student buys Zorbi Student at $5/month — you
-                earn ${(5 * AFFILIATE_COMMISSION_RATE).toFixed(2)}. A referred
-                school's qualifying purchase earns 30% too. The dashboard
-                updates automatically.
+              <p className="mt-6 flex items-start gap-2 text-xs leading-5 text-muted-foreground">
+                <Link2 className="mt-0.5 size-3.5 shrink-0 text-[#5b7fd4]" />
+                Affiliate tracking and payouts activate when Zorbi launches.
+                Register your interest now to be first in line.
               </p>
             </motion.div>
           </div>
@@ -573,7 +720,7 @@ export default function Pricing() {
           </motion.div>
           <motion.div variants={fadeUp} className="mt-10">
             <Accordion type="single" collapsible className="space-y-3">
-              {FAQS.map((faq, index) => (
+              {[...LAUNCH_FAQS, ...FAQS].map((faq, index) => (
                 <AccordionItem
                   key={faq.question}
                   value={`faq-${index}`}
@@ -603,6 +750,50 @@ export default function Pricing() {
             — we answer within a day.
           </motion.p>
         </motion.div>
+      </section>
+
+      {/* Closing CTA */}
+      <section className="border-t border-border/70">
+        <div className="mx-auto max-w-6xl px-5 py-20 text-center sm:px-8">
+          <motion.div
+            variants={fadeUp}
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true }}
+            className="mx-auto max-w-2xl"
+          >
+            <span className="mx-auto flex size-14 items-center justify-center rounded-2xl border border-[#5b7fd4]/30 bg-[#5b7fd4]/10">
+              <Rocket className="size-6 text-[#5b7fd4]" />
+            </span>
+            <h2 className="mt-6 text-balance text-3xl font-bold tracking-tight sm:text-4xl">
+              Be there from day one.
+            </h2>
+            <p className="mx-auto mt-4 max-w-md text-pretty text-base leading-7 text-muted-foreground">
+              Join the early Zorbi community and get notified the moment we
+              launch. Your AI study companion is almost ready.
+            </p>
+            <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
+              <Link to="/auth">
+                <Button size="lg" className="w-full cursor-pointer sm:w-auto">
+                  Join the Waitlist
+                  <ArrowRight className="ml-2 size-4" />
+                </Button>
+              </Link>
+              <Link to="/contact">
+                <Button
+                  size="lg"
+                  variant="outline"
+                  className="w-full cursor-pointer sm:w-auto"
+                >
+                  Partner With Zorbi
+                </Button>
+              </Link>
+            </div>
+            <p className="mt-5 text-xs text-muted-foreground">
+              {`Free to join · planned pricing: Zorbi Student $5/month · Schools $4/student/month · Affiliates earn ${formatCommissionRate()}`}
+            </p>
+          </motion.div>
+        </div>
       </section>
     </PageShell>
   );

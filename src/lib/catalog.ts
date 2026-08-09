@@ -21,6 +21,11 @@ export interface Product {
   includes: string[];
   featured?: boolean;
   order: number;
+  /**
+   * Pre-launch products cannot be purchased yet. Instead of checkout they
+   * show a "Join the Waitlist" flow until Zorbi launches.
+   */
+  prelaunch?: boolean;
 }
 
 export const PRODUCTS: Product[] = [
@@ -46,6 +51,7 @@ export const PRODUCTS: Product[] = [
     ],
     featured: true,
     order: 1,
+    prelaunch: true,
   },
   {
     slug: "focused-study-foundations",

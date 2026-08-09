@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Loader2,
   Lock,
+  Rocket,
   ShieldCheck,
 } from "lucide-react";
 import { useState } from "react";
@@ -49,6 +50,55 @@ export default function Checkout() {
               Back to catalog
             </Button>
           </Link>
+        </main>
+        <SiteFooter />
+      </div>
+    );
+  }
+
+  // Zorbi is pre-launch: subscriptions cannot be purchased yet.
+  if (product.prelaunch) {
+    return (
+      <div className="min-h-screen bg-background text-foreground">
+        <SiteHeader />
+        <main className="mx-auto flex max-w-6xl flex-col items-center px-5 py-24 text-center sm:px-8">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, ease: [0.21, 0.47, 0.32, 0.98] }}
+            className="mx-auto max-w-xl rounded-2xl border border-border/80 bg-card p-10"
+          >
+            <span className="mx-auto flex size-14 items-center justify-center rounded-2xl border border-[#5b7fd4]/30 bg-[#5b7fd4]/10">
+              <Rocket className="size-6 text-[#5b7fd4]" />
+            </span>
+            <p className="eyebrow mt-8">Coming at launch</p>
+            <h1 className="mt-4 text-balance text-3xl font-bold tracking-tight">
+              {product.name} isn't available yet
+            </h1>
+            <p className="mt-4 text-sm leading-6 text-muted-foreground">
+              Zorbi is currently preparing for launch, so{" "}
+              {product.name} can't be purchased yet. Join the waitlist and
+              we'll let you know the moment your Zorbi experience is ready —
+              planned at {formatPrice(product)}.
+            </p>
+            <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+              <Link to="/auth">
+                <Button className="w-full cursor-pointer sm:w-auto">
+                  Join the Waitlist
+                  <ArrowRight className="ml-2 size-4" />
+                </Button>
+              </Link>
+              <Link to="/catalog">
+                <Button
+                  variant="outline"
+                  className="w-full cursor-pointer sm:w-auto"
+                >
+                  <ArrowLeft className="mr-2 size-4" />
+                  Back to catalog
+                </Button>
+              </Link>
+            </div>
+          </motion.div>
         </main>
         <SiteFooter />
       </div>

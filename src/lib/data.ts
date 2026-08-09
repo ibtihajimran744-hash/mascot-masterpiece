@@ -819,7 +819,7 @@ export const FAQS: Faq[] = [
   {
     question: "What exactly does the AI tutor do?",
     answer:
-      "The AI tutor explains any topic in plain language, quizzes you to make knowledge stick, and builds revision plans around your exams. It's available the instant you need help — and when you want one-on-one human guidance, the tutoring marketplace is right there too.",
+      "The AI tutor explains any topic in plain language, quizzes you to make knowledge stick, and builds revision plans around your exams. It'll be available the instant you need help when Zorbi launches — and when the human tutoring marketplace goes live, one-on-one guidance from real tutors is right there too.",
   },
   {
     question: "Is my data private?",

@@ -19,6 +19,14 @@ import { getTutor } from "../lib/tutors";
  * must be in the future, and bookings/reports belong to the signed-in user.
  */
 
+/**
+ * Zorbi is pre-launch: the human tutoring marketplace is not accepting
+ * bookings or payments yet. Flip this to true when the marketplace
+ * launches (and re-enable the UI on the pricing, tutor profile and
+ * dashboard pages).
+ */
+const TUTOR_MARKETPLACE_LIVE = false;
+
 /** Bookings made by the signed-in student, newest first. */
 export const listMyBookings = query({
   args: {},
@@ -44,12 +52,15 @@ export const requestBooking = mutation({
     durationMin: v.number(),
     notes: v.optional(v.string()),
   },
-  handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
+  handler: async (ctx, args) => {    const userId = await getAuthUserId(ctx);
     if (userId === null) {
       throw new Error("Please sign in to book a tutoring session.");
     }
-
+    if (!TUTOR_MARKETPLACE_LIVE) {
+      throw new Error(
+        "Human tutoring is coming to Zorbi — bookings open at launch. Join the waitlist and we'll let you know when it's live.",
+      );
+    }
     const tutor = getTutor(args.tutorId);
     if (!tutor) {
       throw new Error("That tutor could not be found.");
@@ -335,6 +346,11 @@ export const payForBooking = mutation({
     const userId = await getAuthUserId(ctx);
     if (userId === null) {
       throw new Error("Please sign in to pay for this session.");
+    }
+    if (!TUTOR_MARKETPLACE_LIVE) {
+      throw new Error(
+        "Payments open when Zorbi launches — tutoring isn't bookable or payable yet. Join the waitlist and we'll let you know when it's live.",
+      );
     }
     const booking = await ctx.db.get(args.bookingId);
     if (!booking || booking.studentUserId !== userId) {

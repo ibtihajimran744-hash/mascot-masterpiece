@@ -127,7 +127,14 @@ export default function ProductDetail() {
               </p>
 
               <div className="mt-7">
-                {alreadyPurchased ? (
+                {product.prelaunch ? (
+                  <Link to="/auth" className="block">
+                    <Button className="w-full cursor-pointer" size="lg">
+                      Join the Waitlist
+                      <ArrowRight className="ml-2 size-4" />
+                    </Button>
+                  </Link>
+                ) : alreadyPurchased ? (
                   <Button className="w-full cursor-pointer" disabled>
                     <Check className="mr-2 size-4" />
                     In your library
@@ -144,11 +151,19 @@ export default function ProductDetail() {
                 )}
               </div>
 
-              <div className="mt-6 space-y-2.5 border-t border-border/70 pt-5 text-xs leading-5 text-muted-foreground">
-                <p>• Secure checkout powered by Paddle</p>
-                <p>• Instant access after payment</p>
-                <p>• 14-day money-back guarantee</p>
-              </div>
+              {product.prelaunch ? (
+                <div className="mt-6 space-y-2.5 border-t border-border/70 pt-5 text-xs leading-5 text-muted-foreground">
+                  <p>• Coming at launch — planned pricing</p>
+                  <p>• Join the waitlist — no payment required</p>
+                  <p>• We'll notify you when Zorbi launches</p>
+                </div>
+              ) : (
+                <div className="mt-6 space-y-2.5 border-t border-border/70 pt-5 text-xs leading-5 text-muted-foreground">
+                  <p>• Secure checkout powered by Paddle</p>
+                  <p>• Instant access after payment</p>
+                  <p>• 14-day money-back guarantee</p>
+                </div>
+              )}
             </div>
           </motion.aside>
         </div>

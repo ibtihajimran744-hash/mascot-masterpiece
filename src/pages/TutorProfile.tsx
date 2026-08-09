@@ -4,7 +4,6 @@ import { getTutor } from "@/lib/tutors";
 import { fadeUp, staggerContainer } from "@/lib/motion";
 import { PageShell } from "@/components/PageShell";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
   AlertDialog,
@@ -26,19 +25,20 @@ import {
 } from "@/components/ui/select";
 import {
   ArrowLeft,
+  ArrowRight,
   BadgeCheck,
-  CalendarDays,
   CheckCircle2,
   Clock,
   Flag,
   Globe,
   GraduationCap,
   Loader2,
+  Rocket,
   ShieldCheck,
   Star,
 } from "lucide-react";
 import { motion } from "framer-motion";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { toast } from "sonner";
 import { useMutation } from "convex/react";
@@ -70,26 +70,11 @@ const REPORT_REASONS = [
 export default function TutorProfile() {
   const { id } = useParams<{ id: string }>();
   const tutor = id ? getTutor(id) : undefined;
-  const { isAuthenticated } = useAuth();
-  const requestBooking = useMutation(api.tutors.requestBooking);
   const reportTutor = useMutation(api.tutors.reportTutor);
-
-  const [subject, setSubject] = useState<string>(tutor?.subjects[0] ?? "");
-  const [date, setDate] = useState("");
-  const [time, setTime] = useState("");
-  const [durationMin, setDurationMin] = useState(60);
-  const [notes, setNotes] = useState("");
-  const [booking, setBooking] = useState(false);
-  const [booked, setBooked] = useState(false);
 
   const [reportReason, setReportReason] = useState<string>(REPORT_REASONS[0]!);
   const [reportDetails, setReportDetails] = useState("");
   const [reporting, setReporting] = useState(false);
-
-  const priceCents = useMemo(
-    () => (tutor ? Math.round((tutor.hourlyRate * durationMin) / 60) * 100 : 0),
-    [tutor, durationMin],
-  );
 
   if (!tutor) {
     return (
@@ -109,39 +94,6 @@ export default function TutorProfile() {
       </PageShell>
     );
   }
-
-  const handleBook = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!date || !time) {
-      toast.error("Please pick a date and time for your session.");
-      return;
-    }
-    const scheduledAt = new Date(`${date}T${time}`).getTime();
-    if (!Number.isFinite(scheduledAt) || scheduledAt < Date.now()) {
-      toast.error("Please pick a date and time in the future.");
-      return;
-    }
-    setBooking(true);
-    try {
-      await requestBooking({
-        tutorId: tutor.id,
-        subject,
-        scheduledAt,
-        durationMin,
-        notes,
-      });
-      setBooked(true);
-      toast.success(
-        `Session request sent to ${tutor.name.split(" ")[0]} — you'll see it in your dashboard.`,
-      );
-    } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : "The booking could not be sent.",
-      );
-    } finally {
-      setBooking(false);
-    }
-  };
 
   const handleReport = async () => {
     setReporting(true);
@@ -195,6 +147,10 @@ export default function TutorProfile() {
                   <span className="inline-flex items-center gap-1 rounded-full border border-[#5b7fd4]/30 bg-[#5b7fd4]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#4a6fd6]">
                     <BadgeCheck className="size-3" />
                     {VERIFICATION_LABEL[tutor.verification]}
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-border/80 bg-card px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                    <Rocket className="size-3 text-[#5b7fd4]" />
+                    Joining at launch
                   </span>
                 </div>
                 <p className="mt-1.5 text-base font-medium text-muted-foreground">
@@ -392,7 +348,7 @@ export default function TutorProfile() {
             </motion.div>
           </motion.div>
 
-          {/* Booking card */}
+          {/* Booking card — pre-launch */}
           <motion.aside
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -400,179 +356,29 @@ export default function TutorProfile() {
             className="lg:pt-2"
           >
             <div className="rounded-2xl border border-border/80 bg-card p-7 lg:sticky lg:top-24">
-              {booked ? (
-                <div className="py-8 text-center">
-                  <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-[#5b7fd4]/10">
-                    <CalendarDays className="size-6 text-[#5b7fd4]" />
-                  </span>
-                  <h3 className="mt-5 text-lg font-semibold tracking-tight">
-                    Request sent
-                  </h3>
-                  <p className="mx-auto mt-2 max-w-xs text-sm leading-6 text-muted-foreground">
-                    Your session request is in. You can manage it under{" "}
-                    <Link
-                      to="/dashboard"
-                      className="font-medium text-foreground underline underline-offset-2"
-                    >
-                      My learning
-                    </Link>
-                    .
-                  </p>
-                </div>
-              ) : !isAuthenticated ? (
-                <div className="py-8 text-center">
-                  <CalendarDays className="mx-auto size-8 text-muted-foreground" />
-                  <h3 className="mt-4 text-lg font-semibold tracking-tight">
-                    Book a session
-                  </h3>
-                  <p className="mx-auto mt-2 max-w-xs text-sm leading-6 text-muted-foreground">
-                    Sign in to request a session with {tutor.name.split(" ")[0]}.
-                    Payments and scheduling stay inside Zorbi.
-                  </p>
-                  <Link
-                    to={`/auth?returnTo=/tutors/${tutor.id}`}
-                    className="mt-6 inline-block"
-                  >
-                    <Button className="w-full cursor-pointer">
-                      Sign in to book
-                    </Button>
-                  </Link>
-                </div>
-              ) : (
-                <form onSubmit={handleBook} className="space-y-5">
-                  <div>
-                    <p className="text-sm font-semibold tracking-tight">
-                      Book a session
-                    </p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      <span className="font-semibold text-foreground">
-                        {tutor.name}
-                      </span>{" "}
-                      · {tutor.rating.toFixed(1)}★ · {tutor.reviewCount} reviews
-                    </p>
-                  </div>
-
-                  <div className="flex items-baseline justify-between rounded-xl border border-border/80 bg-muted/50 px-4 py-3">
-                    <span className="text-xs text-muted-foreground">
-                      Hourly rate (set by {tutor.name.split(" ")[0]})
-                    </span>
-                    <span className="text-lg font-bold tracking-tight">
-                      ${tutor.hourlyRate}/hr
-                    </span>
-                  </div>
-
-                  <div>
-                    <label htmlFor="book-subject" className="mb-2 block text-sm font-medium">
-                      Subject
-                    </label>
-                    <Select value={subject} onValueChange={setSubject}>
-                      <SelectTrigger id="book-subject" className="w-full">
-                        <SelectValue placeholder="Choose a subject" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {tutor.subjects.map((s) => (
-                          <SelectItem key={s} value={s}>
-                            {s}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label htmlFor="book-date" className="mb-2 block text-sm font-medium">
-                        Date
-                      </label>
-                      <Input
-                        id="book-date"
-                        type="date"
-                        required
-                        value={date}
-                        onChange={(event) => setDate(event.target.value)}
-                        className="h-11"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="book-time" className="mb-2 block text-sm font-medium">
-                        Time
-                      </label>
-                      <Input
-                        id="book-time"
-                        type="time"
-                        required
-                        value={time}
-                        onChange={(event) => setTime(event.target.value)}
-                        className="h-11"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <p className="mb-2 text-sm font-medium">Duration</p>
-                    <div className="grid grid-cols-4 gap-2">
-                      {[30, 60, 90, 120].map((minutes) => (
-                        <button
-                          key={minutes}
-                          type="button"
-                          onClick={() => setDurationMin(minutes)}
-                          className={`cursor-pointer rounded-lg border px-2 py-2.5 text-xs font-semibold transition-colors ${
-                            durationMin === minutes
-                              ? "border-foreground bg-foreground text-background"
-                              : "border-border/80 bg-background text-muted-foreground hover:border-foreground/30"
-                          }`}
-                        >
-                          {minutes}m
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <label htmlFor="book-notes" className="mb-2 block text-sm font-medium">
-                      What do you want to work on? (optional)
-                    </label>
-                    <Textarea
-                      id="book-notes"
-                      value={notes}
-                      onChange={(event) => setNotes(event.target.value)}
-                      placeholder="Topics, your level, exam dates…"
-                      className="min-h-[90px] resize-y"
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between border-t border-border/70 pt-4 text-sm">
-                    <span className="text-muted-foreground">
-                      Session total
-                    </span>
-                    <span className="text-base font-bold tracking-tight">
-                      ${(priceCents / 100).toFixed(2)}
-                    </span>
-                  </div>
-
-                  <Button
-                    type="submit"
-                    className="w-full cursor-pointer"
-                    disabled={booking}
-                  >
-                    {booking ? (
-                      <>
-                        <Loader2 className="mr-2 size-4 animate-spin" />
-                        Requesting…
-                      </>
-                    ) : (
-                      <>
-                        Request booking · ${(priceCents / 100).toFixed(2)}
-                      </>
-                    )}
+              <div className="py-6 text-center">
+                <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-[#5b7fd4]/10">
+                  <Rocket className="size-6 text-[#5b7fd4]" />
+                </span>
+                <h3 className="mt-5 text-lg font-semibold tracking-tight">
+                  Human tutoring is coming to Zorbi
+                </h3>
+                <p className="mx-auto mt-2 max-w-xs text-sm leading-6 text-muted-foreground">
+                  Sessions with {tutor.name.split(" ")[0]} can't be booked yet
+                  — Zorbi is preparing for launch. Join the waitlist and we'll
+                  let you know the moment the marketplace is live.
+                </p>
+                <Link to="/auth" className="mt-6 inline-block">
+                  <Button className="w-full cursor-pointer">
+                    Join the Waitlist
+                    <ArrowRight className="ml-2 size-4" />
                   </Button>
-
-                  <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
-                    <ShieldCheck className="size-3.5" />
-                    Paid & scheduled inside Zorbi — no contact details shared.
-                  </p>
-                </form>
-              )}
+                </Link>
+                <p className="mt-4 text-xs text-muted-foreground">
+                  {tutor.name.split(" ")[0]} sets their own rate — planned
+                  from ${tutor.hourlyRate}/hr.
+                </p>
+              </div>
             </div>
           </motion.aside>
         </div>

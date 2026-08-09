@@ -17,10 +17,12 @@ export interface Plan {
   description: string;
   cta: string;
   /** Internal target for the primary action. */
-  action: "checkout" | "auth" | "contact";
+  action: "auth" | "contact";
   /** Catalog slug when the plan is purchasable through checkout. */
   productSlug?: string;
   highlighted?: boolean;
+  /** Short availability label, e.g. "Coming at launch" or "Planned launch pricing". */
+  badge?: string;
   features: string[];
 }
 
@@ -31,9 +33,10 @@ export const PLANS: Plan[] = [
     price: "$0",
     period: "forever",
     description:
-      "Everything you need to start learning smarter — free, for as long as you study.",
-    cta: "Start free",
+      "Everything you need to start learning smarter — free, for as long as you study. Part of the planned launch offering.",
+    cta: "Join the Waitlist",
     action: "auth",
+    badge: "Coming at launch",
     features: [
       "Daily AI tutor conversations",
       "Quizzes and practice on any topic",
@@ -48,11 +51,12 @@ export const PLANS: Plan[] = [
     price: "$5",
     period: "/month",
     description:
-      "Advanced AI tutoring, personalized study assistance and every premium learning feature — plus access to the human tutoring marketplace.",
-    cta: "Get Zorbi",
-    action: "checkout",
+      "Advanced AI tutoring, personalized study assistance and every premium learning feature — plus access to the human tutoring marketplace. Planned pricing for launch.",
+    cta: "Join the Waitlist",
+    action: "auth",
     productSlug: "zorbi-companion",
     highlighted: true,
+    badge: "Coming at launch",
     features: [
       "Advanced AI tutor access, unlimited",
       "Personalized learning assistance and study plans",
@@ -69,9 +73,10 @@ export const PLANS: Plan[] = [
     price: "$4",
     period: "/student/mo",
     description:
-      "A complete learning ecosystem for your school — one subscription covers your whole student community, not individual student plans.",
+      "A complete learning ecosystem for your school — one plan covers your whole student community, not individual student subscriptions. Planned launch pricing.",
     cta: "Partner With Zorbi",
     action: "contact",
+    badge: "Planned launch pricing",
     features: [
       "School admin account and dashboard",
       "Create and manage student accounts",

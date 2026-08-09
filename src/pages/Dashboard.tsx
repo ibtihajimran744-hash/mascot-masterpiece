@@ -6,12 +6,12 @@ import {
   BookOpen,
   CalendarDays,
   CheckCircle2,
+  Clock,
   GraduationCap,
   Loader2,
   LogOut,
   Megaphone,
   UserRound,
-  Wallet,
 } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useEffect, useState } from "react";
@@ -57,8 +57,6 @@ export default function Dashboard() {
   const purchases = useQuery(api.purchases.listMyPurchases);
   const bookings = useQuery(api.tutors.listMyBookings);
   const cancelBooking = useMutation(api.tutors.cancelBooking);
-  const payForBooking = useMutation(api.tutors.payForBooking);
-  const [payingId, setPayingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (searchParams.get("purchase") === "success") {
@@ -81,20 +79,6 @@ export default function Dashboard() {
       toast.error(
         err instanceof Error ? err.message : "The booking could not be cancelled.",
       );
-    }
-  };
-
-  const handlePay = async (bookingId: string) => {
-    setPayingId(bookingId);
-    try {
-      await payForBooking({ bookingId: bookingId as Doc<"tutorBookings">["_id"] });
-      toast.success("Session paid — see you at the session.");
-    } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : "The payment could not be completed.",
-      );
-    } finally {
-      setPayingId(null);
     }
   };
 
@@ -165,8 +149,8 @@ export default function Dashboard() {
                 Your library is empty
               </h3>
               <p className="mt-3 max-w-sm text-sm leading-6 text-muted-foreground">
-                Browse the catalog and enroll in your first program — or start
-                the Zorbi Student plan at $5/month.
+                Browse the catalog and enroll in your first program — or plan
+                for the Zorbi Student subscription at $5/month when we launch.
               </p>
               <Link to="/catalog" className="mt-8">
                 <Button className="cursor-pointer">
@@ -252,8 +236,10 @@ export default function Dashboard() {
                 No tutoring sessions yet
               </h3>
               <p className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
-                Book a one-on-one session with a verified human tutor — AI is
-                instant, but sometimes a person is better.
+                Human tutoring is coming to Zorbi. When the marketplace
+                launches, you'll be able to book one-on-one sessions with
+                verified tutors — AI is instant, but sometimes a person is
+                better.
               </p>
               <Link to="/tutors" className="mt-6">
                 <Button className="cursor-pointer">
@@ -307,19 +293,10 @@ export default function Dashboard() {
                         {formatAmount(booking.priceCents, "usd")}
                       </span>
                       {booking.status === "confirmed" && !booking.paid && (
-                        <Button
-                          size="sm"
-                          className="cursor-pointer"
-                          disabled={payingId === booking._id}
-                          onClick={() => handlePay(booking._id)}
-                        >
-                          {payingId === booking._id ? (
-                            <Loader2 className="mr-1.5 size-4 animate-spin" />
-                          ) : (
-                            <Wallet className="mr-1.5 size-4" />
-                          )}
-                          Pay now
-                        </Button>
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-muted px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
+                          <Clock className="size-3" />
+                          Payment at launch
+                        </span>
                       )}
                       {(booking.status === "requested" ||
                         booking.status === "confirmed") && (
