@@ -22,7 +22,10 @@ export const emailOtp = Email({
         {
           to: email,
           otp: token,
-          appName: process.env.VLY_APP_NAME || "a freebuff.com application",
+          // The product is Zorbi. Sent explicitly so the verification
+          // email reads "Sign in to Zorbi" instead of inheriting the
+          // platform project name (e.g. "mascot masterpiece").
+          appName: "Zorbi",
         },
         {
           headers: {
