@@ -829,7 +829,7 @@ export const FAQS: Faq[] = [
   {
     question: "Do I need to pay to use Zorbi?",
     answer:
-      "No. The free Student plan includes daily AI tutor chats and full access to streaks, XP and public leaderboards. Zorbi Student removes the limits and unlocks the full experience — advanced AI tutoring, personalized study assistance and the human tutoring marketplace — for $5 a month.",
+      "No. If your school is a Zorbi partner, you use Zorbi free through your school — the school pays, so you don't. Only students joining on their own need the individual plan, planned at $5/month, which unlocks the full Zorbi Student experience.",
   },
   {
     question: "Can my school join even if we're not a private school?",
@@ -849,12 +849,12 @@ export const FAQS: Faq[] = [
   {
     question: "How much does Zorbi Student cost?",
     answer:
-      "Zorbi Student is $5 per month and includes advanced AI tutor access, personalized study assistance, full progress tracking, every gamified feature, and access to the human tutoring marketplace. There's also a free Student plan with daily AI tutor conversations — upgrade whenever you're ready, and cancel anytime.",
+      "The individual Zorbi Student plan is planned at $5 per month and includes advanced AI tutor access, personalized study assistance, full progress tracking, every gamified feature, and access to the human tutoring marketplace. If your school is already on Zorbi, you get access free through your school instead — no individual subscription needed.",
   },
   {
     question: "How does the human tutoring marketplace work?",
     answer:
-      "Browse verified independent tutors, pick a subject and a time, and request a booking. Each tutor sets their own hourly rate, which you see up front. Sessions, payments and messages all stay inside Zorbi — students are never asked to share personal contact details, and every tutor profile includes a report option for any concern.",
+      "When it launches, you'll browse verified independent tutors, pick a subject and a time, and request a booking. Each tutor sets their own hourly rate, which you'll see up front. Sessions, payments and messages all stay inside Zorbi — students are never asked to share personal contact details, and every tutor profile includes a report option for any concern.",
   },
   {
     question: "Are the tutors on Zorbi verified?",
