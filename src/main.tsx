@@ -36,6 +36,8 @@ const Affiliate = lazy(() => import("./pages/Affiliate.tsx"));
 const AffiliateDashboard = lazy(() => import("./pages/AffiliateDashboard.tsx"));
 const Join = lazy(() => import("./pages/Join.tsx"));
 const Onboarding = lazy(() => import("./pages/Onboarding.tsx"));
+const CompetitionPlay = lazy(() => import("./pages/CompetitionPlay.tsx"));
+const Admin = lazy(() => import("./pages/Admin.tsx"));
 
 // Simple loading fallback for route transitions
 function RouteLoading() {
@@ -128,6 +130,7 @@ function RouteSyncer() {
       "/onboarding",
       "/checkout",
       "/affiliate/dashboard",
+      "/admin",
     ];
     const noindex = privatePaths.some((path) =>
       location.pathname.startsWith(path),
@@ -207,6 +210,22 @@ createRoot(document.getElementById("root")!).render(
                 element={
                   <RequireAuth>
                     <Onboarding />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/competitions/:id/play"
+                element={
+                  <RequireAuth>
+                    <CompetitionPlay />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/admin"
+                element={
+                  <RequireAuth>
+                    <Admin />
                   </RequireAuth>
                 }
               />

@@ -61,7 +61,91 @@ const schema = defineSchema(
       onboardingCompletedAt: v.optional(v.number()), // epoch ms
       xp: v.optional(v.number()),
       level: v.optional(v.number()),
+      // Streak of consecutive learning days, maintained server-side by
+      // competition submissions (src/convex/competitions.ts).
+      streak: v.optional(v.number()),
     }).index("email", ["email"]), // index for the email. do not remove or modify
+
+    // --- Competition system -------------------------------------------
+    // Real, Convex-backed competitions. `status` is the admin-controlled
+    // lifecycle (draft / upcoming); the live / completed states are derived
+    // from startAt / endAt at read time (see effectiveStatus in
+    // src/lib/competitions.ts), so competitions auto-transition without a
+    // cron job. Only non-draft, non-cancelled competitions are visible to
+    // students. `questions` includes correct answers so scoring is always
+    // computed server-side; the client only ever receives questions for a
+    // competition the student has joined while it is live.
+    competitions: defineTable({
+      title: v.string(),
+      description: v.string(),
+      subject: v.string(),
+      category: v.string(),
+      difficulty: v.union(
+        v.literal("Easy"),
+        v.literal("Medium"),
+        v.literal("Hard"),
+      ),
+      startAt: v.number(), // epoch ms
+      endAt: v.number(), // epoch ms
+      durationMin: v.number(),
+      status: v.union(
+        v.literal("draft"),
+        v.literal("upcoming"),
+        v.literal("live"),
+        v.literal("completed"),
+        v.literal("cancelled"),
+      ),
+      xpReward: v.number(),
+      participantLimit: v.number(),
+      questions: v.array(
+        v.object({
+          question: v.string(),
+          options: v.array(v.string()),
+          correctIndex: v.number(),
+          explanation: v.optional(v.string()),
+        }),
+      ),
+      createdBy: v.id("users"),
+      createdAt: v.number(),
+    })
+      .index("by_status", ["status"])
+      .index("by_start", ["startAt"]),
+
+    // One row per student who joined a competition. XP / score / rank are
+    // written only by the server during competitions.submit — never by the
+    // client.
+    competitionParticipants: defineTable({
+      competitionId: v.id("competitions"),
+      userId: v.id("users"),
+      joinedAt: v.number(),
+      startedAt: v.optional(v.number()),
+      status: v.union(
+        v.literal("joined"),
+        v.literal("in_progress"),
+        v.literal("completed"),
+      ),
+      score: v.optional(v.number()),
+      totalQuestions: v.optional(v.number()),
+      accuracy: v.optional(v.number()), // 0–100
+      timeTakenMs: v.optional(v.number()),
+      rank: v.optional(v.number()),
+      xpEarned: v.optional(v.number()),
+      answers: v.optional(v.array(v.number())), // selected option index per question
+      completedAt: v.optional(v.number()),
+    })
+      .index("by_competition", ["competitionId"])
+      .index("by_user", ["userId"]),
+
+    // Server-awarded achievements. `key` is unique per user; awarding is
+    // idempotent so an achievement can never be granted twice.
+    achievements: defineTable({
+      userId: v.id("users"),
+      key: v.string(),
+      label: v.string(),
+      emoji: v.string(),
+      description: v.optional(v.string()),
+      earnedAt: v.number(),
+    }).index("by_user", ["userId"]),
 
     // purchases records orders for catalog products. The checkout action
     // (src/convex/payments.ts) inserts demo orders today; once a payment
