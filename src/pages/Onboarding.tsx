@@ -58,8 +58,8 @@ type PersistFn = (next: Partial<Answers>, nextStep?: number) => Promise<boolean>
 const TOTAL_STEPS = 6;
 
 const ROLE_DESTINATIONS: Partial<Record<RoleId, string>> = {
-  teacher: "/tutors",
-  school_admin: "/contact",
+  teacher: "/tutors/workspace",
+  school_admin: "/school/admin",
 };
 
 function seedAnswers(user: Doc<"users"> | null | undefined): Answers {

@@ -16,6 +16,7 @@ import {
   LogOut,
   Rocket,
   School,
+  Settings,
   Sparkles,
   Swords,
   Target,
@@ -102,8 +103,9 @@ export default function Dashboard() {
   }
 
   // Role-based home: teachers and school admins get their own portals.
+  // The role was set once during onboarding and is never asked again.
   if (user?.onboardingRole === "teacher") {
-    return <Navigate to="/teacher" replace />;
+    return <Navigate to="/tutors/workspace" replace />;
   }
   if (user?.onboardingRole === "school_admin") {
     return <Navigate to="/school/admin" replace />;
@@ -217,6 +219,16 @@ export default function Dashboard() {
                 Quest: {questLabel(user.initialQuest)}
               </span>
             )}
+            <Link to="/account">
+              <Button
+                type="button"
+                variant="outline"
+                className="cursor-pointer gap-2"
+              >
+                <Settings className="size-4" />
+                Settings
+              </Button>
+            </Link>
             <Button
               type="button"
               variant="outline"

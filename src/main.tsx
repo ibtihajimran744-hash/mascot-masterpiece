@@ -39,6 +39,8 @@ const Onboarding = lazy(() => import("./pages/Onboarding.tsx"));
 const Quiz = lazy(() => import("./pages/Quiz.tsx"));
 const CompetitionPlay = lazy(() => import("./pages/CompetitionPlay.tsx"));
 const Admin = lazy(() => import("./pages/Admin.tsx"));
+const Account = lazy(() => import("./pages/Account.tsx"));
+const SchoolAdmin = lazy(() => import("./pages/SchoolAdmin.tsx"));
 
 // Simple loading fallback for route transitions
 function RouteLoading() {
@@ -130,6 +132,8 @@ function RouteSyncer() {
       "/dashboard",
       "/onboarding",
       "/quiz",
+      "/account",
+      "/school/admin",
       "/checkout",
       "/affiliate/dashboard",
       "/admin",
@@ -220,6 +224,22 @@ createRoot(document.getElementById("root")!).render(
                 element={
                   <RequireAuth>
                     <Quiz />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/account"
+                element={
+                  <RequireAuth>
+                    <Account />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/school/admin"
+                element={
+                  <RequireAuth>
+                    <SchoolAdmin />
                   </RequireAuth>
                 }
               />
