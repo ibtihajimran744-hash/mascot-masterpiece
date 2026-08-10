@@ -11,14 +11,16 @@ import {
   Loader2,
   LogOut,
   Megaphone,
+  Target,
   UserRound,
 } from "lucide-react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { BlobLogo } from "@/components/mascot/BlobLogo";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
+import { questLabel } from "@/lib/onboarding";
 import type { Doc } from "@/convex/_generated/dataModel";
 
 const statusLabel: Record<Doc<"purchases">["status"], string> = {
@@ -66,6 +68,13 @@ export default function Dashboard() {
     }
   }, [searchParams, navigate]);
 
+  // Onboarding gate — students who haven't completed onboarding are sent
+  // to the wizard. A returning user who already completed it never sees
+  // the wizard again (onboarding.ts guards XP to a single award).
+  if (user && !user.onboardingCompleted) {
+    return <Navigate to="/onboarding" replace />;
+  }
+
   const handleSignOut = async () => {
     await signOut();
     navigate("/");
@@ -103,6 +112,24 @@ export default function Dashboard() {
               you've enrolled in — and your tutoring sessions — in one place.
             </p>
           </div>
+          {user?.initialQuest && (
+            <div className="flex items-center gap-3 rounded-2xl border border-[#5b7fd4]/30 bg-[#5b7fd4]/5 px-5 py-3.5">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-[#5b7fd4]/30 bg-background">
+                <Target className="size-4 text-[#4a6fd6]" />
+              </span>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#4a6fd6]">
+                  Active quest
+                </p>
+                <p className="text-sm font-semibold tracking-tight">
+                  {questLabel(user.initialQuest)}
+                </p>
+              </div>
+              <span className="ml-1 rounded-full border border-border/80 bg-background px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
+                Level {user.level ?? 1} · {user.xp ?? 0} XP
+              </span>
+            </div>
+          )}
           <Button
             type="button"
             variant="outline"

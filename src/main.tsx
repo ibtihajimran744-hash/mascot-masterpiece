@@ -35,6 +35,7 @@ const TutorWorkspace = lazy(() => import("./pages/TutorWorkspace.tsx"));
 const Affiliate = lazy(() => import("./pages/Affiliate.tsx"));
 const AffiliateDashboard = lazy(() => import("./pages/AffiliateDashboard.tsx"));
 const Join = lazy(() => import("./pages/Join.tsx"));
+const Onboarding = lazy(() => import("./pages/Onboarding.tsx"));
 
 // Simple loading fallback for route transitions
 function RouteLoading() {
@@ -124,6 +125,7 @@ function RouteSyncer() {
     const privatePaths = [
       "/auth",
       "/dashboard",
+      "/onboarding",
       "/checkout",
       "/affiliate/dashboard",
     ];
@@ -200,6 +202,14 @@ createRoot(document.getElementById("root")!).render(
                 }
               />
               <Route path="/join" element={<Join />} />
+              <Route
+                path="/onboarding"
+                element={
+                  <RequireAuth>
+                    <Onboarding />
+                  </RequireAuth>
+                }
+              />
               <Route
                 path="/auth"
                 element={<AuthPage redirectAfterAuth="/dashboard" />}

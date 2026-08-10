@@ -35,6 +35,32 @@ const schema = defineSchema(
       // program. Set once server-side by affiliates.claimReferral; never
       // trusted from the client.
       referredBy: v.optional(v.string()),
+
+      // --- Gamified student onboarding profile --------------------------
+      // Set by src/convex/onboarding.ts. All of these are optional so
+      // existing accounts (and guests) keep working untouched. `xp` and
+      // `level` are the real per-user gamification state — the leaderboard
+      // demo data in src/lib/data.ts is separate public content.
+      onboardingRole: v.optional(
+        v.union(
+          v.literal("student"),
+          v.literal("teacher"),
+          v.literal("school_admin"),
+        ),
+      ),
+      schoolSlug: v.optional(v.string()), // slug from src/lib/data.ts SCHOOLS
+      schoolName: v.optional(v.string()), // display snapshot of the school
+      className: v.optional(v.string()), // e.g. "Grade 12", "College · Year 2"
+      subjects: v.optional(v.array(v.string())), // all subjects the student studies
+      primarySubjects: v.optional(v.array(v.string())), // main focus subjects (≤3)
+      learningGoals: v.optional(v.array(v.string())), // all selected goals
+      primaryGoal: v.optional(v.string()), // the single primary goal
+      initialQuest: v.optional(v.string()), // first quest chosen at onboarding end
+      onboardingCompleted: v.optional(v.boolean()), // false/undefined → show onboarding
+      onboardingVersion: v.optional(v.number()), // lets future onboarding versions run
+      onboardingCompletedAt: v.optional(v.number()), // epoch ms
+      xp: v.optional(v.number()),
+      level: v.optional(v.number()),
     }).index("email", ["email"]), // index for the email. do not remove or modify
 
     // purchases records orders for catalog products. The checkout action
