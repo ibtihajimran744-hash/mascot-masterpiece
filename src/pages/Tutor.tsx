@@ -1,372 +1,209 @@
 import { motion } from "framer-motion";
-import {
-  ArrowRight,
-  BookOpen,
-  BrainCircuit,
-  CalendarClock,
-  Check,
-  Flame,
-  LineChart,
-  MessageSquareText,
-  Sparkles,
-  Target,
-  Zap,
-} from "lucide-react";
-import { Link } from "react-router";
+import { ArrowLeft, Bell, Check, Sparkles, Construction, GraduationCap } from "lucide-react";
+import { Link, useNavigate } from "react-router";
+import { toast } from "sonner";
+import { useMutation, useQuery } from "convex/react";
+import { api } from "@/convex/_generated/api";
 import { BlobMascot } from "@/components/mascot/BlobMascot";
-import { PageHero, SectionHeading } from "@/components/PageHero";
 import { PageShell } from "@/components/PageShell";
 import { Button } from "@/components/ui/button";
-import { fadeUp, staggerContainer } from "@/lib/motion";
+import { useAuth } from "@/hooks/use-auth";
 
-const steps = [
+const whatToExpect = [
   {
-    step: "01",
-    title: "Ask",
+    title: "Explains any topic, your way",
     description:
-      "Ask anything, the way you'd ask a friend. No prompts, no setup — just a clear, friendly answer the moment you need it.",
-    icon: MessageSquareText,
+      "From a first look to exam-level depth — plain words, real examples, no walls of jargon.",
   },
   {
-    step: "02",
-    title: "Understand",
+    title: "Knows what you're studying right now",
     description:
-      "Explanations tuned to exactly where you are — from a first look to exam-level depth, always in plain language.",
-    icon: Sparkles,
+      "Connected to your school's curriculum, your class and this week's lessons — so help is always on-topic.",
   },
   {
-    step: "03",
-    title: "Practice",
+    title: "Quizzes and practice that stick",
     description:
-      "Turn any topic into quizzes and flashcards, then practice until the concept genuinely sticks.",
-    icon: Zap,
+      "Turn any topic into quick-fire questions that feed your XP, streaks and school rankings.",
   },
   {
-    step: "04",
-    title: "Achieve",
+    title: "Plans built around your life",
     description:
-      "Earn XP, keep streaks and level up — visible progress that compounds into better grades and real confidence.",
-    icon: LineChart,
+      "Realistic study schedules for exams, deadlines and everything else you have going on.",
   },
-];
-
-const outcomes = [
-  {
-    icon: BrainCircuit,
-    title: "Deeper understanding",
-    description:
-      "Concepts explained clearly, at your pace, until the lightbulb goes on — not just the answer, but why it works.",
-  },
-  {
-    icon: Zap,
-    title: "Practice that sticks",
-    description:
-      "Quizzes, flashcards and quick-fire questions on any topic, aimed at the exact things you just learned.",
-  },
-  {
-    icon: Target,
-    title: "Exam-ready confidence",
-    description:
-      "Mock questions, pacing tips and last-minute refreshers that make the real exam feel familiar.",
-  },
-  {
-    icon: Flame,
-    title: "Motivation that lasts",
-    description:
-      "Gentle nudges, streak protection and XP for showing up — momentum that carries you through the hard weeks.",
-  },
-  {
-    icon: CalendarClock,
-    title: "Plans that fit your life",
-    description:
-      "A realistic study schedule built around your pace, your deadlines, and everything else you have going on.",
-  },
-  {
-    icon: BookOpen,
-    title: "Never stuck alone",
-    description:
-      "Help at 10pm, on a Sunday, or ten minutes before class — your companion is always there when you need it.",
-  },
-];
-
-const moments = [
-  {
-    chip: "10pm",
-    title: "You're stuck, and everything else is waiting",
-    description:
-      "Your homework grinds to a halt on one confusing problem. Ask Zorbi and get a plain-English explanation that unblocks the whole page — not just the answer.",
-  },
-  {
-    chip: "7 days",
-    title: "The exam is closer than you'd like",
-    description:
-      "One conversation builds your revision plan, then quizzes you day by day — so you walk into the exam calm and prepared.",
-  },
-  {
-    chip: "Tomorrow",
-    title: "Brand-new topic, zero context",
-    description:
-      "Get a friendly head start: a clear overview, the key terms, and one practice question — so you're never the only one lost in class.",
-  },
-];
-
-const reasons = [
-  "Patient, never judgemental — ask the same thing five times and it explains it five different ways.",
-  "Speaks your language — plain words and real examples, no walls of jargon.",
-  "Turns effort into visible progress — every session feeds your XP, streaks and levels.",
-  "Works alongside your school — supports class topics and shows up on school leaderboards.",
 ];
 
 export default function Tutor() {
+  const { isAuthenticated } = useAuth();
+  const navigate = useNavigate();
+  const waitlist = useQuery(api.aiTutor.waitlistStatus);
+  const register = useMutation(api.aiTutor.registerWaitlist);
+
+  const registered = isAuthenticated && waitlist?.registered;
+
+  async function handleNotifyMe() {
+    if (!isAuthenticated) {
+      navigate("/auth?returnTo=/tutor");
+      return;
+    }
+    try {
+      const result = await register();
+      toast.success(
+        result.registered
+          ? "You're on the list! We'll email you the moment Zorbi AI Tutor is ready."
+          : "You're already on the list — we'll let you know when it's ready!",
+      );
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Something went wrong.");
+    }
+  }
+
   return (
     <PageShell>
-      <PageHero
-        eyebrow="AI Tutor"
-        title="A tutor built to help you achieve more."
-        description="Zorbi is a friendly AI companion that explains anything in plain language, quizzes you, plans your study time — and keeps you motivated until the work pays off."
-      />
-
-      {/* How it works */}
-      <section className="mx-auto max-w-6xl px-5 pb-20 sm:px-8">
+      {/* Hero — coming soon */}
+      <section className="relative mx-auto max-w-6xl px-5 pb-16 pt-20 sm:px-8 sm:pt-28">
         <motion.div
-          variants={staggerContainer}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: "-80px" }}
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, ease: [0.21, 0.47, 0.32, 0.98] }}
+          className="flex flex-col items-center text-center"
         >
-          <div className="grid gap-px overflow-hidden rounded-2xl border border-border/80 bg-border/60 md:grid-cols-2 lg:grid-cols-4">
-            {steps.map((step) => (
-              <motion.div
-                key={step.step}
-                variants={fadeUp}
-                className="group bg-card p-8 transition-colors duration-300 hover:bg-muted/40"
-              >
-                <div className="flex items-center justify-between">
-                  <step.icon className="size-5 text-[#5b7fd4]" />
-                  <span className="eyebrow">{step.step}</span>
-                </div>
-                <h3 className="mt-6 text-lg font-semibold tracking-tight">
-                  {step.title}
-                </h3>
-                <p className="mt-2.5 text-sm leading-6 text-muted-foreground">
-                  {step.description}
-                </p>
-              </motion.div>
-            ))}
+          <span className="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-4 py-1.5 text-xs font-semibold tracking-wide text-amber-600">
+            <Construction className="size-3.5" />
+            Coming soon
+          </span>
+          <h1 className="mt-6 max-w-3xl text-balance text-4xl font-bold tracking-tight sm:text-6xl">
+            🚧 Zorbi AI Tutor is{" "}
+            <span className="bg-gradient-to-r from-[#5b7fd4] to-[#8fa8e8] bg-clip-text text-transparent">
+              on its way
+            </span>
+          </h1>
+          <p className="mt-5 max-w-xl text-balance text-base leading-7 text-muted-foreground sm:text-lg">
+            We're building something special to make your learning experience
+            even smarter. You'll be notified when it's ready.
+          </p>
+
+          <div className="relative mt-10 flex h-56 w-full max-w-sm items-center justify-center sm:h-64">
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-x-8 bottom-2 top-10 rounded-full bg-[radial-gradient(55%_50%_at_50%_50%,oklch(0.93_0.006_255),transparent_70%)]"
+            />
+            <motion.div
+              animate={{ y: [0, -8, 0] }}
+              transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+              className="relative h-full w-full"
+            >
+              <BlobMascot className="h-full w-full" />
+            </motion.div>
           </div>
+
+          <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row">
+            <Button
+              size="lg"
+              className="cursor-pointer px-8"
+              onClick={handleNotifyMe}
+              disabled={Boolean(registered)}
+            >
+              {registered ? (
+                <>
+                  <Check className="mr-2 size-4" />
+                  You're on the list
+                </>
+              ) : (
+                <>
+                  <Bell className="mr-2 size-4" />
+                  Notify Me
+                </>
+              )}
+            </Button>
+            <Button size="lg" variant="outline" className="cursor-pointer px-8" asChild>
+              <Link to="/dashboard">
+                <ArrowLeft className="mr-2 size-4" />
+                Back to Learning
+              </Link>
+            </Button>
+          </div>
+
+          {registered && (
+            <p className="mt-3 text-xs text-muted-foreground">
+              We'll email you the moment Zorbi AI Tutor launches.
+            </p>
+          )}
         </motion.div>
       </section>
 
-      {/* The Zorbi effect — stats */}
+      {/* What to expect */}
       <section className="border-y border-border/70 bg-card/40">
-        <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-28">
+        <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8 sm:py-24">
           <motion.div
-            variants={staggerContainer}
-            initial="hidden"
-            whileInView="visible"
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: "-80px" }}
+            transition={{ duration: 0.6 }}
+            className="flex flex-col items-center text-center"
           >
-            <motion.div variants={fadeUp}>
-              <SectionHeading
-                align="center"
-                eyebrow="The Zorbi effect"
-                title="What happens when effort meets a great study partner."
-                description="Students who study with Zorbi report understanding faster, staying consistent longer, and walking into exams with real confidence."
-              />
-            </motion.div>
-            <div className="mt-14 grid gap-px overflow-hidden rounded-2xl border border-border/80 bg-border/60 sm:grid-cols-2 lg:grid-cols-4">
-              {[
-                {
-                  value: "2.4×",
-                  label: "Faster to “I get it”",
-                  detail: "Understanding reached in less than half the usual time",
-                },
-                {
-                  value: "91%",
-                  label: "Exam confidence",
-                  detail: "Feel more prepared walking into the real thing",
-                },
-                {
-                  value: "2.1×",
-                  label: "Streak retention",
-                  detail: "More likely to keep studying week after week",
-                },
-                {
-                  value: "37%",
-                  label: "Less time stuck",
-                  detail: "Less staring at notes, more time actually learning",
-                },
-              ].map((stat) => (
-                <motion.div
-                  key={stat.label}
-                  variants={fadeUp}
-                  className="group bg-card p-8 text-left transition-colors duration-300 hover:bg-muted/40"
-                >
-                  <p className="text-3xl font-bold tracking-tight">
-                    {stat.value}
-                  </p>
-                  <p className="mt-1 text-sm font-medium">{stat.label}</p>
-                  <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
-                    {stat.detail}
-                  </p>
-                </motion.div>
-              ))}
-            </div>
+            <span className="eyebrow">While you wait</span>
+            <h2 className="mt-4 max-w-2xl text-balance text-3xl font-bold tracking-tight sm:text-4xl">
+              What the AI Tutor will bring.
+            </h2>
           </motion.div>
-        </div>
-      </section>
 
-      {/* How Zorbi helps you achieve more */}
-      <section className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-28">
-        <motion.div
-          variants={staggerContainer}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: "-80px" }}
-        >
-          <motion.div variants={fadeUp}>
-            <SectionHeading
-              eyebrow="How it helps"
-              title="Six ways Zorbi moves your grades forward."
-              description="Every feature exists for one reason: to turn the time you already spend studying into better outcomes."
-            />
-          </motion.div>
-          <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {outcomes.map((item) => (
+          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {whatToExpect.map((item, index) => (
               <motion.div
                 key={item.title}
-                variants={fadeUp}
-                className="group flex flex-col rounded-2xl border border-border/80 bg-card p-7 transition-all duration-300 hover:-translate-y-1 hover:border-foreground/25 hover:shadow-lg hover:shadow-foreground/5"
+                initial={{ opacity: 0, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, margin: "-60px" }}
+                transition={{ duration: 0.5, delay: index * 0.08 }}
+                className="group flex flex-col rounded-2xl border border-border/80 bg-card p-6 transition-all duration-300 hover:-translate-y-1 hover:border-[#7ea2ff]/40 hover:shadow-lg hover:shadow-foreground/5"
               >
-                <div className="flex size-11 items-center justify-center rounded-xl border border-border/80 bg-muted transition-colors duration-300 group-hover:border-[#7ea2ff]/40">
-                  <item.icon className="size-5 text-foreground transition-colors duration-300 group-hover:text-[#5b7fd4]" />
+                <div className="flex size-10 items-center justify-center rounded-xl border border-border/80 bg-muted">
+                  <Sparkles className="size-4 text-[#5b7fd4]" />
                 </div>
-                <h3 className="mt-6 text-base font-semibold tracking-tight">
+                <h3 className="mt-5 text-sm font-semibold tracking-tight">
                   {item.title}
                 </h3>
-                <p className="mt-2.5 flex-1 text-sm leading-6 text-muted-foreground">
+                <p className="mt-2 text-xs leading-5 text-muted-foreground">
                   {item.description}
                 </p>
               </motion.div>
             ))}
           </div>
-        </motion.div>
-      </section>
-
-      {/* Real moments */}
-      <section className="border-y border-border/70 bg-card/40">
-        <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-28">
-          <motion.div
-            variants={staggerContainer}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, margin: "-80px" }}
-          >
-            <motion.div variants={fadeUp}>
-              <SectionHeading
-                eyebrow="Where it shows up"
-                title="The moments every student knows."
-                description="Zorbi is built for the real, unglamorous parts of studying — the late nights, the exam weeks, and the days you start behind."
-              />
-            </motion.div>
-            <div className="mt-14 grid gap-5 md:grid-cols-3">
-              {moments.map((moment) => (
-                <motion.div
-                  key={moment.title}
-                  variants={fadeUp}
-                  className="flex flex-col rounded-2xl border border-border/80 bg-card p-8 transition-all duration-300 hover:-translate-y-1 hover:border-foreground/25 hover:shadow-lg hover:shadow-foreground/5"
-                >
-                  <span className="inline-flex w-fit items-center rounded-full border border-border/80 bg-muted px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                    {moment.chip}
-                  </span>
-                  <h3 className="mt-6 text-lg font-semibold tracking-tight">
-                    {moment.title}
-                  </h3>
-                  <p className="mt-3 flex-1 text-sm leading-6 text-muted-foreground">
-                    {moment.description}
-                  </p>
-                </motion.div>
-              ))}
-            </div>
-          </motion.div>
         </div>
       </section>
 
-      {/* Why it works */}
-      <section className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-28">
-        <div className="grid items-center gap-14 lg:grid-cols-[0.9fr_1.1fr]">
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            viewport={{ once: true, margin: "-80px" }}
-            transition={{ duration: 0.7, ease: [0.21, 0.47, 0.32, 0.98] }}
-            className="relative mx-auto h-[240px] w-full max-w-[340px] sm:h-[300px]"
-          >
+      {/* In the meantime */}
+      <section className="mx-auto max-w-6xl px-5 py-16 sm:px-8 sm:py-24">
+        <div className="grid items-center gap-10 rounded-3xl border border-border/80 bg-card/60 p-8 sm:p-12 lg:grid-cols-[1.1fr_0.9fr]">
+          <div>
+            <span className="eyebrow">In the meantime</span>
+            <h2 className="mt-4 max-w-md text-balance text-2xl font-bold tracking-tight sm:text-3xl">
+              Keep learning with what Zorbi does today.
+            </h2>
+            <p className="mt-4 max-w-md text-sm leading-6 text-muted-foreground">
+              Your daily quizzes, XP, streaks and competitions are all live
+              right now — and they'll all feed straight into your AI Tutor the
+              day it arrives.
+            </p>
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+              <Button className="cursor-pointer" asChild>
+                <Link to="/dashboard">
+                  <GraduationCap className="mr-2 size-4" />
+                  Go to Today's Learning
+                </Link>
+              </Button>
+              <Button variant="outline" className="cursor-pointer" asChild>
+                <Link to="/competitions">Browse competitions</Link>
+              </Button>
+            </div>
+          </div>
+          <div className="relative mx-auto h-44 w-full max-w-[240px]">
             <div
               aria-hidden
-              className="pointer-events-none absolute inset-x-6 bottom-0 top-8 rounded-full bg-[radial-gradient(55%_50%_at_50%_50%,oklch(0.93_0.006_255),transparent_70%)]"
+              className="pointer-events-none absolute inset-x-6 bottom-0 top-6 rounded-full bg-[radial-gradient(55%_50%_at_50%_50%,oklch(0.93_0.006_255),transparent_70%)]"
             />
             <BlobMascot className="relative h-full w-full" />
-          </motion.div>
-
-          <motion.div
-            variants={staggerContainer}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, margin: "-80px" }}
-          >
-            <motion.div variants={fadeUp}>
-              <SectionHeading
-                eyebrow="Why it works"
-                title="The companion your studying was missing."
-                description="Most study tools give you content and leave you alone. Zorbi stays with you — explaining, quizzing and cheering you on until the results show."
-              />
-            </motion.div>
-            <motion.div
-              variants={fadeUp}
-              className="mt-8 flex flex-col gap-3.5 text-sm text-muted-foreground"
-            >
-              {reasons.map((reason) => (
-                <p key={reason} className="flex items-start gap-3">
-                  <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border border-[#7ea2ff]/40 bg-[#7ea2ff]/10">
-                    <Check className="size-3 text-[#5b7fd4]" />
-                  </span>
-                  {reason}
-                </p>
-              ))}
-            </motion.div>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* CTA */}
-      <section className="border-t border-border/70 bg-card/40">
-        <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-28">
-          <motion.div
-            variants={fadeUp}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true }}
-            className="flex flex-col items-center gap-4 text-center"
-          >
-            <div className="h-28 w-40">
-              <BlobMascot className="h-full w-full" />
-            </div>
-            <h3 className="max-w-xl text-balance text-2xl font-bold tracking-tight sm:text-3xl">
-              Bring the real thing to your whole study year.
-            </h3>
-            <p className="max-w-md text-sm leading-6 text-muted-foreground">
-              Create a free account and your AI companion goes with you across
-              every device, all term long — explaining, quizzing, and keeping
-              you moving toward the grades you want.
-            </p>
-            <Link to="/auth">
-              <Button className="cursor-pointer px-7">
-                Start achieving more — free
-                <ArrowRight className="ml-2 size-4" />
-              </Button>
-            </Link>
-          </motion.div>
+          </div>
         </div>
       </section>
     </PageShell>

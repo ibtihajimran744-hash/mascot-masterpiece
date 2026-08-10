@@ -64,6 +64,12 @@ const schema = defineSchema(
       // Streak of consecutive learning days, maintained server-side by
       // competition submissions (src/convex/competitions.ts).
       streak: v.optional(v.number()),
+
+      // --- Academic operating system --------------------------------
+      // Links a user to a school class record (src/convex/schema.ts
+      // `classes`). Set by the school admin or auto-linked when the
+      // student's onboarding class matches a class in their school.
+      schoolClassId: v.optional(v.id("classes")),
     }).index("email", ["email"]), // index for the email. do not remove or modify
 
     // --- Competition system -------------------------------------------
@@ -243,6 +249,274 @@ const schema = defineSchema(
       // approved; the tutor workspace exposes it as a demo preview so the
       // full request → confirm → pay → complete loop can be exercised.
       tutorId: v.optional(v.string()),
+    }).index("by_user", ["userId"]),
+
+    /* ---------------------------------------------------------------- */
+    /* Academic operating system — schools, classes, teachers, lessons   */
+    /* ---------------------------------------------------------------- */
+
+    // Real school records, created by school admins. `slug` is the public
+    // url key and matches the `schoolSlug` stored on users who belong to
+    // the school. Only fields a school marks public appear on its profile.
+    schoolProfiles: defineTable({
+      slug: v.string(), // public url slug, e.g. "beacon-school"
+      name: v.string(),
+      country: v.string(),
+      city: v.optional(v.string()),
+      board: v.optional(v.string()), // e.g. "CBSE", "IB"
+      type: v.optional(v.string()), // e.g. "Private", "Public"
+      adminUserId: v.optional(v.id("users")), // the school_admin who owns it
+      publicProfile: v.boolean(), // whether the profile is publicly visible
+      publicBlurb: v.optional(v.string()),
+      createdAt: v.number(),
+    })
+      .index("by_slug", ["slug"])
+      .index("by_admin", ["adminUserId"]),
+
+    // Academic years, e.g. "2026 Academic Year". One active year at a time.
+    academicYears: defineTable({
+      schoolId: v.id("schoolProfiles"),
+      name: v.string(),
+      startDate: v.number(), // epoch ms
+      endDate: v.number(),
+      isActive: v.boolean(),
+      createdAt: v.number(),
+    })
+      .index("by_school", ["schoolId"])
+      .index("by_active", ["schoolId", "isActive"]),
+
+    // School classes, e.g. "9-A". Grade is the human label ("Grade 9").
+    classes: defineTable({
+      schoolId: v.id("schoolProfiles"),
+      academicYearId: v.id("academicYears"),
+      name: v.string(), // e.g. "9-A"
+      grade: v.string(), // e.g. "Grade 9"
+      createdAt: v.number(),
+    })
+      .index("by_school", ["schoolId"])
+      .index("by_year", ["academicYearId"]),
+
+    // Teacher records within a school. Linked to a user account by
+    // `userId` (or matched by email) so a signed-in teacher sees their own
+    // dashboard. `subjects` mirrors the subjects they teach.
+    teachers: defineTable({
+      schoolId: v.id("schoolProfiles"),
+      userId: v.optional(v.id("users")),
+      name: v.string(),
+      email: v.optional(v.string()),
+      subjects: v.array(v.string()),
+      createdAt: v.number(),
+    })
+      .index("by_school", ["schoolId"])
+      .index("by_user", ["userId"]),
+
+    // Which teacher teaches which subject in which class.
+    classAssignments: defineTable({
+      classId: v.id("classes"),
+      teacherId: v.id("teachers"),
+      subject: v.string(),
+      createdAt: v.number(),
+    })
+      .index("by_class", ["classId"])
+      .index("by_teacher", ["teacherId"]),
+
+    // The academic calendar: one row per scheduled lesson. This is the
+    // structured heart of Zorbi — class → subject → chapter → topic → date
+    // → teacher → status. Status lifecycle:
+    //   scheduled → completed | rescheduled | cancelled
+    // A lesson whose date passed without completion is "needs_update"
+    // (derived at read time), prompting the teacher to explain.
+    lessons: defineTable({
+      schoolId: v.id("schoolProfiles"),
+      academicYearId: v.id("academicYears"),
+      classId: v.id("classes"),
+      subject: v.string(),
+      chapter: v.string(),
+      topic: v.string(),
+      scheduledAt: v.number(), // epoch ms of the lesson day
+      teacherId: v.optional(v.id("teachers")),
+      status: v.union(
+        v.literal("scheduled"),
+        v.literal("completed"),
+        v.literal("rescheduled"),
+        v.literal("cancelled"),
+      ),
+      missedReason: v.optional(v.string()), // why a lesson wasn't taught
+      rescheduledFrom: v.optional(v.number()), // original date (history)
+      completedAt: v.optional(v.number()),
+      notes: v.optional(v.string()),
+      quizId: v.optional(v.id("teacherQuizzes")), // quiz for this lesson
+      createdAt: v.number(),
+    })
+      .index("by_school", ["schoolId"])
+      .index("by_class", ["classId"])
+      .index("by_teacher", ["teacherId"])
+      .index("by_date", ["scheduledAt"]),
+
+    // Uploaded schemes of study / syllabi / calendars (school admin). The
+    // file lives in Convex storage; the structured plan lives in `lessons`.
+    schemeUploads: defineTable({
+      schoolId: v.id("schoolProfiles"),
+      name: v.string(),
+      kind: v.union(
+        v.literal("scheme-of-study"),
+        v.literal("syllabus"),
+        v.literal("academic-calendar"),
+        v.literal("exam-schedule"),
+        v.literal("other"),
+      ),
+      storageId: v.id("_storage"),
+      mimeType: v.string(),
+      sizeBytes: v.number(),
+      uploadedAt: v.number(),
+    }).index("by_school", ["schoolId"]),
+
+    // Teacher-created quizzes (draft → published → closed). Questions
+    // include correct answers so scoring is always server-side; the client
+    // only receives options while the student is taking the quiz.
+    teacherQuizzes: defineTable({
+      schoolId: v.id("schoolProfiles"),
+      classId: v.id("classes"),
+      subject: v.string(),
+      lessonId: v.optional(v.id("lessons")), // quiz attached to a lesson
+      title: v.string(),
+      description: v.optional(v.string()),
+      timeLimitMin: v.number(),
+      showExplanations: v.boolean(),
+      status: v.union(
+        v.literal("draft"),
+        v.literal("published"),
+        v.literal("closed"),
+      ),
+      questions: v.array(
+        v.object({
+          question: v.string(),
+          type: v.union(
+            v.literal("mcq"),
+            v.literal("truefalse"),
+            v.literal("short"),
+          ),
+          options: v.array(v.string()),
+          correctIndex: v.optional(v.number()), // for mcq / truefalse
+          correctText: v.optional(v.string()), // for short answers
+          explanation: v.optional(v.string()),
+          difficulty: v.union(
+            v.literal("Easy"),
+            v.literal("Medium"),
+            v.literal("Hard"),
+          ),
+        }),
+      ),
+      xpCompletion: v.number(), // XP for finishing the quiz
+      xpHighScore: v.number(), // bonus for ≥ 70% accuracy
+      xpPerfect: v.number(), // bonus for 100% accuracy
+      createdBy: v.id("users"),
+      createdAt: v.number(),
+    })
+      .index("by_class", ["classId"])
+      .index("by_school", ["schoolId"]),
+
+    // Student attempts on teacher quizzes. One completed attempt per
+    // student per quiz (enforced server-side — no XP farming). Answers,
+    // score, accuracy and XP are written only by the server.
+    quizAttempts: defineTable({
+      quizId: v.id("teacherQuizzes"),
+      studentUserId: v.id("users"),
+      startedAt: v.number(),
+      completedAt: v.optional(v.number()),
+      answers: v.array(v.string()), // selected option id / typed answer
+      score: v.optional(v.number()),
+      total: v.optional(v.number()),
+      accuracy: v.optional(v.number()), // 0–100
+      xpEarned: v.optional(v.number()),
+      xpBreakdown: v.optional(
+        v.object({
+          completion: v.number(),
+          highScore: v.number(),
+          perfect: v.number(),
+        }),
+      ),
+      status: v.union(v.literal("in_progress"), v.literal("completed")),
+    })
+      .index("by_quiz", ["quizId"])
+      .index("by_student", ["studentUserId"])
+      .index("by_student_quiz", ["studentUserId", "quizId"]),
+
+    // Per-user notifications (teachers get schedule reminders; students can
+    // later get quiz/achievement nudges). Deduped server-side by kind+ref.
+    notifications: defineTable({
+      userId: v.id("users"),
+      kind: v.string(), // e.g. "lesson_today", "quiz_reminder", "lesson_update"
+      ref: v.optional(v.string()), // stable dedupe key, e.g. lesson id
+      title: v.string(),
+      message: v.string(),
+      link: v.optional(v.string()),
+      readAt: v.optional(v.number()),
+      createdAt: v.number(),
+    }).index("by_user", ["userId"]),
+
+    // Proposed recovery plans when a class falls behind its schedule.
+    // Approval is required before anything changes the academic plan.
+    recoveryPlans: defineTable({
+      schoolId: v.id("schoolProfiles"),
+      classId: v.id("classes"),
+      subject: v.string(),
+      delayDays: v.number(),
+      reason: v.string(),
+      suggestedAt: v.number(),
+      status: v.union(
+        v.literal("proposed"),
+        v.literal("approved"),
+        v.literal("dismissed"),
+      ),
+      actions: v.array(
+        v.object({
+          action: v.string(), // e.g. "combine", "add_lesson", "shift"
+          detail: v.string(),
+        }),
+      ),
+      approvedAt: v.optional(v.number()),
+    })
+      .index("by_school", ["schoolId"])
+      .index("by_class", ["classId"]),
+
+    // Zorbi seasons — the global school competition calendar. Multiple
+    // seasons are supported without destroying historical rankings.
+    seasons: defineTable({
+      name: v.string(), // e.g. "Zorbi Academic Season 01"
+      code: v.string(), // e.g. "S01"
+      startDate: v.number(),
+      endDate: v.number(),
+      status: v.union(v.literal("upcoming"), v.literal("active"), v.literal("ended")),
+      createdAt: v.number(),
+    }).index("by_status", ["status"]),
+
+    // Normalized school performance points per season, computed server-side
+    // from real metrics (pulse, participation, consistency, improvement).
+    // Never ranked by raw XP — a 300-student school competes fairly with a
+    // 10,000-student school.
+    schoolSeasonPoints: defineTable({
+      seasonId: v.id("seasons"),
+      schoolId: v.id("schoolProfiles"),
+      points: v.number(),
+      breakdown: v.optional(
+        v.object({
+          pulse: v.number(),
+          participation: v.number(),
+          consistency: v.number(),
+          improvement: v.number(),
+        }),
+      ),
+      updatedAt: v.number(),
+    })
+      .index("by_season", ["seasonId"])
+      .index("by_school", ["schoolId"]),
+
+    // Real "Notify Me" registrations for the AI Tutor waitlist. Only
+    // inserted by aiTutor.registerWaitlist — the client never fakes it.
+    aiTutorWaitlist: defineTable({
+      userId: v.id("users"),
+      createdAt: v.number(),
     }).index("by_user", ["userId"]),
   },
   {

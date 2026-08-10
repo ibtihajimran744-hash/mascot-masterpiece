@@ -6,7 +6,10 @@ import {
   Award,
   BookOpen,
   BrainCircuit,
+  CalendarDays,
   ChevronDown,
+  ClipboardList,
+  Clock,
   Flame,
   GraduationCap,
   Loader2,
@@ -28,6 +31,11 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { questLabel } from "@/lib/onboarding";
 import { levelTitle, xpProgress } from "@/lib/competitions";
+import {
+  LESSON_STATUS_META,
+  lessonDisplayStatus,
+  subjectEmoji,
+} from "@/lib/academics";
 import type { Doc } from "@/convex/_generated/dataModel";
 
 const statusLabel: Record<Doc<"purchases">["status"], string> = {
@@ -69,6 +77,7 @@ export default function Dashboard() {
   const [searchParams] = useSearchParams();
 
   const overview = useQuery(api.home.studentOverview);
+  const studentToday = useQuery(api.academics.studentToday);
   const published = useQuery(api.competitions.listPublished);
   const participations = useQuery(api.competitions.myParticipations);
   const joinCompetition = useMutation(api.competitions.join);
@@ -90,6 +99,14 @@ export default function Dashboard() {
   // the wizard. A returning user who already completed it never sees it again.
   if (user && !user.onboardingCompleted) {
     return <Navigate to="/onboarding" replace />;
+  }
+
+  // Role-based home: teachers and school admins get their own portals.
+  if (user?.onboardingRole === "teacher") {
+    return <Navigate to="/teacher" replace />;
+  }
+  if (user?.onboardingRole === "school_admin") {
+    return <Navigate to="/school/admin" replace />;
   }
 
   const handleSignOut = async () => {
@@ -156,14 +173,23 @@ export default function Dashboard() {
   const missionDone = overview?.mission.done ?? 0;
   const missionTarget = overview?.mission.target ?? 2;
 
+  const quizLink = studentToday?.ok && studentToday.todaysQuiz
+    ? `/quiz/${studentToday.todaysQuiz._id}`
+    : "/dashboard";
+
   const quickActions = [
     { icon: BrainCircuit, label: "AI Tutor", to: "/tutor" },
     { icon: Swords, label: "Competitions", to: "/competitions" },
-    { icon: GraduationCap, label: "Human Tutors", to: "/tutors" },
+    { icon: ClipboardList, label: "Daily Quiz", to: quizLink },
     { icon: BookOpen, label: "Learning", to: "/catalog" },
     { icon: School, label: "My School", to: user?.schoolSlug ? `/schools/${user.schoolSlug}` : "/schools" },
     { icon: Trophy, label: "Leaderboards", to: "/leaderboards" },
   ];
+
+  const todaysQuiz = studentToday?.ok && studentToday.todaysQuiz
+    ? studentToday.todaysQuiz
+    : null;
+  const quizCompleted = todaysQuiz?.attempt?.status === "completed";
 
   return (
     <main className="min-h-screen bg-background px-5 py-10 text-foreground sm:px-8">
@@ -344,6 +370,192 @@ export default function Dashboard() {
               </div>
             </motion.section>
 
+            {/* Today at school + daily quiz */}
+            <section className="grid gap-6 lg:grid-cols-[1.45fr_1fr]">
+              {/* Today at school */}
+              <div className="rounded-2xl border border-border/80 bg-card p-6 sm:p-7">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <CalendarDays className="size-4 text-[#5b7fd4]" />
+                    <h2 className="text-base font-semibold tracking-tight">
+                      {studentToday?.ok && studentToday.hasSchool
+                        ? `Today at ${studentToday.school.name}`
+                        : "Today at School"}
+                    </h2>
+                  </div>
+                  {studentToday?.ok && studentToday.hasSchool && studentToday.klass && (
+                    <span className="rounded-full border border-border/80 bg-muted px-3 py-1 text-[11px] font-semibold text-muted-foreground">
+                      {studentToday.klass.grade} · {studentToday.klass.name}
+                    </span>
+                  )}
+                </div>
+
+                {studentToday === undefined ? (
+                  <div className="mt-6 flex items-center justify-center py-10">
+                    <Loader2 className="size-5 animate-spin text-muted-foreground" />
+                  </div>
+                ) : !studentToday.ok || !studentToday.hasSchool ? (
+                  <div className="mt-5 rounded-2xl border border-dashed border-border px-5 py-8 text-center">
+                    <p className="text-2xl">🏫</p>
+                    <p className="mt-3 text-sm font-semibold tracking-tight">
+                      Is your school on Zorbi?
+                    </p>
+                    <p className="mx-auto mt-1.5 max-w-sm text-xs leading-5 text-muted-foreground">
+                      Once your school joins, your daily lessons, quizzes and
+                      class rank will appear here.
+                    </p>
+                    <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+                      <Link to="/schools">
+                        <Button size="sm" className="cursor-pointer">
+                          Find My School
+                        </Button>
+                      </Link>
+                      <Link to="/affiliate">
+                        <Button size="sm" variant="outline" className="cursor-pointer">
+                          Invite My School
+                        </Button>
+                      </Link>
+                    </div>
+                  </div>
+                ) : studentToday.todaysLessons.length === 0 ? (
+                  <div className="mt-5 rounded-2xl border border-dashed border-border px-5 py-8 text-center">
+                    <p className="text-2xl">🌤️</p>
+                    <p className="mt-3 text-sm font-semibold tracking-tight">
+                      No lessons scheduled today
+                    </p>
+                    <p className="mx-auto mt-1.5 max-w-sm text-xs leading-5 text-muted-foreground">
+                      Your school hasn't scheduled learning for today yet —
+                      check back after your teachers update the plan.
+                    </p>
+                  </div>
+                ) : (
+                  <ul className="mt-5 space-y-3">
+                    {studentToday.todaysLessons.map((lesson) => {
+                      const display = lessonDisplayStatus(lesson.status, lesson.scheduledAt);
+                      const meta = LESSON_STATUS_META[display];
+                      return (
+                        <li
+                          key={lesson._id}
+                          className="rounded-2xl border border-border/70 bg-muted/20 p-4 transition-colors duration-300 hover:border-[#5b7fd4]/30"
+                        >
+                          <div className="flex items-start gap-3.5">
+                            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border/80 bg-background text-lg">
+                              {subjectEmoji(lesson.subject)}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="text-sm font-semibold tracking-tight">
+                                  {lesson.subject}
+                                </p>
+                                <span
+                                  className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold ${meta.chip}`}
+                                >
+                                  <span className={`size-1.5 rounded-full ${meta.dot}`} />
+                                  {meta.label}
+                                </span>
+                              </div>
+                              <p className="mt-1 truncate text-sm text-foreground/90">
+                                {lesson.topic}
+                              </p>
+                              <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                                {lesson.chapter}
+                                {lesson.teacherName ? ` · ${lesson.teacherName}` : ""}
+                              </p>
+                            </div>
+                            {lesson.quizStatus === "published" && lesson.quizId && (
+                              <Link
+                                to={`/quiz/${lesson.quizId}`}
+                                className="shrink-0"
+                              >
+                                <Button size="sm" variant="outline" className="cursor-pointer">
+                                  Quiz
+                                </Button>
+                              </Link>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+
+              {/* Today's quiz */}
+              <div className="relative overflow-hidden rounded-2xl border border-[#5b7fd4]/30 bg-[#5b7fd4]/5 p-6 sm:p-7">
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute -right-8 -top-8 size-32 rounded-full bg-[#7ea2ff]/10 blur-2xl"
+                />
+                <div className="flex items-center gap-2.5">
+                  <ClipboardList className="size-4 text-[#4a6fd6]" />
+                  <h2 className="text-base font-semibold tracking-tight">
+                    Today's Quiz
+                  </h2>
+                </div>
+                {studentToday === undefined ? (
+                  <div className="mt-6 flex items-center justify-center py-10">
+                    <Loader2 className="size-5 animate-spin text-muted-foreground" />
+                  </div>
+                ) : !todaysQuiz ? (
+                  <div className="mt-5 rounded-2xl border border-dashed border-border px-5 py-8 text-center">
+                    <p className="text-2xl">📝</p>
+                    <p className="mt-3 text-sm font-semibold tracking-tight">
+                      No quiz published yet
+                    </p>
+                    <p className="mx-auto mt-1.5 max-w-xs text-xs leading-5 text-muted-foreground">
+                      When your teacher publishes a quiz for today's lessons,
+                      it'll show up here ready to go.
+                    </p>
+                  </div>
+                ) : quizCompleted ? (
+                  <div className="mt-5 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-5 py-7 text-center">
+                    <p className="text-2xl">🎉</p>
+                    <p className="mt-2 text-sm font-semibold tracking-tight">
+                      Quiz complete!
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {todaysQuiz.attempt?.accuracy}% · +
+                      {todaysQuiz.attempt?.xpEarned} XP earned
+                    </p>
+                    <Link to={`/quiz/${todaysQuiz._id}`} className="mt-5 block">
+                      <Button variant="outline" size="sm" className="cursor-pointer">
+                        View results
+                      </Button>
+                    </Link>
+                  </div>
+                ) : (
+                  <div className="mt-5">
+                    <p className="text-lg font-bold tracking-tight">
+                      {todaysQuiz.title}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {todaysQuiz.subject}
+                    </p>
+                    <div className="mt-4 flex items-center gap-4 text-xs text-muted-foreground">
+                      <span className="flex items-center gap-1.5">
+                        <ClipboardList className="size-3.5" />
+                        {todaysQuiz.questionCount} questions
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <Clock className="size-3.5" />
+                        {todaysQuiz.timeLimitMin} min
+                      </span>
+                      <span className="flex items-center gap-1.5 font-semibold text-[#4a6fd6]">
+                        <Zap className="size-3.5" />
+                        +{todaysQuiz.xpCompletion} XP
+                      </span>
+                    </div>
+                    <Link to={`/quiz/${todaysQuiz._id}`} className="mt-5 block">
+                      <Button className="w-full cursor-pointer">
+                        Start Quiz
+                        <ArrowRight className="ml-2 size-4" />
+                      </Button>
+                    </Link>
+                  </div>
+                )}
+              </div>
+            </section>
+
             {/* Quick actions */}
             <section>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -396,9 +608,9 @@ export default function Dashboard() {
                       New challenges are coming soon — the Zorbi team is
                       preparing fresh battles.
                     </p>
-                    <Link to="/tutor" className="mt-6">
+                    <Link to="/competitions" className="mt-6">
                       <Button variant="outline" className="cursor-pointer">
-                        Practice with AI Tutor
+                        Browse competitions
                         <ArrowRight className="ml-2 size-4" />
                       </Button>
                     </Link>
