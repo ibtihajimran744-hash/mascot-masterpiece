@@ -11,6 +11,7 @@ import { BlobMascot } from "@/components/mascot/BlobMascot";
 import { PageHero, SectionHeading } from "@/components/PageHero";
 import { PageShell } from "@/components/PageShell";
 import { Button } from "@/components/ui/button";
+import { WaitlistButton } from "@/components/WaitlistButton";
 import { fadeUp, staggerContainer } from "@/lib/motion";
 
 const values = [
@@ -256,12 +257,13 @@ export default function About() {
             variants={fadeUp}
             className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row"
           >
-            <Link to="/auth">
-              <Button size="lg" className="cursor-pointer px-7">
-                Start learning free
-                <ArrowRight className="ml-2 size-4" />
-              </Button>
-            </Link>
+            <WaitlistButton
+              label="Join the waitlist"
+              showArrow
+              size="lg"
+              source="about"
+              className="cursor-pointer px-7"
+            />
             <Link to="/contact">
               <Button size="lg" variant="outline" className="cursor-pointer px-7">
                 Get in touch

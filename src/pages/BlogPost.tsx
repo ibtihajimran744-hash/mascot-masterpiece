@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { PageShell } from "@/components/PageShell";
 import { Button } from "@/components/ui/button";
+import { WaitlistButton } from "@/components/WaitlistButton";
 import { BLOG_POSTS } from "@/lib/data";
 import { fadeUp, staggerContainer } from "@/lib/motion";
 
@@ -113,12 +114,12 @@ export default function BlogPost() {
               Zorbi turns every technique on this blog into a daily routine —
               with a tutor that knows your material.
             </p>
-            <Link to="/auth" className="mt-7 inline-block">
-              <Button className="cursor-pointer px-7">
-                Start learning free
-                <ArrowRight className="ml-2 size-4" />
-              </Button>
-            </Link>
+            <WaitlistButton
+              label="Join the waitlist"
+              showArrow
+              source="blog-post"
+              className="mt-7 cursor-pointer px-7"
+            />
           </div>
         </motion.div>
       </article>

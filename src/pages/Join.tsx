@@ -2,10 +2,12 @@ import { api } from "@/convex/_generated/api";
 import { useAuth } from "@/hooks/use-auth";
 import { PageShell } from "@/components/PageShell";
 import { Button } from "@/components/ui/button";
+import { WaitlistButton } from "@/components/WaitlistButton";
+import { WaitlistDialog } from "@/components/WaitlistDialog";
 import { clearStoredReferral, readStoredReferral, storeReferral } from "@/lib/referral";
 import { ArrowRight, Gift, Loader2, Sparkles } from "lucide-react";
 import { useMutation, useQuery } from "convex/react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
 const REF_CLICK_FLAG = "zorbi_ref_click_recorded";
@@ -74,11 +76,13 @@ export default function Join() {
     claimReferral,
   ]);
 
+  const [waitlistOpen, setWaitlistOpen] = useState(false);
+
   const handleContinue = () => {
     if (isAuthenticated) {
       navigate("/dashboard");
     } else {
-      navigate("/auth?returnTo=/dashboard");
+      setWaitlistOpen(true);
     }
   };
 
@@ -103,16 +107,11 @@ export default function Join() {
               That referral link isn't valid
             </h1>
             <p className="mt-3 text-sm leading-6 text-muted-foreground">
-              The link may be outdated. You can still create a Zorbi account —
-              or start learning free right now.
+              The link may be outdated. You can still join the Zorbi waitlist
+              — we'll be in touch the moment we launch.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link to="/auth">
-                <Button className="w-full cursor-pointer sm:w-auto">
-                  Sign up free
-                  <ArrowRight className="ml-2 size-4" />
-                </Button>
-              </Link>
+              <WaitlistButton label="Join the waitlist" source="referral-invalid" />
               <Link to="/">
                 <Button variant="outline" className="w-full cursor-pointer sm:w-auto">
                   Back to Zorbi
@@ -133,9 +132,9 @@ export default function Join() {
               .
             </h1>
             <p className="mt-3 text-sm leading-6 text-muted-foreground">
-              Create your free account to get started — your AI study
-              companion, leaderboards, schools and human tutors are all
-              waiting.
+              Join the waitlist to be first in line when Zorbi launches — your
+              AI study companion, leaderboards, schools and human tutors are
+              all on the way. Your referral is saved automatically.
             </p>
             <Button
               size="lg"
@@ -154,17 +153,25 @@ export default function Join() {
                 </>
               ) : (
                 <>
-                  Create my account
+                  Join the waitlist
                   <ArrowRight className="ml-2 size-4" />
                 </>
               )}
             </Button>
             <p className="mt-4 text-xs text-muted-foreground">
-              No obligation. Free to start, cancel anytime.
+              No account needed — just your email. Free to join, cancel anytime.
             </p>
           </>
         )}
       </div>
+
+      <WaitlistDialog
+        open={waitlistOpen}
+        onOpenChange={setWaitlistOpen}
+        source="referral"
+        title="Join the Zorbi waitlist"
+        description="Be first in line when Zorbi launches. Your referral is saved — we'll remind you to share it when launch arrives."
+      />
     </PageShell>
   );
 }

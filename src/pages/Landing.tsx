@@ -15,7 +15,8 @@ import { BlobMascot } from "@/components/mascot/BlobMascot";
 import { PageShell } from "@/components/PageShell";
 import { SectionHeading } from "@/components/PageHero";
 import { Button } from "@/components/ui/button";
-import { useAuth } from "@/hooks/use-auth";
+import { WaitlistButton } from "@/components/WaitlistButton";
+import { WaitlistForm } from "@/components/WaitlistForm";
 import { BLOG_POSTS, SCHOOLS, TESTIMONIALS } from "@/lib/data";
 import { fadeUp, staggerContainer } from "@/lib/motion";
 
@@ -89,8 +90,6 @@ const chatBubbles = [
 const schoolNames = SCHOOLS.map((school) => school.name);
 
 export default function Landing() {
-  const { isAuthenticated } = useAuth();
-
   return (
     <PageShell>
       {/* ------------------------------------------------------------ */}
@@ -138,9 +137,10 @@ export default function Landing() {
             transition={{ delay: 0.16 }}
             className="mx-auto mt-6 max-w-xl text-pretty text-base leading-7 text-muted-foreground sm:text-lg"
           >
-            Zorbi is your AI study companion. Chat with a friendly AI about
-            anything you're learning, earn XP, keep streaks — and grow
-            alongside your school and classmates.
+            Zorbi is your AI study companion — launching soon. Chat with a
+            friendly AI about anything you're learning, earn XP, keep streaks,
+            and grow alongside your school and classmates. Join the waitlist
+            and be first in.
           </motion.p>
 
           <motion.div
@@ -148,23 +148,22 @@ export default function Landing() {
             initial="hidden"
             animate="visible"
             transition={{ delay: 0.24 }}
-            className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row"
+            className="mt-9"
           >
-            <Link to={isAuthenticated ? "/dashboard" : "/auth"} className="w-full sm:w-auto">
-              <Button size="lg" className="w-full cursor-pointer px-7 sm:w-auto">
-                Start learning free
-                <ArrowRight className="ml-2 size-4" />
-              </Button>
-            </Link>
-            <Link to="/features" className="w-full sm:w-auto">
-              <Button
-                size="lg"
-                variant="outline"
-                className="w-full cursor-pointer px-7 sm:w-auto"
+            <WaitlistForm
+              source="landing-hero"
+              showCount
+              className="mx-auto w-full max-w-xl"
+            />
+            <div className="mt-4 flex items-center justify-center">
+              <Link
+                to="/features"
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
               >
                 Explore features
-              </Button>
-            </Link>
+                <ArrowRight className="size-3.5" />
+              </Link>
+            </div>
           </motion.div>
 
           {/* Mascot + floating chips */}
@@ -656,17 +655,24 @@ export default function Landing() {
                     {plan.note}
                   </p>
                   <div className="mt-6 flex-1" />
-                  <Link to={plan.name === "School" ? "/pricing" : plan.highlighted ? "/catalog/zorbi-companion" : "/auth"}>
-                    <Button
-                      className={`w-full cursor-pointer ${
-                        plan.highlighted
-                          ? "bg-background text-foreground hover:bg-background/90"
-                          : ""
-                      }`}
-                    >
-                      {plan.name === "School" ? "View plans" : plan.highlighted ? "Get Zorbi" : "Start free"}
-                    </Button>
-                  </Link>
+                  {plan.name === "Student" ? (
+                    <WaitlistButton
+                      label="Join the waitlist"
+                      className="w-full cursor-pointer"
+                    />
+                  ) : (
+                    <Link to={plan.name === "School" ? "/pricing" : "/catalog/zorbi-companion"}>
+                      <Button
+                        className={`w-full cursor-pointer ${
+                          plan.highlighted
+                            ? "bg-background text-foreground hover:bg-background/90"
+                            : ""
+                        }`}
+                      >
+                        {plan.name === "School" ? "View plans" : "Get Zorbi"}
+                      </Button>
+                    </Link>
+                  )}
                 </motion.div>
               ))}
             </div>
@@ -785,19 +791,19 @@ export default function Landing() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.7, delay: 0.26 }}
-            className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row"
+            className="mt-9"
           >
-            <Link to={isAuthenticated ? "/dashboard" : "/auth"} className="w-full sm:w-auto">
-              <Button size="lg" className="w-full cursor-pointer px-7 sm:w-auto">
-                Start learning free
-                <ArrowRight className="ml-2 size-4" />
-              </Button>
-            </Link>
-            <Link to="/pricing" className="w-full sm:w-auto">
-              <Button size="lg" variant="outline" className="w-full cursor-pointer px-7 sm:w-auto">
-                See pricing
-              </Button>
-            </Link>
+            <WaitlistForm
+              source="landing-final"
+              className="mx-auto w-full max-w-xl"
+            />
+            <div className="mt-4 flex justify-center">
+              <Link to="/pricing">
+                <Button size="lg" variant="outline" className="cursor-pointer px-7">
+                  See pricing
+                </Button>
+              </Link>
+            </div>
           </motion.div>
         </div>
       </section>

@@ -512,12 +512,14 @@ const schema = defineSchema(
       .index("by_season", ["seasonId"])
       .index("by_school", ["schoolId"]),
 
-    // Real "Notify Me" registrations for the AI Tutor waitlist. Only
-    // inserted by aiTutor.registerWaitlist — the client never fakes it.
-    aiTutorWaitlist: defineTable({
-      userId: v.id("users"),
+    // Public pre-launch waitlist — email capture, no account required.
+    // Only inserted by waitlist.join — the client never fakes it.
+    waitlist: defineTable({
+      email: v.string(),
+      source: v.optional(v.string()),
+      userId: v.optional(v.id("users")),
       createdAt: v.number(),
-    }).index("by_user", ["userId"]),
+    }).index("by_email", ["email"]),
   },
   {
     schemaValidation: false,

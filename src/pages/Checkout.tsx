@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Button } from "@/components/ui/button";
+import { WaitlistButton } from "@/components/WaitlistButton";
 import { useAuth } from "@/hooks/use-auth";
 import { formatPrice, getProduct } from "@/lib/catalog";
 
@@ -82,12 +83,11 @@ export default function Checkout() {
               planned at {formatPrice(product)}.
             </p>
             <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-              <Link to="/auth">
-                <Button className="w-full cursor-pointer sm:w-auto">
-                  Join the Waitlist
-                  <ArrowRight className="ml-2 size-4" />
-                </Button>
-              </Link>
+              <WaitlistButton
+                label="Join the Waitlist"
+                showArrow
+                source={`checkout-${product.slug}`}
+              />
               <Link to="/catalog">
                 <Button
                   variant="outline"

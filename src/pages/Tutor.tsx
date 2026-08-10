@@ -1,13 +1,11 @@
 import { motion } from "framer-motion";
-import { ArrowLeft, Bell, Check, Sparkles, Construction, GraduationCap } from "lucide-react";
-import { Link, useNavigate } from "react-router";
-import { toast } from "sonner";
-import { useMutation, useQuery } from "convex/react";
-import { api } from "@/convex/_generated/api";
+import { ArrowLeft, Bell, Sparkles, Construction, GraduationCap } from "lucide-react";
+import { Link } from "react-router";
+import { useState } from "react";
 import { BlobMascot } from "@/components/mascot/BlobMascot";
 import { PageShell } from "@/components/PageShell";
 import { Button } from "@/components/ui/button";
-import { useAuth } from "@/hooks/use-auth";
+import { WaitlistDialog } from "@/components/WaitlistDialog";
 
 const whatToExpect = [
   {
@@ -33,29 +31,7 @@ const whatToExpect = [
 ];
 
 export default function Tutor() {
-  const { isAuthenticated } = useAuth();
-  const navigate = useNavigate();
-  const waitlist = useQuery(api.aiTutor.waitlistStatus);
-  const register = useMutation(api.aiTutor.registerWaitlist);
-
-  const registered = isAuthenticated && waitlist?.registered;
-
-  async function handleNotifyMe() {
-    if (!isAuthenticated) {
-      navigate("/auth?returnTo=/tutor");
-      return;
-    }
-    try {
-      const result = await register();
-      toast.success(
-        result.registered
-          ? "You're on the list! We'll email you the moment Zorbi AI Tutor is ready."
-          : "You're already on the list — we'll let you know when it's ready!",
-      );
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Something went wrong.");
-    }
-  }
+  const [waitlistOpen, setWaitlistOpen] = useState(false);
 
   return (
     <PageShell>
@@ -100,20 +76,10 @@ export default function Tutor() {
             <Button
               size="lg"
               className="cursor-pointer px-8"
-              onClick={handleNotifyMe}
-              disabled={Boolean(registered)}
+              onClick={() => setWaitlistOpen(true)}
             >
-              {registered ? (
-                <>
-                  <Check className="mr-2 size-4" />
-                  You're on the list
-                </>
-              ) : (
-                <>
-                  <Bell className="mr-2 size-4" />
-                  Notify Me
-                </>
-              )}
+              <Bell className="mr-2 size-4" />
+              Notify Me
             </Button>
             <Button size="lg" variant="outline" className="cursor-pointer px-8" asChild>
               <Link to="/dashboard">
@@ -123,11 +89,13 @@ export default function Tutor() {
             </Button>
           </div>
 
-          {registered && (
-            <p className="mt-3 text-xs text-muted-foreground">
-              We'll email you the moment Zorbi AI Tutor launches.
-            </p>
-          )}
+          <WaitlistDialog
+            open={waitlistOpen}
+            onOpenChange={setWaitlistOpen}
+            source="ai-tutor"
+            title="Be first to try Zorbi AI Tutor"
+            description="Leave your email and we'll notify you the moment the AI Tutor is ready for you."
+          />
         </motion.div>
       </section>
 

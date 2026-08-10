@@ -6,6 +6,7 @@ import { PageHero, SectionHeading } from "@/components/PageHero";
 import { PageShell } from "@/components/PageShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { WaitlistButton } from "@/components/WaitlistButton";
 import { Textarea } from "@/components/ui/textarea";
 import {
   ArrowRight,
@@ -359,20 +360,17 @@ export default function Tutors() {
                 <div className="py-8 text-center">
                   <GraduationCap className="mx-auto size-8 text-muted-foreground" />
                   <h3 className="mt-4 text-lg font-semibold tracking-tight">
-                    Sign in to apply
+                    Tutor applications open at launch
                   </h3>
                   <p className="mx-auto mt-2 max-w-xs text-sm leading-6 text-muted-foreground">
-                    Create a free Zorbi account to submit your tutor
-                    application.
+                    Join the waitlist and we'll notify you the moment tutor
+                    applications open on Zorbi.
                   </p>
-                  <Link
-                    to="/auth?returnTo=/tutors"
-                    className="mt-6 inline-block"
-                  >
-                    <Button className="cursor-pointer">
-                      Create an account
-                    </Button>
-                  </Link>
+                  <WaitlistButton
+                    label="Join the waitlist"
+                    source="tutors"
+                    className="mt-6"
+                  />
                 </div>
               ) : applied ? (
                 <div className="py-10 text-center">

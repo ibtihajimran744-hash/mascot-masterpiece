@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { PageHero, SectionHeading } from "@/components/PageHero";
 import { PageShell } from "@/components/PageShell";
 import { Button } from "@/components/ui/button";
+import { WaitlistDialog } from "@/components/WaitlistDialog";
 import {
   Tabs,
   TabsContent,
@@ -208,6 +209,7 @@ export default function Competitions() {
   const participations = useQuery(api.competitions.myParticipations);
   const joinCompetition = useMutation(api.competitions.join);
   const [joiningId, setJoiningId] = useState<string | null>(null);
+  const [waitlistOpen, setWaitlistOpen] = useState(false);
 
   const joinedIds = useMemo(
     () =>
@@ -219,7 +221,7 @@ export default function Competitions() {
 
   const handleJoin = async (competitionId: string) => {
     if (!isAuthenticated) {
-      navigate(`/auth?returnTo=${encodeURIComponent("/competitions")}`);
+      setWaitlistOpen(true);
       return;
     }
     setJoiningId(competitionId);
@@ -395,6 +397,14 @@ export default function Competitions() {
           </motion.div>
         )}
       </section>
+
+      <WaitlistDialog
+        open={waitlistOpen}
+        onOpenChange={setWaitlistOpen}
+        source="competitions"
+        title="Join the waitlist to compete"
+        description="Competitions open when Zorbi launches. Join the waitlist and we'll let you know the moment you can jump in."
+      />
     </PageShell>
   );
 }

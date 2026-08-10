@@ -6,6 +6,7 @@ import { AffiliateStats } from "@/components/AffiliateStats";
 import { PageHero, SectionHeading } from "@/components/PageHero";
 import { PageShell } from "@/components/PageShell";
 import { Button } from "@/components/ui/button";
+import { WaitlistButton } from "@/components/WaitlistButton";
 import {
   ArrowRight,
   BadgeCheck,
@@ -79,12 +80,11 @@ export default function Affiliate() {
             )}
           </Button>
         ) : (
-          <Link to="/auth?returnTo=/affiliate">
-            <Button className="cursor-pointer px-7">
-              Become an Affiliate
-              <ArrowRightIcon />
-            </Button>
-          </Link>
+          <WaitlistButton
+            label="Become an Affiliate"
+            source="affiliate-hero"
+            className="cursor-pointer px-7"
+          />
         )}
       </PageHero>
 
@@ -346,12 +346,12 @@ export default function Affiliate() {
                     )}
                   </Button>
                 ) : (
-                  <Link to="/auth?returnTo=/affiliate">
-                    <Button size="lg" className="cursor-pointer px-8">
-                      Become an Affiliate
-                      <ArrowRightIcon />
-                    </Button>
-                  </Link>
+                  <WaitlistButton
+                    label="Become an Affiliate"
+                    source="affiliate-cta"
+                    size="lg"
+                    className="cursor-pointer px-8"
+                  />
                 )}
                 <p className="mt-4 text-xs text-muted-foreground">
                   Free to join · no minimums · dashboard updates automatically

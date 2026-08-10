@@ -19,6 +19,7 @@ import { Link, useParams } from "react-router";
 import { PageShell } from "@/components/PageShell";
 import { SchoolMonogram } from "@/components/SchoolMonogram";
 import { Button } from "@/components/ui/button";
+import { WaitlistButton } from "@/components/WaitlistButton";
 import { SCHOOLS } from "@/lib/data";
 import { fadeUp, staggerContainer } from "@/lib/motion";
 
@@ -354,15 +355,16 @@ export default function SchoolProfile() {
             Is {school.name} your school? Take the lead.
           </h2>
           <p className="max-w-md text-sm leading-6 text-muted-foreground">
-            Every student profile is owned by the student. Create your account,
-            start earning XP, and represent your school on the national board.
+            Every student profile is owned by the student. Join the waitlist,
+            and when Zorbi launches you'll earn XP and represent your school
+            on the national board.
           </p>
-          <Link to="/auth">
-            <Button className="cursor-pointer px-7">
-              Join your school
-              <ArrowRight className="ml-2 size-4" />
-            </Button>
-          </Link>
+          <WaitlistButton
+            label="Join your school"
+            showArrow
+            source="school-profile"
+            className="cursor-pointer px-7"
+          />
         </motion.div>
       </section>
     </PageShell>

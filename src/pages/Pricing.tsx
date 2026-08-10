@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { motion } from "framer-motion";
 import {
   ArrowDown,
@@ -29,6 +29,8 @@ import {
 import { SectionHeading } from "@/components/PageHero";
 import { PageShell } from "@/components/PageShell";
 import { Button } from "@/components/ui/button";
+import { WaitlistButton } from "@/components/WaitlistButton";
+import { WaitlistDialog } from "@/components/WaitlistDialog";
 import { FAQS } from "@/lib/data";
 import { fadeUp, staggerContainer } from "@/lib/motion";
 import {
@@ -192,16 +194,25 @@ function StudentOptionCard({ plan }: { plan: Plan }) {
           </li>
         ))}
       </ul>
-      <Link to={planHref(plan)} className="mt-8">
-        <Button
-          className={`w-full cursor-pointer ${
-            highlighted ? "bg-[#4a6fd6] text-white hover:bg-[#4a6fd6]/90" : ""
-          }`}
-        >
-          {plan.cta}
-          <ArrowRight className="ml-2 size-4" />
-        </Button>
-      </Link>
+      {plan.action === "auth" ? (
+        <WaitlistButton
+          label={plan.cta}
+          showArrow
+          source="pricing-individual-card"
+          className="mt-8 w-full cursor-pointer"
+        />
+      ) : (
+        <Link to={planHref(plan)} className="mt-8">
+          <Button
+            className={`w-full cursor-pointer ${
+              highlighted ? "bg-[#4a6fd6] text-white hover:bg-[#4a6fd6]/90" : ""
+            }`}
+          >
+            {plan.cta}
+            <ArrowRight className="ml-2 size-4" />
+          </Button>
+        </Link>
+      )}
       {plan.footnote && (
         <p className="mt-3 text-center text-xs text-muted-foreground">
           {plan.footnote}
@@ -212,6 +223,7 @@ function StudentOptionCard({ plan }: { plan: Plan }) {
 }
 
 export default function Pricing() {
+  const [waitlistOpen, setWaitlistOpen] = useState(false);
   const schoolPlan = SCHOOL_PLANS.find((plan) => plan.name === "School");
   const enterprisePlan = SCHOOL_PLANS.find((plan) => plan.name === "Enterprise");
 
@@ -229,12 +241,12 @@ export default function Pricing() {
               Join the waitlist to be among the first to experience Zorbi.
             </span>
           </p>
-          <Link
-            to="/auth"
-            className="shrink-0 text-sm font-semibold text-[#4a6fd6] transition-opacity hover:opacity-70"
-          >
-            Join the Waitlist →
-          </Link>
+          <WaitlistButton
+            label="Join the Waitlist"
+            variant="link"
+            source="pricing-banner"
+            className="shrink-0 px-0 text-sm font-semibold text-[#4a6fd6] no-underline hover:no-underline hover:opacity-70"
+          />
         </div>
       </section>
 
@@ -272,7 +284,11 @@ export default function Pricing() {
             variants={fadeUp}
             className="mx-auto mt-10 grid max-w-3xl gap-3 text-left sm:grid-cols-2"
           >
-            <Link to="/auth" className="group">
+            <button
+              type="button"
+              onClick={() => setWaitlistOpen(true)}
+              className="group w-full cursor-pointer text-left"
+            >
               <div className="flex h-full items-center justify-between gap-4 rounded-2xl border border-foreground/15 bg-card p-6 transition-all duration-300 hover:-translate-y-0.5 hover:border-foreground/40 hover:shadow-lg hover:shadow-foreground/5">
                 <div>
                   <p className="text-base font-semibold tracking-tight">
@@ -289,7 +305,7 @@ export default function Pricing() {
                   <ArrowRight className="size-4" />
                 </span>
               </div>
-            </Link>
+            </button>
             <Link to="/schools" className="group">
               <div className="flex h-full items-center justify-between gap-4 rounded-2xl border border-[#5b7fd4]/40 bg-[#5b7fd4]/5 p-6 transition-all duration-300 hover:-translate-y-0.5 hover:border-[#5b7fd4] hover:shadow-lg hover:shadow-[#5b7fd4]/10">
                 <div>
@@ -813,12 +829,11 @@ export default function Pricing() {
               variants={fadeUp}
               className="mt-8 flex flex-col gap-3 sm:flex-row"
             >
-              <Link to="/auth">
-                <Button className="w-full cursor-pointer sm:w-auto">
-                  Join the Waitlist
-                  <ArrowRight className="ml-2 size-4" />
-                </Button>
-              </Link>
+              <WaitlistButton
+                label="Join the Waitlist"
+                showArrow
+                source="pricing-tutor"
+              />
               <Link to="/tutors">
                 <Button
                   variant="outline"
@@ -955,12 +970,12 @@ export default function Pricing() {
               at $5/month.
             </p>
             <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <Link to="/auth">
-                <Button size="lg" className="w-full cursor-pointer sm:w-auto">
-                  Join the Waitlist
-                  <ArrowRight className="ml-2 size-4" />
-                </Button>
-              </Link>
+              <WaitlistButton
+                label="Join the Waitlist"
+                showArrow
+                size="lg"
+                source="pricing-closing"
+              />
               <Link to="/contact">
                 <Button
                   size="lg"
@@ -977,6 +992,12 @@ export default function Pricing() {
           </motion.div>
         </div>
       </section>
+
+      <WaitlistDialog
+        open={waitlistOpen}
+        onOpenChange={setWaitlistOpen}
+        source="pricing"
+      />
     </PageShell>
   );
 }

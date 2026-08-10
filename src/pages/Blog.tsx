@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { PageHero } from "@/components/PageHero";
 import { PageShell } from "@/components/PageShell";
 import { Button } from "@/components/ui/button";
+import { WaitlistButton } from "@/components/WaitlistButton";
 import { BLOG_POSTS } from "@/lib/data";
 import { fadeUp, staggerContainer } from "@/lib/motion";
 
@@ -130,12 +131,12 @@ export default function Blog() {
             The blog is the theory. Zorbi is the practice — upload a note and
             put these techniques to work today.
           </p>
-          <Link to="/auth">
-            <Button className="cursor-pointer px-7">
-              Start learning free
-              <ArrowRight className="ml-2 size-4" />
-            </Button>
-          </Link>
+          <WaitlistButton
+            label="Join the waitlist"
+            showArrow
+            source="blog"
+            className="cursor-pointer px-7"
+          />
         </motion.div>
       </section>
     </PageShell>

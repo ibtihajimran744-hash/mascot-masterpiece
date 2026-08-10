@@ -5,6 +5,7 @@ import { fadeUp, staggerContainer } from "@/lib/motion";
 import { PageShell } from "@/components/PageShell";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { WaitlistButton } from "@/components/WaitlistButton";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -368,12 +369,11 @@ export default function TutorProfile() {
                   — Zorbi is preparing for launch. Join the waitlist and we'll
                   let you know the moment the marketplace is live.
                 </p>
-                <Link to="/auth" className="mt-6 inline-block">
-                  <Button className="w-full cursor-pointer">
-                    Join the Waitlist
-                    <ArrowRight className="ml-2 size-4" />
-                  </Button>
-                </Link>
+                <WaitlistButton
+                  label="Join the Waitlist"
+                  source="tutor-profile"
+                  className="mt-6 w-full"
+                />
                 <p className="mt-4 text-xs text-muted-foreground">
                   {tutor.name.split(" ")[0]} sets their own rate — planned
                   from ${tutor.hourlyRate}/hr.

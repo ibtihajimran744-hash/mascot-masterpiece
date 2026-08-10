@@ -21,6 +21,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { PageHero, SectionHeading } from "@/components/PageHero";
 import { PageShell } from "@/components/PageShell";
 import { Button } from "@/components/ui/button";
+import { WaitlistButton } from "@/components/WaitlistButton";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -437,14 +438,14 @@ export default function Leaderboards() {
       <PageHero
         eyebrow="Leaderboards"
         title="The world's most motivated students."
-        description="Weekly and monthly rankings across the globe, your country, your city, your school — and your class. No sign-in needed to explore; sign in to claim your spot."
+        description="Weekly and monthly rankings across the globe, your country, your city, your school — and your class. No sign-in needed to explore; join the waitlist to claim your spot at launch."
       >
-        <Link to="/auth">
-          <Button className="cursor-pointer px-7">
-            Claim your spot
-            <ArrowRight className="ml-2 size-4" />
-          </Button>
-        </Link>
+        <WaitlistButton
+          label="Join the waitlist"
+          showArrow
+          source="leaderboards-hero"
+          className="cursor-pointer px-7"
+        />
       </PageHero>
 
       <section className="mx-auto max-w-6xl px-5 pb-24 sm:px-8">
@@ -651,15 +652,15 @@ export default function Leaderboards() {
             This is a public view — your name could be up here.
           </h3>
           <p className="max-w-md text-sm leading-6 text-muted-foreground">
-            Create a free account, keep your streak, and you'll see exactly
+            Join the waitlist, and when Zorbi launches you'll see exactly
             where you rank in your class, school, city and country.
           </p>
-          <Link to="/auth">
-            <Button className="cursor-pointer px-7">
-              Join the leaderboard
-              <ArrowRight className="ml-2 size-4" />
-            </Button>
-          </Link>
+          <WaitlistButton
+            label="Join the waitlist"
+            showArrow
+            source="leaderboards-cta"
+            className="cursor-pointer px-7"
+          />
         </div>
       </section>
     </PageShell>

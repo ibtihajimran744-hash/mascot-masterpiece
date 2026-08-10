@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/hooks/use-auth";
 import { BlobLogo } from "./mascot/BlobLogo";
+import { WaitlistButton } from "./WaitlistButton";
 
 const primaryNav = [
   { label: "Features", to: "/features" },
@@ -42,43 +43,13 @@ function AuthButtons({ stacked = false }: { stacked?: boolean }) {
       </Link>
     );
   }
-  if (stacked) {
-    return (
-      <>
-        <Link to="/auth" className="w-full">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="w-full cursor-pointer text-muted-foreground hover:text-foreground"
-          >
-            Sign in
-          </Button>
-        </Link>
-        <Link to="/auth" className="w-full">
-          <Button size="sm" className="w-full cursor-pointer">
-            Get started
-          </Button>
-        </Link>
-      </>
-    );
-  }
   return (
-    <>
-      <Link to="/auth" className="hidden sm:block">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="cursor-pointer text-muted-foreground hover:text-foreground"
-        >
-          Sign in
-        </Button>
-      </Link>
-      <Link to="/auth">
-        <Button size="sm" className="w-full cursor-pointer sm:w-auto">
-          Get started
-        </Button>
-      </Link>
-    </>
+    <WaitlistButton
+      label="Join the waitlist"
+      size="sm"
+      source="header"
+      className={stacked ? "w-full" : "w-full sm:w-auto"}
+    />
   );
 }
 

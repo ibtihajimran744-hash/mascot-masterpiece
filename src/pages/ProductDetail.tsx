@@ -6,6 +6,7 @@ import { Link, useParams } from "react-router";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Button } from "@/components/ui/button";
+import { WaitlistButton } from "@/components/WaitlistButton";
 import { formatPrice, getProduct } from "@/lib/catalog";
 
 export default function ProductDetail() {
@@ -128,12 +129,13 @@ export default function ProductDetail() {
 
               <div className="mt-7">
                 {product.prelaunch ? (
-                  <Link to="/auth" className="block">
-                    <Button className="w-full cursor-pointer" size="lg">
-                      Join the Waitlist
-                      <ArrowRight className="ml-2 size-4" />
-                    </Button>
-                  </Link>
+                  <WaitlistButton
+                    label="Join the Waitlist"
+                    showArrow
+                    size="lg"
+                    source={`catalog-${product.slug}`}
+                    className="w-full"
+                  />
                 ) : alreadyPurchased ? (
                   <Button className="w-full cursor-pointer" disabled>
                     <Check className="mr-2 size-4" />
