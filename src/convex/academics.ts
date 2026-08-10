@@ -28,6 +28,7 @@ import {
 
 const DAY = 86_400_000;
 
+
 /* ------------------------------------------------------------------ */
 /* Auth helpers                                                        */
 /* ------------------------------------------------------------------ */
@@ -116,6 +117,26 @@ function startOfDay(ts: number): number {
 
 interface LessonWithQuiz extends Doc<"lessons"> {
   quizStatus?: "none" | "draft" | "published" | "closed";
+}
+
+/** Today's lesson as shown to a student (teacher name resolved). */
+interface StudentLesson extends LessonWithQuiz {
+  teacherName: string | null;
+}
+
+/**
+ * Today's quiz as shown to a student. Deliberately NOT the raw quiz doc:
+ * correct answers are never sent to the client before submission.
+ */
+interface StudentQuizView {
+  _id: Id<"teacherQuizzes">;
+  title: string;
+  subject: string;
+  description?: string;
+  timeLimitMin: number;
+  xpCompletion: number;
+  questionCount: number;
+  attempt?: Doc<"quizAttempts">;
 }
 
 async function attachQuizStatus(
@@ -1352,8 +1373,8 @@ export const studentToday = query({
       return { ok: false as const, message: "No school", hasSchool: false };
     }
 
-    let todaysLessons: LessonWithQuiz[] = [];
-    let todaysQuiz: (Doc<"teacherQuizzes"> & { attempt?: Doc<"quizAttempts"> }) | null = null;
+    let todaysLessons: StudentLesson[] = [];
+    let todaysQuiz: StudentQuizView | null = null;
     if (klass) {
       const lessons = await ctx.db
         .query("lessons")
@@ -1379,11 +1400,10 @@ export const studentToday = query({
         .filter((q) => q.status === "published")
         .sort((a, b) => b.createdAt - a.createdAt);
       const lessonIds = new Set(todays.map((l) => l._id));
-      todaysQuiz =
+      const currentQuiz =
         published.find((q) => q.lessonId && lessonIds.has(q.lessonId)) ??
         published[0] ??
         null;
-      const currentQuiz = todaysQuiz;
       if (currentQuiz) {
         const attempt = await ctx.db
           .query("quizAttempts")
@@ -1391,7 +1411,18 @@ export const studentToday = query({
             q.eq("studentUserId", user._id).eq("quizId", currentQuiz._id),
           )
           .first();
-        todaysQuiz = { ...currentQuiz, attempt: attempt ?? undefined };
+        // Only safe fields — answers, correctIndex and correctText are
+        // never sent to the student before submission.
+        todaysQuiz = {
+          _id: currentQuiz._id,
+          title: currentQuiz.title,
+          subject: currentQuiz.subject,
+          description: currentQuiz.description,
+          timeLimitMin: currentQuiz.timeLimitMin,
+          xpCompletion: currentQuiz.xpCompletion,
+          questionCount: currentQuiz.questions.length,
+          attempt: attempt ?? undefined,
+        };
       }
     }
 

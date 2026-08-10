@@ -403,6 +403,7 @@ export const submitQuiz = mutation({
     if (attempt && attempt.status === "completed") {
       return {
         status: "already_completed" as const,
+        attemptId: attempt._id,
         score: attempt.score ?? 0,
         total: attempt.total ?? 0,
         accuracy: attempt.accuracy ?? 0,
@@ -469,6 +470,7 @@ export const submitQuiz = mutation({
       now,
     ]);
 
+    let attemptId: Id<"quizAttempts">;
     if (attempt) {
       await ctx.db.patch(attempt._id, {
         status: "completed",
@@ -480,8 +482,9 @@ export const submitQuiz = mutation({
         xpEarned,
         xpBreakdown: breakdown,
       });
+      attemptId = attempt._id;
     } else {
-      await ctx.db.insert("quizAttempts", {
+      attemptId = await ctx.db.insert("quizAttempts", {
         quizId,
         studentUserId: user._id,
         startedAt: now,
@@ -545,6 +548,7 @@ export const submitQuiz = mutation({
 
     return {
       status: "completed" as const,
+      attemptId,
       score,
       total,
       accuracy,
@@ -622,6 +626,7 @@ export const quizResultDetail = query({
     const questions = quiz.questions.map((q, i) => ({
       question: q.question,
       type: q.type,
+      options: q.options,
       yourAnswer: attempt.answers[i] ?? "",
       correctIndex: q.correctIndex,
       correctText: q.correctText,

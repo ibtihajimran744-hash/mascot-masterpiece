@@ -36,6 +36,7 @@ const Affiliate = lazy(() => import("./pages/Affiliate.tsx"));
 const AffiliateDashboard = lazy(() => import("./pages/AffiliateDashboard.tsx"));
 const Join = lazy(() => import("./pages/Join.tsx"));
 const Onboarding = lazy(() => import("./pages/Onboarding.tsx"));
+const Quiz = lazy(() => import("./pages/Quiz.tsx"));
 const CompetitionPlay = lazy(() => import("./pages/CompetitionPlay.tsx"));
 const Admin = lazy(() => import("./pages/Admin.tsx"));
 
@@ -128,6 +129,7 @@ function RouteSyncer() {
       "/auth",
       "/dashboard",
       "/onboarding",
+      "/quiz",
       "/checkout",
       "/affiliate/dashboard",
       "/admin",
@@ -210,6 +212,14 @@ createRoot(document.getElementById("root")!).render(
                 element={
                   <RequireAuth>
                     <Onboarding />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/quiz/:id"
+                element={
+                  <RequireAuth>
+                    <Quiz />
                   </RequireAuth>
                 }
               />
