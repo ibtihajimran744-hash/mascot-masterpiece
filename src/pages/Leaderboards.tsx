@@ -1,9 +1,12 @@
+import { api } from "@/convex/_generated/api";
+import { useQuery } from "convex/react";
 import { motion } from "framer-motion";
 import {
   ArrowRight,
   Award,
   Crown,
   Flame,
+  Loader2,
   Minus,
   Search,
   SearchX,
@@ -14,7 +17,8 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
-import { PageHero } from "@/components/PageHero";
+import { useAuth } from "@/hooks/use-auth";
+import { PageHero, SectionHeading } from "@/components/PageHero";
 import { PageShell } from "@/components/PageShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -170,6 +174,231 @@ function Podium({ students }: { students: Student[] }) {
   );
 }
 
+/* ------------------------------------------------------------------ */
+/* Live rankings — real XP earned through competitions                */
+/* ------------------------------------------------------------------ */
+
+type LiveEntry = {
+  rank: number;
+  name: string;
+  xp: number;
+  level: number;
+  streak: number;
+  schoolName?: string | null;
+};
+
+function LiveLeaderboard() {
+  const { isAuthenticated, user } = useAuth();
+  const [scope, setScope] = useState<"global" | "school" | "class">("global");
+
+  const global = useQuery(api.competitions.globalLeaderboard);
+  const school = useQuery(
+    api.competitions.schoolLeaderboard,
+    isAuthenticated ? undefined : "skip",
+  );
+  const classBoard = useQuery(
+    api.competitions.classLeaderboard,
+    isAuthenticated ? undefined : "skip",
+  );
+
+  const hasSchool = !!user?.schoolSlug;
+  const hasClass = !!user?.className;
+
+  let entries: LiveEntry[] = [];
+  let myRank: number | null = null;
+  let scopeTitle = "Global";
+  let scopeHint =
+    "All students ranked by XP earned on Zorbi — no demo data, ever.";
+
+  if (scope === "school" && hasSchool) {
+    entries = school?.entries ?? [];
+    myRank = school?.myRank ?? null;
+    scopeTitle = school?.scope ?? "My school";
+    scopeHint = `Students at ${scopeTitle}, ranked by real competition XP.`;
+  } else if (scope === "class" && hasClass) {
+    entries = classBoard?.entries ?? [];
+    myRank = classBoard?.myRank ?? null;
+    scopeTitle = classBoard?.scope ?? "My class";
+    scopeHint = `Students in ${scopeTitle}, ranked by real competition XP.`;
+  } else {
+    entries = global?.entries ?? [];
+    myRank = global?.myRank ?? null;
+  }
+
+  const loading =
+    scope === "global"
+      ? global === undefined
+      : isAuthenticated &&
+        (scope === "school" ? school === undefined : classBoard === undefined);
+
+  const tabs = [
+    { id: "global" as const, label: "Global", show: true },
+    { id: "school" as const, label: "My school", show: hasSchool },
+    { id: "class" as const, label: "My class", show: hasClass },
+  ].filter((tab) => tab.show);
+
+  return (
+    <section className="overflow-hidden rounded-2xl border border-border/80 bg-card">
+      <div className="flex flex-col gap-5 border-b border-border/70 px-6 py-6 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="relative flex size-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+              <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+            </span>
+            <p className="eyebrow">Live rankings</p>
+          </div>
+          <h2 className="mt-2 text-xl font-bold tracking-tight">
+            Real XP, earned through competitions
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">{scopeHint}</p>
+        </div>
+        <div className="flex items-center gap-1 self-start rounded-full border border-border/80 bg-muted/40 p-1 sm:self-auto">
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setScope(tab.id)}
+              className={`cursor-pointer rounded-full px-4 py-1.5 text-sm transition-colors duration-200 ${
+                scope === tab.id
+                  ? "bg-foreground font-medium text-background"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="flex items-center justify-center px-6 py-16">
+          <Loader2 className="size-6 animate-spin text-muted-foreground" />
+        </div>
+      ) : entries.length === 0 ? (
+        <div className="flex flex-col items-center px-6 py-14 text-center">
+          <Trophy className="size-8 text-muted-foreground" />
+          <h3 className="mt-4 text-base font-semibold tracking-tight">
+            No ranked students yet
+            {scope === "global" && !isAuthenticated
+              ? " — you could be the first"
+              : ""}
+          </h3>
+          <p className="mt-1.5 max-w-sm text-sm leading-6 text-muted-foreground">
+            {scope === "global"
+              ? "Complete a competition to earn XP and your name appears here."
+              : "Complete a competition and your name appears in your school and class rankings."}
+          </p>
+          <Link to="/competitions" className="mt-5">
+            <Button size="sm" className="cursor-pointer">
+              Browse competitions
+              <ArrowRight className="ml-1.5 size-3.5" />
+            </Button>
+          </Link>
+        </div>
+      ) : (
+        <div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-left">
+              <thead>
+                <tr className="border-b border-border/70 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                  <th className="px-6 py-3.5 font-medium">Rank</th>
+                  <th className="px-6 py-3.5 font-medium">Student</th>
+                  <th className="px-6 py-3.5 font-medium">Level</th>
+                  <th className="px-6 py-3.5 font-medium">XP</th>
+                  <th className="px-6 py-3.5 font-medium">Streak</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/60">
+                {entries.map((entry) => {
+                  const isMe = myRank !== null && entry.rank === myRank;
+                  return (
+                    <tr
+                      key={`${scope}-${entry.rank}`}
+                      className={`text-sm transition-colors ${
+                        isMe ? "bg-[#5b7fd4]/5" : "hover:bg-muted/40"
+                      }`}
+                    >
+                      <td className="px-6 py-3">
+                        <span
+                          className={`inline-flex min-w-7 items-center justify-center rounded-md border px-1.5 py-0.5 text-xs font-semibold tabular-nums ${
+                            entry.rank === 1
+                              ? "border-[#c9a227]/30 bg-[#c9a227]/10 text-[#8a6d1d]"
+                              : entry.rank <= 3
+                                ? "border-border/80 bg-muted text-muted-foreground"
+                                : "border-transparent text-muted-foreground"
+                          }`}
+                        >
+                          {entry.rank === 1 ? (
+                            <Crown className="size-3 text-[#c9a227]" />
+                          ) : (
+                            `#${entry.rank}`
+                          )}
+                        </span>
+                      </td>
+                      <td className="px-6 py-3">
+                        <div className="flex items-center gap-3">
+                          <span
+                            className={`flex size-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-[11px] font-bold ${
+                              avatarGradients[(entry.rank - 1) % avatarGradients.length]
+                            }`}
+                          >
+                            {initials(entry.name)}
+                          </span>
+                          <div>
+                            <p className="flex items-center gap-1.5 text-sm font-semibold tracking-tight">
+                              {entry.name}
+                              {isMe && (
+                                <span className="rounded-full bg-[#5b7fd4]/10 px-2 py-0.5 text-[10px] font-semibold text-[#4a6fd6]">
+                                  You
+                                </span>
+                              )}
+                            </p>
+                            {entry.schoolName && (
+                              <p className="text-xs text-muted-foreground">
+                                {entry.schoolName}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-6 py-3 text-sm tabular-nums text-muted-foreground">
+                        {entry.level}
+                      </td>
+                      <td className="px-6 py-3">
+                        <span className="flex items-center gap-1 text-sm font-medium tabular-nums">
+                          <Zap className="size-3.5 text-[#7ea2ff]" />
+                          {entry.xp.toLocaleString()}
+                        </span>
+                      </td>
+                      <td className="px-6 py-3">
+                        <span className="flex items-center gap-1 text-sm tabular-nums text-muted-foreground">
+                          <Flame className="size-3.5 text-[#ff9d6f]" />
+                          {entry.streak}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {myRank !== null && myRank > entries.length && (
+            <p className="border-t border-border/70 px-6 py-4 text-sm text-muted-foreground">
+              You're currently{" "}
+              <span className="font-semibold text-foreground">#{myRank}</span>{" "}
+              {scopeTitle === "Global"
+                ? "globally"
+                : `in ${scopeTitle.toLowerCase()}`}{" "}
+              — keep competing to break into the top {entries.length}.
+            </p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function Leaderboards() {
   const [scope, setScope] = useState<LeaderboardScope>("global");
   const [period, setPeriod] = useState<"weekly" | "monthly">("weekly");
@@ -219,8 +448,20 @@ export default function Leaderboards() {
       </PageHero>
 
       <section className="mx-auto max-w-6xl px-5 pb-24 sm:px-8">
+        {/* Live rankings (real XP from competitions) */}
+        <LiveLeaderboard />
+
+        {/* Demo explorer */}
+        <div className="mt-16">
+          <SectionHeading
+            eyebrow="Community preview"
+            title="Explore the leaderboard"
+            description="A preview of how global, country, city, school and class rankings look once the community fills in. Your real position updates live above."
+          />
+        </div>
+
         {/* Controls */}
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="mt-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           {/* Scope tabs */}
           <div className="flex flex-wrap items-center gap-1 rounded-full border border-border/80 bg-card p-1">
             {scopes.map((item) => (
