@@ -207,13 +207,24 @@ export default function Account() {
               </p>
             </div>
           </div>
-          <Link
-            to="/dashboard"
-            className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-[#4a6fd6] transition-opacity hover:opacity-70"
-          >
-            <ChevronLeft className="size-4" />
-            Dashboard
-          </Link>
+          <div className="flex shrink-0 items-center gap-4">
+            {user?.role === "admin" && (
+              <Link
+                to="/admin"
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-[#4a6fd6] transition-opacity hover:opacity-70"
+              >
+                <ShieldCheck className="size-4" />
+                Admin portal
+              </Link>
+            )}
+            <Link
+              to="/dashboard"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-[#4a6fd6] transition-opacity hover:opacity-70"
+            >
+              <ChevronLeft className="size-4" />
+              Dashboard
+            </Link>
+          </div>
         </div>
 
         {/* Tabs */}

@@ -116,7 +116,15 @@ export function SiteFooter() {
 
         <div className="mt-14 flex flex-col gap-3 border-t border-border/70 pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} Zorbi. All rights reserved.</p>
-          <p>Making learning engaging, personalized, and rewarding.</p>
+          <div className="flex items-center gap-4">
+            <Link
+              to="/auth"
+              className="transition-colors hover:text-foreground"
+            >
+              Sign in
+            </Link>
+            <p>Making learning engaging, personalized, and rewarding.</p>
+          </div>
         </div>
       </div>
     </footer>
