@@ -520,6 +520,37 @@ const schema = defineSchema(
       userId: v.optional(v.id("users")),
       createdAt: v.number(),
     }).index("by_email", ["email"]),
+
+    // Blog posts written in the Zorbi admin portal (src/pages/AdminBlog.tsx)
+    // and rendered publicly at /blog. `sections` is the plain-text model:
+    // each section has an optional heading and 1+ paragraphs of plain text
+    // (no markdown). Only `published` posts appear on the public site.
+    blogPosts: defineTable({
+      title: v.string(),
+      slug: v.string(),
+      excerpt: v.string(),
+      category: v.string(),
+      author: v.string(),
+      role: v.string(),
+      accent: v.string(), // hex color used for the header gradient
+      sections: v.array(
+        v.object({
+          heading: v.optional(v.string()),
+          paragraphs: v.array(v.string()),
+        }),
+      ),
+      published: v.boolean(),
+      publishedAt: v.optional(v.number()), // set once, kept on republish
+      readTime: v.string(), // e.g. "4 min read", computed from word count
+      seoTitle: v.optional(v.string()),
+      seoDescription: v.optional(v.string()),
+      createdBy: v.id("users"),
+      createdAt: v.number(),
+      updatedAt: v.number(),
+    })
+      .index("by_slug", ["slug"])
+      .index("by_published", ["published"])
+      .index("by_updated", ["updatedAt"]),
   },
   {
     schemaValidation: false,

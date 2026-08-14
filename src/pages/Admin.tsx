@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import {
   ArrowLeft,
   Clock,
+  FileText,
   Loader2,
   Pencil,
   Plus,
@@ -328,6 +329,12 @@ export default function Admin() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
+            <Link to="/admin/blog">
+              <Button variant="outline" className="cursor-pointer">
+                <FileText className="mr-1.5 size-4" />
+                Blog editor
+              </Button>
+            </Link>
             <Button
               variant="outline"
               className="cursor-pointer"

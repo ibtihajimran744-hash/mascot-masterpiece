@@ -39,6 +39,7 @@ const Onboarding = lazy(() => import("./pages/Onboarding.tsx"));
 const Quiz = lazy(() => import("./pages/Quiz.tsx"));
 const CompetitionPlay = lazy(() => import("./pages/CompetitionPlay.tsx"));
 const Admin = lazy(() => import("./pages/Admin.tsx"));
+const AdminBlog = lazy(() => import("./pages/AdminBlog.tsx"));
 const Account = lazy(() => import("./pages/Account.tsx"));
 const SchoolAdmin = lazy(() => import("./pages/SchoolAdmin.tsx"));
 
@@ -256,6 +257,14 @@ createRoot(document.getElementById("root")!).render(
                 element={
                   <RequireAuth>
                     <Admin />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/admin/blog"
+                element={
+                  <RequireAuth>
+                    <AdminBlog />
                   </RequireAuth>
                 }
               />
