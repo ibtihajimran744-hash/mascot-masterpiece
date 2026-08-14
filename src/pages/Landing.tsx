@@ -1,3 +1,4 @@
+import { useQuery } from "convex/react";
 import { motion } from "framer-motion";
 import {
   ArrowRight,
@@ -11,13 +12,14 @@ import {
   Zap,
 } from "lucide-react";
 import { Link } from "react-router";
+import { api } from "@/convex/_generated/api";
 import { BlobMascot } from "@/components/mascot/BlobMascot";
 import { PageShell } from "@/components/PageShell";
 import { SectionHeading } from "@/components/PageHero";
 import { Button } from "@/components/ui/button";
 import { WaitlistButton } from "@/components/WaitlistButton";
 import { WaitlistForm } from "@/components/WaitlistForm";
-import { BLOG_POSTS, SCHOOLS, TESTIMONIALS } from "@/lib/data";
+import { SCHOOLS, TESTIMONIALS } from "@/lib/data";
 import { fadeUp, staggerContainer } from "@/lib/motion";
 
 const pillars = [
@@ -90,6 +92,8 @@ const chatBubbles = [
 const schoolNames = SCHOOLS.map((school) => school.name);
 
 export default function Landing() {
+  const blogPosts = useQuery(api.blog.listPublished);
+
   return (
     <PageShell>
       {/* ------------------------------------------------------------ */}
@@ -717,7 +721,7 @@ export default function Landing() {
               </Link>
             </motion.div>
             <div className="mt-12 grid gap-5 md:grid-cols-3">
-              {BLOG_POSTS.slice(0, 3).map((post) => (
+              {(blogPosts ?? []).slice(0, 3).map((post) => (
                 <motion.article key={post.slug} variants={fadeUp}>
                   <Link
                     to={`/blog/${post.slug}`}
@@ -739,7 +743,14 @@ export default function Landing() {
                       {post.excerpt}
                     </p>
                     <p className="mt-6 text-xs text-muted-foreground">
-                      {post.readTime} · {post.date}
+                      {post.readTime}
+                      {post.publishedAt !== undefined
+                        ? ` · ${new Date(post.publishedAt).toLocaleDateString("en-US", {
+                            month: "short",
+                            day: "numeric",
+                            year: "numeric",
+                          })}`
+                        : ""}
                     </p>
                   </Link>
                 </motion.article>
