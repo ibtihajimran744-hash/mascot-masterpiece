@@ -43,8 +43,15 @@ export default function Account() {
   const navigate = useNavigate();
   const updateProfile = useMutation(api.auth.account.updateProfile);
   const changePassword = useMutation(api.auth.account.changePassword);
+  const setPassword = useMutation(api.auth.account.setPassword);
   const revokeOtherSessions = useMutation(api.auth.account.revokeOtherSessions);
   const sessions = useQuery(api.auth.account.listSessions);
+  const passwordStatus = useQuery(api.auth.account.passwordStatus);
+
+  // Accounts created with an email sign-in code have no password until the
+  // user sets one — default to "has password" while the query loads so the
+  // change-password form doesn't flash before the status arrives.
+  const hasPassword = passwordStatus?.hasPassword ?? true;
 
   const [tab, setTab] = useState<Tab>("profile");
 
@@ -129,6 +136,29 @@ export default function Account() {
       );
       return next;
     });
+  };
+
+  const handleSetPassword = async () => {
+    if (newPassword.length < 8) {
+      toast.error("Password must be at least 8 characters.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      toast.error("Passwords don't match.");
+      return;
+    }
+    setSavingPassword(true);
+    try {
+      await setPassword({ newPassword });
+      toast.success("Password set — you can now sign in with email + password.");
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't set your password.");
+    } finally {
+      setSavingPassword(false);
+    }
   };
 
   const handleChangePassword = async () => {
@@ -467,55 +497,106 @@ export default function Account() {
               </p>
             </div>
 
-            {/* Change password */}
+            {/* Password: set (no password yet) or change */}
             <div className="rounded-2xl border border-border/80 bg-card p-6">
               <div className="flex items-center gap-2.5">
                 <KeyRound className="size-4 text-[#5b7fd4]" />
-                <p className="text-sm font-semibold tracking-tight">Change password</p>
+                <p className="text-sm font-semibold tracking-tight">
+                  {hasPassword ? "Change password" : "Set a password"}
+                </p>
               </div>
-              <div className="mt-5 grid max-w-md gap-3">
-                <Input
-                  type="password"
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  placeholder="Current password"
-                  autoComplete="current-password"
-                  disabled={savingPassword}
-                />
-                <Input
-                  type="password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="New password (at least 8 characters)"
-                  autoComplete="new-password"
-                  disabled={savingPassword}
-                />
-                <Input
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Confirm new password"
-                  autoComplete="new-password"
-                  disabled={savingPassword}
-                />
-                <Button
-                  className="w-fit cursor-pointer"
-                  variant="outline"
-                  disabled={savingPassword || !currentPassword || !newPassword}
-                  onClick={handleChangePassword}
-                >
-                  {savingPassword ? (
-                    <Loader2 className="mr-2 size-4 animate-spin" />
-                  ) : (
-                    <KeyRound className="mr-2 size-4" />
-                  )}
-                  Change password
-                </Button>
-              </div>
-              <p className="mt-3 text-xs leading-5 text-muted-foreground">
-                You&apos;ll need your current password to confirm the change.
-                After it succeeds, every other device is signed out.
-              </p>
+              {hasPassword ? (
+                <>
+                  <div className="mt-5 grid max-w-md gap-3">
+                    <Input
+                      type="password"
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      placeholder="Current password"
+                      autoComplete="current-password"
+                      disabled={savingPassword}
+                    />
+                    <Input
+                      type="password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="New password (at least 8 characters)"
+                      autoComplete="new-password"
+                      disabled={savingPassword}
+                    />
+                    <Input
+                      type="password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Confirm new password"
+                      autoComplete="new-password"
+                      disabled={savingPassword}
+                    />
+                    <Button
+                      className="w-fit cursor-pointer"
+                      variant="outline"
+                      disabled={
+                        savingPassword || !currentPassword || !newPassword
+                      }
+                      onClick={handleChangePassword}
+                    >
+                      {savingPassword ? (
+                        <Loader2 className="mr-2 size-4 animate-spin" />
+                      ) : (
+                        <KeyRound className="mr-2 size-4" />
+                      )}
+                      Change password
+                    </Button>
+                  </div>
+                  <p className="mt-3 text-xs leading-5 text-muted-foreground">
+                    You&apos;ll need your current password to confirm the change.
+                    After it succeeds, every other device is signed out.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="mt-3 text-sm leading-6 text-muted-foreground">
+                    This account was created with an email sign-in code, so it
+                    has no password yet. Set one to sign in with email +
+                    password from now on.
+                  </p>
+                  <div className="mt-5 grid max-w-md gap-3">
+                    <Input
+                      type="password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="New password (at least 8 characters)"
+                      autoComplete="new-password"
+                      disabled={savingPassword}
+                    />
+                    <Input
+                      type="password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Confirm new password"
+                      autoComplete="new-password"
+                      disabled={savingPassword}
+                    />
+                    <Button
+                      className="w-fit cursor-pointer"
+                      variant="outline"
+                      disabled={savingPassword || !newPassword}
+                      onClick={handleSetPassword}
+                    >
+                      {savingPassword ? (
+                        <Loader2 className="mr-2 size-4 animate-spin" />
+                      ) : (
+                        <KeyRound className="mr-2 size-4" />
+                      )}
+                      Set password
+                    </Button>
+                  </div>
+                  <p className="mt-3 text-xs leading-5 text-muted-foreground">
+                    Your profile, XP and progress stay exactly as they are —
+                    this just adds a password to your existing account.
+                  </p>
+                </>
+              )}
             </div>
 
             {/* Sessions */}

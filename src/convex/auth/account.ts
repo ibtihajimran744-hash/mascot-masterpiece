@@ -87,6 +87,87 @@ export const updateProfile = mutation({
 /* ------------------------------------------------------------------ */
 
 /**
+ * Whether the signed-in account has a password credential yet. Accounts
+ * created with an email sign-in code (email-otp provider) have none until
+ * the user sets one — see `setPassword`.
+ */
+export const passwordStatus = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await requireUserId(ctx);
+    const account = await ctx.db
+      .query("authAccounts")
+      .withIndex("userIdAndProvider", (q) =>
+        q.eq("userId", userId).eq("provider", PASSWORD_PROVIDER),
+      )
+      .first();
+    return { hasPassword: account !== null && !!account.secret };
+  },
+});
+
+/**
+ * Set a password on an account that was created with an email sign-in
+ * code. Creates the password credential for the existing user (never a
+ * new profile) so email + password sign-in works from then on. Passwords
+ * are stored only as Scrypt hashes in `authAccounts`.
+ */
+export const setPassword = mutation({
+  args: {
+    newPassword: v.string(),
+  },
+  handler: async (ctx, { newPassword }) => {
+    const userId = await requireUserId(ctx);
+
+    if (newPassword.length < 8) {
+      throw new Error("Password must be at least 8 characters.");
+    }
+
+    const existing = await ctx.db
+      .query("authAccounts")
+      .withIndex("userIdAndProvider", (q) =>
+        q.eq("userId", userId).eq("provider", PASSWORD_PROVIDER),
+      )
+      .first();
+    if (existing && existing.secret) {
+      throw new Error(
+        "This account already has a password — use \"Change password\" instead.",
+      );
+    }
+
+    // The password provider stores the account id as the normalized
+    // (trimmed, lowercased) email — match that exactly so sign-in finds
+    // this credential. Prefer the users doc email; fall back to any
+    // credential the account already has.
+    const user = await ctx.db.get(userId);
+    let email = typeof user?.email === "string" ? user.email : null;
+    if (!email) {
+      // Rare fallback: the users doc has no email, so look for any
+      // credential this user already has (e.g. the email-otp account).
+      const rows = await ctx.db
+        .query("authAccounts")
+        .filter((q) => q.eq(q.field("userId"), userId))
+        .collect();
+      email = rows[0]?.providerAccountId ?? null;
+    }
+    if (!email) {
+      throw new Error("We couldn't find an email for this account.");
+    }
+    const providerAccountId = email.trim().toLowerCase();
+
+    // Same Scrypt implementation the Password provider uses for hashing.
+    const secret = await scrypt.hash(newPassword);
+    await ctx.db.insert("authAccounts", {
+      userId,
+      provider: PASSWORD_PROVIDER,
+      providerAccountId,
+      secret,
+    });
+
+    return { ok: true };
+  },
+});
+
+/**
  * Change the account password. Requires the current password, hashes the
  * new one with the provider's own Scrypt implementation, and signs out all
  * other devices so a leaked credential stops working immediately.

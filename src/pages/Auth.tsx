@@ -111,6 +111,9 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
 
   /** Map raw auth errors to human-friendly copy. */
   const friendlyError = (message: string) => {
+    if (/invalidaccountid/i.test(message)) {
+      return "No password is set for this email yet — sign in with an email code instead, then add a password in Account settings.";
+    }
     if (/invalid credentials/i.test(message)) {
       return "Incorrect email or password.";
     }
