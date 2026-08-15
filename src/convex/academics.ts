@@ -20,6 +20,7 @@ import { v } from "convex/values";
 import { mutation, query, MutationCtx, QueryCtx } from "./_generated/server";
 import { Doc, Id } from "./_generated/dataModel";
 import { ROLES } from "./schema";
+import { isAdminUser } from "../lib/admin";
 import {
   PULSE_WEIGHTS,
   lessonOverdue,
@@ -43,7 +44,7 @@ async function requireUser(ctx: QueryCtx | MutationCtx) {
 
 async function requireAdmin(ctx: QueryCtx | MutationCtx) {
   const { user } = await requireUser(ctx);
-  if (user.role !== ROLES.ADMIN) {
+  if (!isAdminUser(user)) {
     throw new Error("Only Zorbi team admins can do that.");
   }
   return user;

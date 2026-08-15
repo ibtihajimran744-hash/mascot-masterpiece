@@ -28,6 +28,7 @@ import {
   type CompetitionQuestion,
 } from "../lib/competitions";
 import { ROLES } from "./schema";
+import { isAdminUser } from "../lib/admin";
 
 const questionValidator = v.object({
   question: v.string(),
@@ -77,7 +78,7 @@ async function requireUser(ctx: QueryCtx | MutationCtx) {
 
 async function requireAdmin(ctx: QueryCtx | MutationCtx) {
   const { user } = await requireUser(ctx);
-  if (user.role !== ROLES.ADMIN) {
+  if (!isAdminUser(user)) {
     throw new Error("Only Zorbi team admins can do that.");
   }
   return user;
@@ -572,7 +573,10 @@ export const isAdmin = query({
       .query("users")
       .filter((q) => q.eq(q.field("role"), ROLES.ADMIN))
       .collect();
-    return { isAdmin: user?.role === ROLES.ADMIN, anyAdminExists: admins.length > 0 };
+    return {
+      isAdmin: user ? isAdminUser(user) : false,
+      anyAdminExists: admins.length > 0,
+    };
   },
 });
 

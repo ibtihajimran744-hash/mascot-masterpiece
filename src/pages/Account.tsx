@@ -19,6 +19,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/use-auth";
+import { isAdminUser } from "@/lib/admin";
 import {
   CLASS_OPTIONS,
   LEARNING_GOALS,
@@ -238,7 +239,7 @@ export default function Account() {
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-4">
-            {user?.role === "admin" && (
+            {isAdminUser(user) && (
               <Link
                 to="/admin"
                 className="inline-flex items-center gap-1.5 text-sm font-medium text-[#4a6fd6] transition-opacity hover:opacity-70"

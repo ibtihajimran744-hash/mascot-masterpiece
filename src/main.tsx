@@ -1,6 +1,7 @@
 import '@vly-ai/integrations';
 import { Toaster } from "@/components/ui/sonner";
 import { RequireAuth } from "@/components/RequireAuth";
+import { RequireCustomer } from "@/components/RequireCustomer";
 import { ReferralClaimer } from "@/components/ReferralClaimer";
 import { VlyToolbar } from "../vly-toolbar-readonly.tsx";
 import { ConvexAuthProvider } from "@convex-dev/auth/react";
@@ -9,6 +10,7 @@ import React, { StrictMode, useEffect, lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router";
 import "./index.css";
+import "./styles/customer.css";
 
 // Lazy load route components for better code splitting
 const Landing = lazy(() => import("./pages/Landing.tsx"));
@@ -42,6 +44,8 @@ const Admin = lazy(() => import("./pages/Admin.tsx"));
 const AdminBlog = lazy(() => import("./pages/AdminBlog.tsx"));
 const Account = lazy(() => import("./pages/Account.tsx"));
 const SchoolAdmin = lazy(() => import("./pages/SchoolAdmin.tsx"));
+const LoginPage = lazy(() => import("./pages/Login.tsx"));
+const CustomerApp = lazy(() => import("./pages/CustomerApp.tsx"));
 
 // Simple loading fallback for route transitions
 function RouteLoading() {
@@ -130,6 +134,8 @@ function RouteSyncer() {
   useEffect(() => {
     const privatePaths = [
       "/auth",
+      "/login",
+      "/app",
       "/dashboard",
       "/onboarding",
       "/quiz",
@@ -266,6 +272,14 @@ createRoot(document.getElementById("root")!).render(
                   <RequireAuth>
                     <AdminBlog />
                   </RequireAuth>
+                }
+              />              <Route path="/login" element={<LoginPage />} />
+              <Route
+                path="/app"
+                element={
+                  <RequireCustomer>
+                    <CustomerApp />
+                  </RequireCustomer>
                 }
               />
               <Route

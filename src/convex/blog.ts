@@ -10,7 +10,7 @@ import { v } from "convex/values";
 import { BLOG_POSTS } from "../lib/data";
 import { mutation, query, MutationCtx, QueryCtx } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
-import { ROLES } from "./schema";
+import { isAdminUser } from "../lib/admin";
 import type { Id } from "./_generated/dataModel";
 
 type SectionInput = {
@@ -22,7 +22,7 @@ async function requireAdmin(ctx: QueryCtx | MutationCtx) {
   const userId = await getAuthUserId(ctx);
   if (userId === null) throw new Error("Please sign in first.");
   const user = await ctx.db.get(userId);
-  if (!user || user.role !== ROLES.ADMIN) {
+  if (!user || !isAdminUser(user)) {
     throw new Error("Only Zorbi team admins can do that.");
   }
   return user;

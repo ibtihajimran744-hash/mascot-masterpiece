@@ -118,7 +118,7 @@ export function SiteFooter() {
           <p>© {new Date().getFullYear()} Zorbi. All rights reserved.</p>
           <div className="flex items-center gap-4">
             <Link
-              to="/auth"
+              to="/login"
               className="transition-colors hover:text-foreground"
             >
               Sign in
