@@ -2,3 +2,9 @@
 node_modules
 dist
 src/convex/_generated
+
+# Platform-managed build/preview artifacts (regenerated automatically)
+isolate
+
+# Local Vercel link state
+.vercel
