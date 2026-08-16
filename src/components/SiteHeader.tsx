@@ -44,12 +44,23 @@ function AuthButtons({ stacked = false }: { stacked?: boolean }) {
     );
   }
   return (
-    <WaitlistButton
-      label="Join the waitlist"
-      size="sm"
-      source="header"
-      className={stacked ? "w-full" : "w-full sm:w-auto"}
-    />
+    <>
+      <Link to="/login" className={stacked ? "w-full" : ""}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="w-full cursor-pointer text-muted-foreground hover:text-foreground sm:w-auto"
+        >
+          Sign in
+        </Button>
+      </Link>
+      <WaitlistButton
+        label="Join the waitlist"
+        size="sm"
+        source="header"
+        className={stacked ? "w-full" : "w-full sm:w-auto"}
+      />
+    </>
   );
 }
 

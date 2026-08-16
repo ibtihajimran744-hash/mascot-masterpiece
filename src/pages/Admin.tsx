@@ -3,9 +3,13 @@ import { useMutation, useQuery } from "convex/react";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
+  CalendarDays,
   Clock,
   FileText,
+  GraduationCap,
+  Inbox,
   Loader2,
+  Mail,
   Pencil,
   Plus,
   Rocket,
@@ -137,6 +141,7 @@ export default function Admin() {
   const { user } = useAuth();
   const adminStatus = useQuery(api.competitions.isAdmin);
   const list = useQuery(api.competitions.adminList);
+  const waitlistStats = useQuery(api.waitlist.adminStats);
   const bootstrap = useMutation(api.competitions.bootstrapFirstAdmin);
   const seed = useMutation(api.competitions.seedCompetitions);
   const upsert = useMutation(api.competitions.adminUpsert);
@@ -386,6 +391,123 @@ export default function Admin() {
             </p>
           </div>
         </div>
+
+        {/* Waitlist & growth */}
+        <section className="mt-12">
+          <div>
+            <p className="eyebrow">Website · Growth</p>
+            <h2 className="mt-1 text-xl font-bold tracking-tight">
+              Waitlist &amp; signups
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Everyone who joined while Zorbi is pre-launch — people and
+              schools showing interest.
+            </p>
+          </div>
+
+          {waitlistStats === undefined ? (
+            <div className="mt-5 flex items-center justify-center rounded-2xl border border-border/80 bg-card py-10">
+              <Loader2 className="size-5 animate-spin text-muted-foreground" />
+            </div>
+          ) : (
+            <>
+              <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-2xl border border-border/80 bg-card p-5">
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                    <Mail className="size-3.5" />
+                    Total signups
+                  </p>
+                  <p className="mt-2 text-3xl font-bold tabular-nums tracking-tight">
+                    {waitlistStats.total.toLocaleString()}
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-border/80 bg-card p-5">
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                    <CalendarDays className="size-3.5" />
+                    New this week
+                  </p>
+                  <p className="mt-2 text-3xl font-bold tabular-nums tracking-tight">
+                    {waitlistStats.thisWeek.toLocaleString()}
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-border/80 bg-card p-5">
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                    <GraduationCap className="size-3.5" />
+                    School signups
+                  </p>
+                  <p className="mt-2 text-3xl font-bold tabular-nums tracking-tight">
+                    {waitlistStats.schoolSignups.toLocaleString()}
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-border/80 bg-card p-5">
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                    <Users className="size-3.5" />
+                    Schools registered
+                  </p>
+                  <p className="mt-2 text-3xl font-bold tabular-nums tracking-tight">
+                    {waitlistStats.registeredSchools.toLocaleString()}
+                  </p>
+                </div>
+              </div>
+
+              {waitlistStats.recent.length === 0 ? (
+                <div className="mt-5 flex flex-col items-center rounded-2xl border border-dashed border-border px-6 py-12 text-center">
+                  <Inbox className="size-7 text-muted-foreground" />
+                  <p className="mt-4 text-sm font-semibold">No signups yet</p>
+                  <p className="mt-1 max-w-sm text-xs text-muted-foreground">
+                    The first waitlist email that comes in will show up here.
+                  </p>
+                </div>
+              ) : (
+                <div className="mt-5 overflow-hidden rounded-2xl border border-border/80 bg-card">
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[520px] text-left">
+                      <thead>
+                        <tr className="border-b border-border/70 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                          <th className="px-5 py-3 font-medium">Email</th>
+                          <th className="px-5 py-3 font-medium">Source</th>
+                          <th className="px-5 py-3 font-medium">Joined</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border/60">
+                        {waitlistStats.recent.map((entry) => (
+                          <tr
+                            key={entry.email + entry.createdAt}
+                            className="text-sm transition-colors hover:bg-muted/40"
+                          >
+                            <td className="px-5 py-3 font-semibold tracking-tight">
+                              {entry.email}
+                            </td>
+                            <td className="px-5 py-3">
+                              {entry.source ? (
+                                <span className="rounded-full border border-border/80 px-2.5 py-0.5 text-[11px] font-medium capitalize text-muted-foreground">
+                                  {entry.source.replace(/-/g, " ")}
+                                </span>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">
+                                  —
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-5 py-3 text-xs tabular-nums text-muted-foreground">
+                              {new Date(entry.createdAt).toLocaleString("en-US", {
+                                month: "short",
+                                day: "numeric",
+                                year: "numeric",
+                                hour: "numeric",
+                                minute: "2-digit",
+                              })}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </section>
 
         {/* List */}
         {rows.length === 0 ? (

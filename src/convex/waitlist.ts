@@ -7,10 +7,40 @@
  * optional source (e.g. which page or referral flow they came from).
  */
 
+import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { query, QueryCtx, mutation } from "./_generated/server";
+import { isAdminUser } from "../lib/admin";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Require a signed-in Zorbi admin (role "admin" or the founder address). */
+async function requireAdmin(ctx: QueryCtx) {
+  const userId = await getAuthUserId(ctx);
+  if (userId === null) {
+    throw new Error("Please sign in first.");
+  }
+  const user = await ctx.db.get(userId);
+  if (!user || !isAdminUser(user)) {
+    throw new Error("Only Zorbi team admins can view waitlist data.");
+  }
+  return user;
+}
+
+/**
+ * Best-effort school detection for waitlist rows: either the signup source
+ * mentions a school page, or the email domain is an education address
+ * (.edu, .ac.uk, .edu.pk, .school.*, etc.).
+ */
+function looksLikeSchool(email: string, source?: string | null): boolean {
+  if (source && /school/i.test(source)) return true;
+  const domain = email.toLowerCase().split("@")[1] ?? "";
+  return (
+    /(^|\.)edu(\.[a-z]{2})?$/i.test(domain) ||
+    /(^|\.)ac(\.[a-z]{2})$/i.test(domain) ||
+    /(^|\.)school(\.[a-z]{2})?$/i.test(domain)
+  );
+}
 
 /** Register an email for launch notifications. Idempotent, no account needed. */
 export const join = mutation({
@@ -47,5 +77,38 @@ export const waitlistCount = query({
   handler: async (ctx) => {
     const all = await ctx.db.query("waitlist").collect();
     return all.length;
+  },
+});
+
+/**
+ * Admin-only waitlist overview for the Zorbi portal: totals, growth and the
+ * most recent signups, plus how many schools have registered on the
+ * platform (schoolProfiles) so the team sees demand at a glance.
+ */
+export const adminStats = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireAdmin(ctx);
+    const all = await ctx.db.query("waitlist").collect();
+    const weekAgo = Date.now() - 7 * 86_400_000;
+    const schools = await ctx.db.query("schoolProfiles").collect();
+    const recent = all
+      .slice()
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .slice(0, 30)
+      .map((row) => ({
+        email: row.email,
+        source: row.source ?? null,
+        createdAt: row.createdAt,
+      }));
+    return {
+      total: all.length,
+      thisWeek: all.filter((row) => row.createdAt >= weekAgo).length,
+      schoolSignups: all.filter((row) =>
+        looksLikeSchool(row.email, row.source),
+      ).length,
+      registeredSchools: schools.length,
+      recent,
+    };
   },
 });
