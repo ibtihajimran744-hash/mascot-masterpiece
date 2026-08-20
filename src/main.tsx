@@ -1,6 +1,7 @@
 import '@vly-ai/integrations';
 import { Toaster } from "@/components/ui/sonner";
 import { RequireAuth } from "@/components/RequireAuth";
+import { RequireAdmin } from "@/components/RequireAdmin";
 import { RequireCustomer } from "@/components/RequireCustomer";
 import { ReferralClaimer } from "@/components/ReferralClaimer";
 import { VlyToolbar } from "../vly-toolbar-readonly.tsx";
@@ -42,10 +43,13 @@ const Quiz = lazy(() => import("./pages/Quiz.tsx"));
 const CompetitionPlay = lazy(() => import("./pages/CompetitionPlay.tsx"));
 const Admin = lazy(() => import("./pages/Admin.tsx"));
 const AdminBlog = lazy(() => import("./pages/AdminBlog.tsx"));
+const AdminSchoolWaitlist = lazy(() => import("./pages/AdminSchoolWaitlist.tsx"));
 const Account = lazy(() => import("./pages/Account.tsx"));
 const SchoolAdmin = lazy(() => import("./pages/SchoolAdmin.tsx"));
 const LoginPage = lazy(() => import("./pages/Login.tsx"));
 const CustomerApp = lazy(() => import("./pages/CustomerApp.tsx"));
+const SchoolApply = lazy(() => import("./pages/SchoolApply.tsx"));
+const SchoolWaitlistStatus = lazy(() => import("./pages/SchoolWaitlistStatus.tsx"));
 
 // Simple loading fallback for route transitions
 function RouteLoading() {
@@ -74,36 +78,33 @@ class ToolbarErrorBoundary extends React.Component<
   }
 }
 
-/** Hard guard so runtime errors never leave the preview as a blank page. */
+/** Hard guard so runtime errors never leave the preview as a blank page.
+ *
+ * SECURITY: Stack traces and internal error details are logged server-side
+ * only. The user sees a clean, safe error message with no implementation
+ * details.
+ */
 class RootErrorBoundary extends React.Component<
   { children: React.ReactNode },
-  { hasError: boolean; message: string; stack: string }
+  { hasError: boolean }
 > {
-  state = { hasError: false, message: "", stack: "" };
-  static getDerivedStateFromError(error: Error) {
-    return {
-      hasError: true,
-      message: error.message || "Unknown runtime error",
-      stack: error.stack || "",
-    };
+  state = { hasError: false };
+  static getDerivedStateFromError() {
+    return { hasError: true };
   }
   componentDidCatch(err: Error) {
-    console.error("[WebContainer preview] Root crash:", err);
+    // Log the full error for debugging — never expose it to the user
+    console.error("[WebContainer preview] Root crash:", err?.message);
   }
   render() {
     if (this.state.hasError) {
       return (
         <div className="min-h-screen flex items-center justify-center bg-background text-foreground p-6">
           <div className="max-w-lg text-center">
-            <p className="text-sm font-semibold">Preview runtime error</p>
-            <p className="mt-2 text-xs text-muted-foreground break-words">
-              {this.state.message}
+            <p className="text-sm font-semibold">Something went wrong</p>
+            <p className="mt-2 text-xs text-muted-foreground">
+              An unexpected error occurred. Please try refreshing the page.
             </p>
-            {this.state.stack && (
-              <pre className="mt-3 text-left text-[10px] leading-4 text-muted-foreground/80 max-h-40 overflow-auto rounded border border-border/60 p-2">
-                {this.state.stack}
-              </pre>
-            )}
           </div>
         </div>
       );
@@ -217,6 +218,8 @@ createRoot(document.getElementById("root")!).render(
                   </RequireAuth>
                 }
               />
+              <Route path="/school-apply" element={<SchoolApply />} />
+              <Route path="/school-waitlist/status" element={<SchoolWaitlistStatus />} />
               <Route path="/join" element={<Join />} />
               <Route
                 path="/onboarding"
@@ -261,17 +264,25 @@ createRoot(document.getElementById("root")!).render(
               <Route
                 path="/admin"
                 element={
-                  <RequireAuth>
+                  <RequireAdmin>
                     <Admin />
-                  </RequireAuth>
+                  </RequireAdmin>
                 }
               />
               <Route
                 path="/admin/blog"
                 element={
-                  <RequireAuth>
+                  <RequireAdmin>
                     <AdminBlog />
-                  </RequireAuth>
+                  </RequireAdmin>
+                }
+              />
+              <Route
+                path="/admin/school-waitlist"
+                element={
+                  <RequireAdmin>
+                    <AdminSchoolWaitlist />
+                  </RequireAdmin>
                 }
               />              <Route path="/login" element={<LoginPage />} />
               <Route

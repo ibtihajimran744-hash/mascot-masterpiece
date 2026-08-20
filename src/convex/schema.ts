@@ -521,6 +521,45 @@ const schema = defineSchema(
       createdAt: v.number(),
     }).index("by_email", ["email"]),
 
+    // School waitlist applications — public form for schools to apply.
+    // Only insertable via schoolWaitlist.apply; status changes are admin-only.
+    schoolWaitlist: defineTable({
+      referenceId: v.string(), // public-facing ID, e.g. "ZW-2026-001" (never internal _id)
+      schoolName: v.string(),
+      schoolType: v.string(), // e.g. "Private", "Public", "Charter"
+      city: v.string(),
+      country: v.string(),
+      website: v.optional(v.string()),
+      numberOfStudents: v.number(),
+      contactName: v.string(),
+      contactRole: v.string(), // e.g. "Principal", "VP", "IT Director"
+      contactEmail: v.string(),
+      contactPhone: v.optional(v.string()),
+      helpWith: v.string(), // what they want Zorbi to help with
+      message: v.optional(v.string()),
+      status: v.union(
+        v.literal("pending"),
+        v.literal("under_review"),
+        v.literal("contacted"),
+        v.literal("approved"),
+        v.literal("pilot"),
+        v.literal("rejected"),
+      ),
+      internalNotes: v.optional(v.string()),
+      statusHistory: v.array(
+        v.object({
+          status: v.string(),
+          changedAt: v.number(),
+          note: v.optional(v.string()),
+        }),
+      ),
+      createdAt: v.number(),
+      updatedAt: v.number(),
+    })
+      .index("by_email", ["contactEmail"])
+      .index("by_reference", ["referenceId"])
+      .index("by_status", ["status"]),
+
     // Blog posts written in the Zorbi admin portal (src/pages/AdminBlog.tsx)
     // and rendered publicly at /blog. `sections` is the plain-text model:
     // each section has an optional heading and 1+ paragraphs of plain text

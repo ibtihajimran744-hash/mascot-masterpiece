@@ -9,8 +9,9 @@
 
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
-import { query, QueryCtx, mutation } from "./_generated/server";
+import { query, QueryCtx, mutation, MutationCtx } from "./_generated/server";
 import { isAdminUser } from "../lib/admin";
+import { checkInMemoryRateLimit } from "./lib/auth";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -52,6 +53,12 @@ export const join = mutation({
     const normalized = email.trim().toLowerCase();
     if (normalized.length === 0 || !EMAIL_RE.test(normalized)) {
       throw new Error("Please enter a valid email address.");
+    }
+
+    // Rate limit: max 3 waitlist signups per minute per email
+    // (prevents automated spam signups)
+    if (!checkInMemoryRateLimit(`waitlist:${normalized}`, 3, 60_000)) {
+      throw new Error("Too many attempts. Please try again in a minute.");
     }
     const existing = await ctx.db
       .query("waitlist")

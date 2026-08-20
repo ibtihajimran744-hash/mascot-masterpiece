@@ -2,6 +2,7 @@
 
 import { v } from "convex/values";
 import { action } from "./_generated/server";
+import { getAuthUserId } from "@convex-dev/auth/server";
 
 /**
  * Zorbi AI chat.
@@ -57,6 +58,25 @@ export const chat = action({
     ),
   },
   handler: async (ctx, args): Promise<{ ok: boolean; reply: string }> => {
+    // SECURITY: Require authentication. Prevents unauthenticated callers
+    // from burning API credits on the AI endpoint.
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) {
+      return {
+        ok: false,
+        reply: "Please sign in to chat with Zorbi.",
+      };
+    }
+
+    // Input length cap to prevent abuse via extremely long messages.
+    const totalChars = args.messages.reduce((sum, m) => sum + m.content.length, 0);
+    if (totalChars > 20000) {
+      return {
+        ok: false,
+        reply: "Your message is too long. Try breaking it into smaller questions.",
+      };
+    }
+
     const apiKey = process.env.DEEPSEEK_API_KEY;
 
     if (!apiKey) {

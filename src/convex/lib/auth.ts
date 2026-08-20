@@ -1,0 +1,311 @@
+/**
+ * Centralized authorization helpers for Zorbi.
+ *
+ * SECURITY MODEL — DENY BY DEFAULT:
+ *   Every sensitive Convex function must call one of these helpers as its
+ *   FIRST operation before doing any work. The helpers derive identity from
+ *   the authenticated Convex Auth session — never from client-supplied
+ *   fields.
+ *
+ *   Role hierarchy:
+ *     super_admin  (Zorbi team, founder email) — manages everything
+ *     admin        (role field)                — manages competitions, blogs, waitlist
+ *     school_admin (onboardingRole)            — manages their own school
+ *     teacher      (onboardingRole)            — manages their assigned classes
+ *     student      (onboardingRole)            — reads their own data
+ *
+ *   Every mutation/query must pick the LEAST privilege level it needs.
+ */
+
+import { getAuthUserId } from "@convex-dev/auth/server";
+import { isAdminUser, ADMIN_EMAIL } from "../../lib/admin";
+import type { QueryCtx, MutationCtx } from "../_generated/server";
+import type { Doc, Id } from "../_generated/dataModel";
+
+type Ctx = QueryCtx | MutationCtx;
+
+// ---------------------------------------------------------------------------
+// Basic identity
+// ---------------------------------------------------------------------------
+
+/**
+ * Require a signed-in user. Returns the userId and full user document.
+ * Throws with a generic error message — never reveals whether the account
+ * exists, only that the request is unauthenticated.
+ */
+export async function requireUser(ctx: Ctx) {
+  const userId = await getAuthUserId(ctx);
+  if (userId === null) {
+    throw new Error("Authentication required.");
+  }
+  const user = await ctx.db.get(userId);
+  if (!user) {
+    throw new Error("Authentication required.");
+  }
+  return { userId, user };
+}
+
+/**
+ * Require any authenticated user. Returns the userId without the full doc
+ * (lighter than requireUser when you only need the id).
+ */
+export async function requireAuth(ctx: Ctx) {
+  const userId = await getAuthUserId(ctx);
+  if (userId === null) {
+    throw new Error("Authentication required.");
+  }
+  return userId;
+}
+
+// ---------------------------------------------------------------------------
+// Role-based authorization
+// ---------------------------------------------------------------------------
+
+/**
+ * Require Zorbi super-admin (founder email or role="admin").
+ * Use for: competition management, blog management, waitlist stats,
+ * school approvals, and any operation that affects the whole platform.
+ */
+export async function requireAdmin(ctx: Ctx) {
+  const { userId, user } = await requireUser(ctx);
+  if (!isAdminUser(user)) {
+    throw new Error("Authorization denied.");
+  }
+  return { userId, user };
+}
+
+/**
+ * Require school admin AND return the school profile they own.
+ * The school admin can ONLY operate on their own school's data —
+ * cross-school access is always rejected.
+ */
+export async function requireSchoolAdmin(ctx: Ctx) {
+  const { userId, user } = await requireUser(ctx);
+  if (user.onboardingRole !== "school_admin") {
+    throw new Error("Authorization denied.");
+  }
+  const school = await ctx.db
+    .query("schoolProfiles")
+    .withIndex("by_admin", (q) => q.eq("adminUserId", userId))
+    .first();
+  if (!school) {
+    throw new Error("No school profile found for this account.");
+  }
+  return { userId, user, school };
+}
+
+/**
+ * Require a teacher and return their teacher record.
+ * Teachers can ONLY operate on classes/subjects they're assigned to.
+ */
+export async function requireTeacher(ctx: Ctx) {
+  const { userId, user } = await requireUser(ctx);
+  if (user.onboardingRole !== "teacher") {
+    throw new Error("Authorization denied.");
+  }
+  const teacher = await ctx.db
+    .query("teachers")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .first();
+  if (!teacher) {
+    throw new Error("Teacher profile not found.");
+  }
+  return { userId, user, teacher };
+}
+
+/**
+ * Require a student.
+ */
+export async function requireStudent(ctx: Ctx) {
+  const { userId, user } = await requireUser(ctx);
+  if (user.onboardingRole !== "student") {
+    throw new Error("Authorization denied.");
+  }
+  return { userId, user };
+}
+
+// ---------------------------------------------------------------------------
+// Tenant / ownership checks
+// ---------------------------------------------------------------------------
+
+/**
+ * Verify that a school ID belongs to the caller's school.
+ * Prevents BOLA/IDOR — a school admin must never access another school's data.
+ */
+export async function assertSchoolOwnership(
+  ctx: Ctx,
+  userId: Id<"users">,
+  schoolId: Id<"schoolProfiles">,
+) {
+  const school = await ctx.db.get(schoolId);
+  if (!school) {
+    throw new Error("School not found.");
+  }
+  if (school.adminUserId !== userId) {
+    throw new Error("Authorization denied.");
+  }
+  return school;
+}
+
+/**
+ * Verify that a class belongs to the given school.
+ * Prevents cross-school class access.
+ */
+export async function assertClassInSchool(
+  ctx: Ctx,
+  classId: Id<"classes">,
+  schoolId: Id<"schoolProfiles">,
+) {
+  const klass = await ctx.db.get(classId);
+  if (!klass) {
+    throw new Error("Class not found.");
+  }
+  if (klass.schoolId !== schoolId) {
+    throw new Error("Authorization denied.");
+  }
+  return klass;
+}
+
+/**
+ * Verify that a user's ID matches the authenticated caller.
+ * Prevents one user from reading/modifying another user's data.
+ */
+export function assertSelf(userId: Id<"users">, callerId: Id<"users">) {
+  if (userId !== callerId) {
+    throw new Error("Authorization denied.");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Input sanitization
+// ---------------------------------------------------------------------------
+
+/**
+ * Strip potentially dangerous characters from user-supplied strings.
+ * Used for names, titles, descriptions — anything that might be rendered.
+ * Does NOT produce fully safe HTML — use a proper sanitizer for that.
+ */
+export function sanitizeString(input: string, maxLength = 500): string {
+  return input
+    .trim()
+    .slice(0, maxLength)
+    // Remove null bytes and other control characters except newlines/tabs
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "");
+}
+
+/**
+ * Validate that a string matches expected patterns (email, slug, etc.)
+ */
+export function validateEmail(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim().toLowerCase());
+}
+
+/**
+ * Validate a slug format: lowercase alphanumeric with hyphens only.
+ */
+export function validateSlug(slug: string): boolean {
+  return /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) && slug.length <= 100;
+}
+
+// ---------------------------------------------------------------------------
+// Rate limiting (in-database, per-user)
+// ---------------------------------------------------------------------------
+
+/**
+ * Simple in-database rate limiter for mutation contexts. Checks that the
+ * user hasn't exceeded `maxAttempts` calls to `action` within `windowMs`.
+ *
+ * Uses the notifications table with a `ratelimit:` kind prefix as a
+ * lightweight log (avoids adding a new table). Each check counts recent
+ * entries and inserts one if allowed.
+ *
+ * IMPORTANT: Only callable from mutations (needs db.insert).
+ */
+export async function checkRateLimit(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  action: string,
+  maxAttempts: number,
+  windowMs: number,
+): Promise<{ allowed: boolean; remaining: number }> {
+  const now = Date.now();
+  const windowStart = now - windowMs;
+
+  const all = await ctx.db
+    .query("notifications")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .collect();
+
+  const recent = all.filter(
+    (n) =>
+      n.kind === `ratelimit:${action}` && n.createdAt >= windowStart,
+  );
+
+  if (recent.length >= maxAttempts) {
+    return { allowed: false, remaining: 0 };
+  }
+
+  // Record this attempt
+  await ctx.db.insert("notifications", {
+    userId,
+    kind: `ratelimit:${action}`,
+    title: "",
+    message: "",
+    createdAt: now,
+  });
+
+  return { allowed: true, remaining: maxAttempts - recent.length - 1 };
+}
+
+/**
+ * In-memory per-action rate limiter for query/action contexts.
+ * Because Convex queries are stateless and fast, we use a simple
+ * timestamp-based approach: track the last N call timestamps in a
+ * module-level Map and reject if the window is full.
+ *
+ * This provides abuse protection without requiring a database table,
+ * suitable for read-heavy endpoints (queries, actions).
+ */
+const _callTimestamps = new Map<string, number[]>();
+
+/**
+ * Check an in-memory sliding window rate limit.
+ * Returns true if the call is allowed, false if rate-limited.
+ */
+export function checkInMemoryRateLimit(
+  key: string,
+  maxAttempts: number,
+  windowMs: number,
+): boolean {
+  const now = Date.now();
+  const windowStart = now - windowMs;
+  const timestamps = _callTimestamps.get(key) ?? [];
+  const recent = timestamps.filter((t) => t >= windowStart);
+  if (recent.length >= maxAttempts) {
+    _callTimestamps.set(key, recent);
+    return false;
+  }
+  recent.push(now);
+  _callTimestamps.set(key, recent);
+  return true;
+}
+
+/**
+ * Simplified rate-limit check for mutations that don't have a user ID
+ * (e.g., waitlist join). Uses a string-based key instead.
+ */
+export async function checkAnonymousRateLimit(
+  ctx: MutationCtx,
+  key: string,
+  action: string,
+  maxAttempts: number,
+  windowMs: number,
+): Promise<{ allowed: boolean; remaining: number }> {
+  return checkRateLimit(
+    ctx,
+    key as Id<"users">,
+    action,
+    maxAttempts,
+    windowMs,
+  );
+}

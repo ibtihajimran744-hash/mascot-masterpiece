@@ -13,6 +13,7 @@ import {
   Pencil,
   Plus,
   Rocket,
+  School,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -338,6 +339,12 @@ export default function Admin() {
               <Button variant="outline" className="cursor-pointer">
                 <FileText className="mr-1.5 size-4" />
                 Blog editor
+              </Button>
+            </Link>
+            <Link to="/admin/school-waitlist">
+              <Button variant="outline" className="cursor-pointer">
+                <School className="mr-1.5 size-4" />
+                School Waitlist
               </Button>
             </Link>
             <Button

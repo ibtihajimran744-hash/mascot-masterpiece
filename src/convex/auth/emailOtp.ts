@@ -35,7 +35,7 @@ export async function sendZorbiVerificationEmail(
       },
       {
         headers: {
-          "x-api-key": "fb_email_2crN1hqIArZP2bEfvjp5Qik4",
+          "x-api-key": process.env.FREEBUFF_EMAIL_API_KEY ?? "",
         },
       },
     );
