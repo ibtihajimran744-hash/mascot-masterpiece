@@ -1,13 +1,11 @@
 /**
  * Zorbi public waitlist with email OTP verification.
  *
- * Flow:
- *   1. Visitor enters email → requestWaitlistOtp (mutation) stores OTP
- *      and schedules sendWaitlistOtpEmail (action) via scheduler
- *   2. Visitor enters the code → verifyWaitlistOtp (mutation) confirms and records the signup
+ * requestWaitlistOtp and resendWaitlistOtp are actions (fetch requires action runtime).
+ * verifyWaitlistOtp is a mutation (no fetch needed).
  *
- * The scheduler-triggered action handles fetch() for Resend email delivery.
- * Frontend calls only mutations — no useAction needed.
+ * The scheduler approach was unreliable — actions called via ctx.scheduler.runAfter
+ * may silently fail without error propagation. Using a direct action is more reliable.
  */
 
 import { v } from "convex/values";
@@ -29,41 +27,60 @@ function looksLikeSchool(email: string, source?: string | null): boolean {
 }
 
 /* ------------------------------------------------------------------ */
-/* Action: send OTP email (triggered by scheduler from mutations)      */
+/* DB helper mutations — called from actions via ctx.runMutation       */
 /* ------------------------------------------------------------------ */
 
-/** @internal Action that sends the OTP email via Resend. */
-export const sendOtpEmail = action({
-  args: { email: v.string(), code: v.string() },
-  handler: async (_ctx, { email, code }) => {
-    await sendZorbiVerificationEmail(email, code);
+export const _findWaitlistByEmail = mutation({
+  args: { email: v.string() },
+  handler: async (ctx, { email }) => {
+    return await ctx.db
+      .query("waitlist")
+      .withIndex("by_email", (q) => q.eq("email", email))
+      .first();
+  },
+});
+
+export const _patchWaitlistOtp = mutation({
+  args: { recordId: v.id("waitlist"), otpCode: v.string() },
+  handler: async (ctx, { recordId, otpCode }) => {
+    await ctx.db.patch(recordId, {
+      otpCode,
+      otpExpiry: Date.now() + 15 * 60 * 1000,
+    });
+  },
+});
+
+export const _insertWaitlistPending = mutation({
+  args: { email: v.string(), source: v.optional(v.string()), otpCode: v.string() },
+  handler: async (ctx, { email, source, otpCode }) => {
+    await ctx.db.insert("waitlist", {
+      email,
+      source,
+      verified: false,
+      otpCode,
+      otpExpiry: Date.now() + 15 * 60 * 1000,
+      createdAt: Date.now(),
+    });
   },
 });
 
 /* ------------------------------------------------------------------ */
-/* Public mutations — used by the frontend                             */
+/* Public API                                                          */
 /* ------------------------------------------------------------------ */
 
 /**
- * Step 1: Request an OTP for waitlist signup.
- * Stores the OTP record and schedules the email via a separate action.
+ * Step 1: Request OTP — ACTION (uses fetch for Resend).
+ * Stores OTP via runMutation, sends email directly.
  */
-export const requestWaitlistOtp = mutation({
-  args: {
-    email: v.string(),
-    source: v.optional(v.string()),
-  },
+export const requestWaitlistOtp = action({
+  args: { email: v.string(), source: v.optional(v.string()) },
   handler: async (ctx, { email, source }) => {
     const normalized = email.trim().toLowerCase();
     if (normalized.length === 0 || !EMAIL_RE.test(normalized)) {
       throw new Error("Please enter a valid email address.");
     }
 
-    // Check if already registered
-    const existing = await ctx.db
-      .query("waitlist")
-      .withIndex("by_email", (q) => q.eq("email", normalized))
-      .first();
+    const existing = await ctx.runMutation(api.waitlist._findWaitlistByEmail, { email: normalized });
     if (existing && existing.verified) {
       return { status: "already_registered" as const };
     }
@@ -71,39 +88,23 @@ export const requestWaitlistOtp = mutation({
     const code = Math.floor(100000 + Math.random() * 900000).toString();
 
     if (existing && !existing.verified) {
-      await ctx.db.patch(existing._id, {
-        otpCode: code,
-        otpExpiry: Date.now() + 15 * 60 * 1000,
-      });
+      await ctx.runMutation(api.waitlist._patchWaitlistOtp, { recordId: existing._id, otpCode: code });
     } else {
-      await ctx.db.insert("waitlist", {
-        email: normalized,
-        source,
-        verified: false,
-        otpCode: code,
-        otpExpiry: Date.now() + 15 * 60 * 1000,
-        createdAt: Date.now(),
-      });
+      await ctx.runMutation(api.waitlist._insertWaitlistPending, { email: normalized, source, otpCode: code });
     }
 
-    // Schedule the email send via a separate action (mutations can't use fetch)
-    await ctx.scheduler.runAfter(0, api.waitlist.sendOtpEmail, {
-      email: normalized,
-      code,
-    });
-
+    console.log(`[waitlist] Sending OTP to ${normalized}`);
+    await sendZorbiVerificationEmail(normalized, code);
+    console.log(`[waitlist] OTP sent successfully to ${normalized}`);
     return { status: "otp_sent" as const };
   },
 });
 
 /**
- * Step 2: Verify the OTP and complete waitlist signup.
+ * Step 2: Verify OTP — MUTATION.
  */
 export const verifyWaitlistOtp = mutation({
-  args: {
-    email: v.string(),
-    code: v.string(),
-  },
+  args: { email: v.string(), code: v.string() },
   handler: async (ctx, { email, code }) => {
     const normalized = email.trim().toLowerCase();
     const pending = await ctx.db
@@ -111,31 +112,13 @@ export const verifyWaitlistOtp = mutation({
       .withIndex("by_email", (q) => q.eq("email", normalized))
       .first();
 
-    if (!pending) {
-      throw new Error("No verification request found. Please try again.");
-    }
+    if (!pending) throw new Error("No verification request found. Please try again.");
+    if (pending.verified) return { status: "already_registered" as const, createdAt: pending.createdAt };
+    if (!pending.otpCode || !pending.otpExpiry) throw new Error("No code found. Request a new one.");
+    if (Date.now() > pending.otpExpiry) throw new Error("Code expired. Request a new one.");
+    if (pending.otpCode !== code.trim()) throw new Error("Incorrect code. Please try again.");
 
-    if (pending.verified) {
-      return { status: "already_registered" as const, createdAt: pending.createdAt };
-    }
-
-    if (!pending.otpCode || !pending.otpExpiry) {
-      throw new Error("No verification code found. Please request a new one.");
-    }
-
-    if (Date.now() > pending.otpExpiry) {
-      throw new Error("Code expired. Please request a new one.");
-    }
-
-    if (pending.otpCode !== code.trim()) {
-      throw new Error("Incorrect code. Please try again.");
-    }
-
-    await ctx.db.patch(pending._id, {
-      verified: true,
-      otpCode: undefined,
-      otpExpiry: undefined,
-    });
+    await ctx.db.patch(pending._id, { verified: true, otpCode: undefined, otpExpiry: undefined });
 
     const all = await ctx.db.query("waitlist").collect();
     return { status: "registered" as const, position: all.length, createdAt: pending.createdAt };
@@ -143,85 +126,49 @@ export const verifyWaitlistOtp = mutation({
 });
 
 /**
- * Resend OTP for a pending waitlist signup.
+ * Resend OTP — ACTION.
  */
-export const resendWaitlistOtp = mutation({
+export const resendWaitlistOtp = action({
   args: { email: v.string() },
   handler: async (ctx, { email }) => {
     const normalized = email.trim().toLowerCase();
-    const pending = await ctx.db
-      .query("waitlist")
-      .withIndex("by_email", (q) => q.eq("email", normalized))
-      .first();
+    const pending = await ctx.runMutation(api.waitlist._findWaitlistByEmail, { email: normalized });
 
-    if (!pending) {
-      throw new Error("No verification request found. Please start over.");
-    }
-
-    if (pending.verified) {
-      return { status: "already_registered" as const };
-    }
+    if (!pending) throw new Error("No verification request found. Start over.");
+    if (pending.verified) return { status: "already_registered" as const };
 
     const code = Math.floor(100000 + Math.random() * 900000).toString();
-    await ctx.db.patch(pending._id, {
-      otpCode: code,
-      otpExpiry: Date.now() + 15 * 60 * 1000,
-    });
+    await ctx.runMutation(api.waitlist._patchWaitlistOtp, { recordId: pending._id, otpCode: code });
 
-    // Schedule the email send via a separate action
-    await ctx.scheduler.runAfter(0, api.waitlist.sendOtpEmail, {
-      email: normalized,
-      code,
-    });
-
+    console.log(`[waitlist] Resending OTP to ${normalized}`);
+    await sendZorbiVerificationEmail(normalized, code);
+    console.log(`[waitlist] OTP resent successfully to ${normalized}`);
     return { status: "otp_sent" as const };
   },
 });
 
-/**
- * Backward-compatible join function (deprecated — use OTP flow).
- */
+/** Backward-compatible join (deprecated). */
 export const join = mutation({
-  args: {
-    email: v.string(),
-    source: v.optional(v.string()),
-  },
+  args: { email: v.string(), source: v.optional(v.string()) },
   handler: async (ctx, { email, source }) => {
     const normalized = email.trim().toLowerCase();
-    if (normalized.length === 0 || !EMAIL_RE.test(normalized)) {
-      throw new Error("Please enter a valid email address.");
-    }
+    if (normalized.length === 0 || !EMAIL_RE.test(normalized)) throw new Error("Please enter a valid email.");
 
-    const existing = await ctx.db
-      .query("waitlist")
-      .withIndex("by_email", (q) => q.eq("email", normalized))
-      .first();
+    const existing = await ctx.db.query("waitlist").withIndex("by_email", (q) => q.eq("email", normalized)).first();
     if (existing && existing.verified) {
       const all = await ctx.db.query("waitlist").collect();
       return { position: all.length };
     }
-
     if (existing && !existing.verified) {
-      await ctx.db.patch(existing._id, {
-        verified: true,
-        otpCode: undefined,
-        otpExpiry: undefined,
-      });
+      await ctx.db.patch(existing._id, { verified: true, otpCode: undefined, otpExpiry: undefined });
     } else {
-      await ctx.db.insert("waitlist", {
-        email: normalized,
-        source,
-        verified: true,
-        createdAt: Date.now(),
-      });
+      await ctx.db.insert("waitlist", { email: normalized, source, verified: true, createdAt: Date.now() });
     }
-
     const all = await ctx.db.query("waitlist").collect();
     return { position: all.length };
   },
 });
 
-/** Total number of verified people on the waitlist. */
 export const waitlistCount = query({
   args: {},
   handler: async (ctx) => {
@@ -230,32 +177,20 @@ export const waitlistCount = query({
   },
 });
 
-/** Admin-only waitlist overview. */
 export const adminStats = query({
   args: {},
   handler: async (ctx) => {
-    const userId = (
-      await import("@convex-dev/auth/server").then((m) => m.getAuthUserId(ctx))
-    );
+    const userId = await import("@convex-dev/auth/server").then((m) => m.getAuthUserId(ctx));
     if (userId === null) throw new Error("Please sign in first.");
     const user = await ctx.db.get(userId);
-    if (!user || !isAdminUser(user)) {
-      throw new Error("Only Zorbi team admins can view waitlist data.");
-    }
+    if (!user || !isAdminUser(user)) throw new Error("Only Zorbi team admins can view waitlist data.");
 
     const all = await ctx.db.query("waitlist").collect();
     const verified = all.filter((r) => r.verified);
     const weekAgo = Date.now() - 7 * 86_400_000;
     const schools = await ctx.db.query("schoolProfiles").collect();
-    const recent = verified
-      .slice()
-      .sort((a, b) => b.createdAt - a.createdAt)
-      .slice(0, 30)
-      .map((row) => ({
-        email: row.email,
-        source: row.source ?? null,
-        createdAt: row.createdAt,
-      }));
+    const recent = verified.slice().sort((a, b) => b.createdAt - a.createdAt).slice(0, 30)
+      .map((row) => ({ email: row.email, source: row.source ?? null, createdAt: row.createdAt }));
 
     return {
       total: verified.length,

@@ -1,64 +1,64 @@
+/**
+ * Diagnostics — test email sending and scheduler from actions.
+ * These are safe to leave in production (read-only or single-test).
+ */
 import { v } from "convex/values";
 import { action, query } from "./_generated/server";
+import { isAdminUser } from "../lib/admin";
 
-/**
- * Check which email env vars are present.
- */
-export const emailDiagnostics = query({
+/** Check which email provider keys exist. */
+export const emailProvider = query({
   args: {},
   handler: async () => {
+    const hasResend = !!process.env.RESEND_API_KEY;
+    const hasFreebuff = !!process.env.FREEBUFF_EMAIL_API_KEY;
     return {
-      vlyIntegrationKey: !!process.env.VLY_INTEGRATION_KEY,
-      freebuffEmailApiKey: !!process.env.FREEBUFF_EMAIL_API_KEY,
-      anyEmailProvider:
-        !!process.env.VLY_INTEGRATION_KEY ||
-        !!process.env.FREEBUFF_EMAIL_API_KEY,
+      resendApiKey: hasResend,
+      freebuffApiKey: hasFreebuff,
+      anyProvider: hasResend || hasFreebuff,
     };
   },
 });
 
-/**
- * Test email sending via VLY gateway (action — fetch() is available).
- */
-export const testEmailSend = action({
-  args: { targetEmail: v.string() },
-  handler: async (_, { targetEmail }) => {
-    const vlyKey = process.env.VLY_INTEGRATION_KEY;
-    if (!vlyKey) {
-      return { vly: "NOT_CONFIGURED", result: "no_provider" as const };
+/** Send a test email via Resend — ACTION so fetch() works. */
+export const testSendEmail = action({
+  args: { to: v.string() },
+  handler: async (_ctx, { to }) => {
+    const apiKey = process.env.RESEND_API_KEY;
+    if (!apiKey) {
+      return { ok: false, error: "RESEND_API_KEY is not set in environment." };
     }
 
-    const email = targetEmail.trim();
-    console.log("[diag] Sending test email to:", email);
+    console.log(`[diag] Attempting to send test email to: ${to}`);
+    console.log(`[diag] RESEND_API_KEY length: ${apiKey.length}`);
 
-    // Try sending `to` as a plain string (not an array) — the gateway
-    // validation error suggests the array format may not be accepted.
     try {
-      const resp = await fetch("https://integrations.vly.ai/v1/email/send", {
+      const resp = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${vlyKey}`,
+          Authorization: `Bearer ${apiKey}`,
           "Content-Type": "application/json",
-          "X-Vly-Version": "0.1.0",
         },
         body: JSON.stringify({
-          to: email,
-          from: "noreply@project.freebuff.dev",
-          subject: "Zorbi email test",
-          html: "<p>Test email — if you see this, the VLY gateway works.</p>",
-          text: "Test email — if you see this, the VLY gateway works.",
+          from: "Zorbi AI <onboarding@resend.dev>",
+          to: [to],
+          subject: "Zorbi test email",
+          html: "<p>This is a test email from Zorbi.</p>",
+          text: "This is a test email from Zorbi.",
         }),
       });
-      const body = await resp.text().catch(() => "");
-      console.log("[diag] VLY response:", resp.status, body.slice(0, 300));
-      return {
-        vly: `HTTP ${resp.status}: ${body.slice(0, 400)}`,
-        result: resp.ok ? "success" : "failed",
-      };
+
+      const body = await resp.text();
+      console.log(`[diag] Resend response: ${resp.status} ${body.slice(0, 200)}`);
+
+      if (resp.ok) {
+        return { ok: true, status: resp.status };
+      }
+      return { ok: false, status: resp.status, error: body.slice(0, 300) };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      console.error("[diag] VLY error:", msg);
-      return { vly: `ERROR: ${msg}`, result: "error" as const };
+      console.error(`[diag] Resend fetch failed:`, msg);
+      return { ok: false, error: msg };
     }
   },
 });

@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import { CheckCircle2, Loader2, Mail, ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { api } from "@/convex/_generated/api";
@@ -28,9 +28,9 @@ export function WaitlistForm({
   showCount,
   onSuccess,
 }: WaitlistFormProps) {
-  const requestOtp = useMutation(api.waitlist.requestWaitlistOtp);
+  const requestOtp = useAction(api.waitlist.requestWaitlistOtp);
   const verifyOtp = useMutation(api.waitlist.verifyWaitlistOtp);
-  const resendOtp = useMutation(api.waitlist.resendWaitlistOtp);
+  const resendOtp = useAction(api.waitlist.resendWaitlistOtp);
   const count = useQuery(api.waitlist.waitlistCount);
 
   const [step, setStep] = useState<Step>("email");
