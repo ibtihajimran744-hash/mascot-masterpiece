@@ -2,13 +2,17 @@
  * Zorbi public waitlist with email OTP verification.
  *
  * Flow:
- *   1. Visitor enters email → requestWaitlistOtp sends a 6-digit code via Resend
- *   2. Visitor enters the code → verifyWaitlistOtp confirms and records the signup
- *   3. Duplicate emails get "already registered" without needing a code
+ *   1. Visitor enters email → requestWaitlistOtp (mutation) stores OTP
+ *      and schedules sendWaitlistOtpEmail (action) via scheduler
+ *   2. Visitor enters the code → verifyWaitlistOtp (mutation) confirms and records the signup
+ *
+ * The scheduler-triggered action handles fetch() for Resend email delivery.
+ * Frontend calls only mutations — no useAction needed.
  */
 
 import { v } from "convex/values";
-import { query, QueryCtx, mutation } from "./_generated/server";
+import { query, action, mutation } from "./_generated/server";
+import { api } from "./_generated/api";
 import { isAdminUser } from "../lib/admin";
 import { sendZorbiVerificationEmail } from "./auth/emailOtp";
 
@@ -24,10 +28,25 @@ function looksLikeSchool(email: string, source?: string | null): boolean {
   );
 }
 
+/* ------------------------------------------------------------------ */
+/* Action: send OTP email (triggered by scheduler from mutations)      */
+/* ------------------------------------------------------------------ */
+
+/** @internal Action that sends the OTP email via Resend. */
+export const sendOtpEmail = action({
+  args: { email: v.string(), code: v.string() },
+  handler: async (_ctx, { email, code }) => {
+    await sendZorbiVerificationEmail(email, code);
+  },
+});
+
+/* ------------------------------------------------------------------ */
+/* Public mutations — used by the frontend                             */
+/* ------------------------------------------------------------------ */
+
 /**
  * Step 1: Request an OTP for waitlist signup.
- * Sends a 6-digit code to the email. The code is stored in-memory on the
- * client and verified server-side in step 2. Rate-limited to prevent abuse.
+ * Stores the OTP record and schedules the email via a separate action.
  */
 export const requestWaitlistOtp = mutation({
   args: {
@@ -45,28 +64,18 @@ export const requestWaitlistOtp = mutation({
       .query("waitlist")
       .withIndex("by_email", (q) => q.eq("email", normalized))
       .first();
-    if (existing) {
+    if (existing && existing.verified) {
       return { status: "already_registered" as const };
     }
 
-    // Generate 6-digit code
     const code = Math.floor(100000 + Math.random() * 900000).toString();
 
-    // Store the pending verification in the waitlist table
-    // with verified=false and the OTP code
-    const pending = await ctx.db
-      .query("waitlist")
-      .withIndex("by_email", (q) => q.eq("email", normalized))
-      .first();
-
-    if (pending && !pending.verified) {
-      // Update existing pending record
-      await ctx.db.patch(pending._id, {
+    if (existing && !existing.verified) {
+      await ctx.db.patch(existing._id, {
         otpCode: code,
-        otpExpiry: Date.now() + 15 * 60 * 1000, // 15 minutes
+        otpExpiry: Date.now() + 15 * 60 * 1000,
       });
     } else {
-      // Create new pending record
       await ctx.db.insert("waitlist", {
         email: normalized,
         source,
@@ -77,8 +86,11 @@ export const requestWaitlistOtp = mutation({
       });
     }
 
-    // Send the OTP email
-    await sendZorbiVerificationEmail(normalized, code);
+    // Schedule the email send via a separate action (mutations can't use fetch)
+    await ctx.scheduler.runAfter(0, api.waitlist.sendOtpEmail, {
+      email: normalized,
+      code,
+    });
 
     return { status: "otp_sent" as const };
   },
@@ -104,10 +116,7 @@ export const verifyWaitlistOtp = mutation({
     }
 
     if (pending.verified) {
-      return {
-        status: "already_registered" as const,
-        createdAt: pending.createdAt,
-      };
+      return { status: "already_registered" as const, createdAt: pending.createdAt };
     }
 
     if (!pending.otpCode || !pending.otpExpiry) {
@@ -122,7 +131,6 @@ export const verifyWaitlistOtp = mutation({
       throw new Error("Incorrect code. Please try again.");
     }
 
-    // Mark as verified, clear OTP fields
     await ctx.db.patch(pending._id, {
       verified: true,
       otpCode: undefined,
@@ -130,11 +138,7 @@ export const verifyWaitlistOtp = mutation({
     });
 
     const all = await ctx.db.query("waitlist").collect();
-    return {
-      status: "registered" as const,
-      position: all.length,
-      createdAt: pending.createdAt,
-    };
+    return { status: "registered" as const, position: all.length, createdAt: pending.createdAt };
   },
 });
 
@@ -158,21 +162,24 @@ export const resendWaitlistOtp = mutation({
       return { status: "already_registered" as const };
     }
 
-    // Generate new code
     const code = Math.floor(100000 + Math.random() * 900000).toString();
     await ctx.db.patch(pending._id, {
       otpCode: code,
       otpExpiry: Date.now() + 15 * 60 * 1000,
     });
 
-    await sendZorbiVerificationEmail(normalized, code);
+    // Schedule the email send via a separate action
+    await ctx.scheduler.runAfter(0, api.waitlist.sendOtpEmail, {
+      email: normalized,
+      code,
+    });
+
     return { status: "otp_sent" as const };
   },
 });
 
 /**
- * Backward-compatible join function (deprecated — use requestWaitlistOtp + verifyWaitlistOtp).
- * For now, just sends an OTP and auto-verifies for simplicity.
+ * Backward-compatible join function (deprecated — use OTP flow).
  */
 export const join = mutation({
   args: {
@@ -195,7 +202,6 @@ export const join = mutation({
     }
 
     if (existing && !existing.verified) {
-      // Update existing pending record to verified
       await ctx.db.patch(existing._id, {
         verified: true,
         otpCode: undefined,
@@ -229,9 +235,7 @@ export const adminStats = query({
   args: {},
   handler: async (ctx) => {
     const userId = (
-      await import("@convex-dev/auth/server").then((m) =>
-        m.getAuthUserId(ctx),
-      )
+      await import("@convex-dev/auth/server").then((m) => m.getAuthUserId(ctx))
     );
     if (userId === null) throw new Error("Please sign in first.");
     const user = await ctx.db.get(userId);
@@ -257,9 +261,7 @@ export const adminStats = query({
       total: verified.length,
       pending: all.filter((r) => !r.verified).length,
       thisWeek: verified.filter((r) => r.createdAt >= weekAgo).length,
-      schoolSignups: verified.filter((r) =>
-        looksLikeSchool(r.email, r.source),
-      ).length,
+      schoolSignups: verified.filter((r) => looksLikeSchool(r.email, r.source)).length,
       registeredSchools: schools.length,
       recent,
     };
