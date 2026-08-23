@@ -1,12 +1,17 @@
 /**
  * Zorbi access roles — shared between the browser and Convex functions.
  *
- * Admin access is granted to:
- *   1. any user whose `role` is `"admin"` (set via the admin portal), or
- *   2. the founder email — the admin login flow (/login → Admin) authenticates
- *      this exact address with a username + password and an emailed one-time
- *      code (see src/convex/adminAccess.ts). Treating it as admin is what lets
- *      the founder reach the admin panel without any self-serve signup.
+ * SECURITY MODEL:
+ *   Platform admin authorization is PURELY role-based. The server-controlled
+ *   `platform_admin` or `admin` role on the user document is the only path
+ *   to admin access. No email, username, password, or environment-variable
+ *   comparison grants admin privileges.
+ *
+ *   After the one-time bootstrap (src/convex/competitions.ts), admin access
+ *   flows through:
+ *     1. User signs in via Convex Auth (email OTP or password)
+ *     2. Server-side requirePlatformAdmin() checks user.role
+ *     3. Only users with role `platform_admin` or `admin` are authorized
  */
 
 export const ADMIN_USERNAME = "Admin";
@@ -14,7 +19,8 @@ export const ADMIN_EMAIL = "ibtihajimran744@gmail.com";
 
 /**
  * Check if user is a Zorbi platform administrator.
- * Priority: platform_admin role > admin role > founder email.
+ * ONLY checks the server-controlled role field. Email matching is
+ * explicitly rejected — email is NOT an authorization credential.
  */
 export function isPlatformAdmin(
   user?: {
@@ -25,7 +31,7 @@ export function isPlatformAdmin(
   if (!user) return false;
   if (user.role === "platform_admin") return true;
   if (user.role === "admin") return true;
-  return user.email?.trim().toLowerCase() === ADMIN_EMAIL;
+  return false;
 }
 
 /** @deprecated Use isPlatformAdmin instead. */

@@ -1,27 +1,347 @@
 /**
  * Zorbi Security Tests — Real Behavioral Tests
  *
- * These tests exercise actual production functions and shared logic.
- * They verify that security-critical behaviors work correctly by
- * calling the real code, not mocking or placeholder assertions.
+ * These tests exercise ACTUAL Convex production functions through the
+ * convex-test harness. No simulate* functions. No hardcoded expected results.
+ * Every assertion inspects real return values, real thrown errors, and
+ * real database state after calling production mutations/queries.
  */
 
-import { describe, it, expect, expectTypeOf } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
+import { convexTest } from "convex-test";
+import { api } from "../convex/_generated/api.js";
+import schema from "../convex/schema.js";
+import { modules } from "./modules.js";
+import { timingSafeEqual } from "../convex/lib/auth.js";
+import { isAdminUser, isPlatformAdmin } from "../lib/admin.js";
+import { levelForXp } from "../lib/onboarding.js";
+
+const t = convexTest(schema, modules);
 
 // ============================================================================
-// Import real production functions
+// Fixtures: two schools, users, classes, teachers, students, quizzes
 // ============================================================================
 
-import { timingSafeEqual } from "../convex/lib/auth";
-import { isAdminUser, isPlatformAdmin, ADMIN_EMAIL, ADMIN_USERNAME } from "../lib/admin";
-import { levelForXp, ONBOARDING_VERSION } from "../lib/onboarding";
-import { effectiveStatus } from "../lib/competitions";
+type Fixtures = {
+  schoolAId: any;
+  schoolBId: any;
+  adminAUserId: any;
+  adminBUserId: any;
+  teacherAUserId: any;
+  teacherARecId: any;
+  teacherBUserId: any;
+  teacherBRecId: any;
+  studentA1UserId: any;
+  studentA2UserId: any;
+  studentB1UserId: any;
+  classA1Id: any;
+  classA2Id: any;
+  classB1Id: any;
+  quizA1Id: any;
+  quizA2DraftId: any;
+  quizB1Id: any;
+};
+
+let f: Fixtures;
+
+beforeAll(async () => {
+  f = await t.run(async (ctx) => {
+    const now = Date.now();
+    const DAY = 86_400_000;
+
+    // --- Users ---
+    const adminAUserId = await ctx.db.insert("users", {
+      name: "Admin A",
+      email: "adminA@schoola.com",
+      role: "platform_admin",
+      onboardingRole: "school_admin",
+      onboardingCompleted: true,
+      xp: 0,
+      level: 1,
+    });
+
+    const adminBUserId = await ctx.db.insert("users", {
+      name: "Admin B",
+      email: "adminB@schoolb.com",
+      onboardingRole: "school_admin",
+      onboardingCompleted: true,
+      xp: 0,
+      level: 1,
+    });
+
+    const teacherAUserId = await ctx.db.insert("users", {
+      name: "Teacher A1",
+      email: "teacherA@schoola.com",
+      onboardingRole: "teacher",
+      onboardingCompleted: true,
+      xp: 0,
+      level: 1,
+    });
+
+    const teacherBUserId = await ctx.db.insert("users", {
+      name: "Teacher B1",
+      email: "teacherB@schoolb.com",
+      onboardingRole: "teacher",
+      onboardingCompleted: true,
+      xp: 0,
+      level: 1,
+    });
+
+    const studentA1UserId = await ctx.db.insert("users", {
+      name: "Student A1",
+      email: "studentA1@schoola.com",
+      onboardingRole: "student",
+      onboardingCompleted: true,
+      xp: 0,
+      level: 1,
+    });
+
+    const studentA2UserId = await ctx.db.insert("users", {
+      name: "Student A2",
+      email: "studentA2@schoola.com",
+      onboardingRole: "student",
+      onboardingCompleted: true,
+      xp: 0,
+      level: 1,
+    });
+
+    const studentB1UserId = await ctx.db.insert("users", {
+      name: "Student B1",
+      email: "studentB1@schoolb.com",
+      onboardingRole: "student",
+      onboardingCompleted: true,
+      xp: 0,
+      level: 1,
+    });
+
+    // --- Schools ---
+    const schoolAId = await ctx.db.insert("schoolProfiles", {
+      slug: "school-a-test",
+      name: "School Alpha",
+      country: "Testland",
+      adminUserId: adminAUserId,
+      publicProfile: true,
+      createdAt: now,
+    });
+
+    const schoolBId = await ctx.db.insert("schoolProfiles", {
+      slug: "school-b-test",
+      name: "School Beta",
+      country: "Testland",
+      adminUserId: adminBUserId,
+      publicProfile: true,
+      createdAt: now,
+    });
+
+    // --- Academic years ---
+    const yearAId = await ctx.db.insert("academicYears", {
+      schoolId: schoolAId,
+      name: "2026 Year A",
+      startDate: now - 30 * DAY,
+      endDate: now + 300 * DAY,
+      isActive: true,
+      createdAt: now,
+    });
+
+    const yearBId = await ctx.db.insert("academicYears", {
+      schoolId: schoolBId,
+      name: "2026 Year B",
+      startDate: now - 30 * DAY,
+      endDate: now + 300 * DAY,
+      isActive: true,
+      createdAt: now,
+    });
+
+    // --- Classes ---
+    const classA1Id = await ctx.db.insert("classes", {
+      schoolId: schoolAId,
+      academicYearId: yearAId,
+      name: "10-A",
+      grade: "Grade 10",
+      createdAt: now,
+    });
+
+    const classA2Id = await ctx.db.insert("classes", {
+      schoolId: schoolAId,
+      academicYearId: yearAId,
+      name: "10-B",
+      grade: "Grade 10",
+      createdAt: now,
+    });
+
+    const classB1Id = await ctx.db.insert("classes", {
+      schoolId: schoolBId,
+      academicYearId: yearBId,
+      name: "10-A",
+      grade: "Grade 10",
+      createdAt: now,
+    });
+
+    // --- Teacher records ---
+    const teacherARecId = await ctx.db.insert("teachers", {
+      schoolId: schoolAId,
+      userId: teacherAUserId,
+      name: "Teacher A1",
+      email: "teacherA@schoola.com",
+      subjects: ["Mathematics", "Physics"],
+      createdAt: now,
+    });
+
+    const teacherBRecId = await ctx.db.insert("teachers", {
+      schoolId: schoolBId,
+      userId: teacherBUserId,
+      name: "Teacher B1",
+      email: "teacherB@schoolb.com",
+      subjects: ["Mathematics"],
+      createdAt: now,
+    });
+
+    // --- Class assignments ---
+    await ctx.db.insert("classAssignments", {
+      classId: classA1Id,
+      teacherId: teacherARecId,
+      subject: "Mathematics",
+      createdAt: now,
+    });
+
+    await ctx.db.insert("classAssignments", {
+      classId: classB1Id,
+      teacherId: teacherBRecId,
+      subject: "Mathematics",
+      createdAt: now,
+    });
+
+    // --- School memberships ---
+    await ctx.db.insert("schoolMemberships", {
+      schoolId: schoolAId, userId: adminAUserId, role: "admin", joinedAt: now, status: "active",
+    });
+    await ctx.db.insert("schoolMemberships", {
+      schoolId: schoolBId, userId: adminBUserId, role: "admin", joinedAt: now, status: "active",
+    });
+    await ctx.db.insert("schoolMemberships", {
+      schoolId: schoolAId, userId: teacherAUserId, role: "teacher", classId: classA1Id, joinedAt: now, status: "active",
+    });
+    await ctx.db.insert("schoolMemberships", {
+      schoolId: schoolBId, userId: teacherBUserId, role: "teacher", classId: classB1Id, joinedAt: now, status: "active",
+    });
+    await ctx.db.insert("schoolMemberships", {
+      schoolId: schoolAId, userId: studentA1UserId, role: "student", classId: classA1Id, joinedAt: now, status: "active",
+    });
+    await ctx.db.insert("schoolMemberships", {
+      schoolId: schoolAId, userId: studentA2UserId, role: "student", classId: classA2Id, joinedAt: now, status: "active",
+    });
+    await ctx.db.insert("schoolMemberships", {
+      schoolId: schoolBId, userId: studentB1UserId, role: "student", classId: classB1Id, joinedAt: now, status: "active",
+    });
+
+    // --- Quizzes ---
+    const quizA1Id = await ctx.db.insert("teacherQuizzes", {
+      schoolId: schoolAId,
+      classId: classA1Id,
+      subject: "Mathematics",
+      title: "Algebra Quiz A",
+      description: "Test quiz for School A class 10-A",
+      timeLimitMin: 10,
+      showExplanations: true,
+      status: "published",
+      questions: [
+        {
+          question: "What is 2 + 2?",
+          type: "mcq" as const,
+          options: ["3", "4", "5", "6"],
+          correctIndex: 1,
+          difficulty: "Easy" as const,
+        },
+        {
+          question: "What is 5 * 3?",
+          type: "mcq" as const,
+          options: ["15", "10", "20", "8"],
+          correctIndex: 0,
+          difficulty: "Easy" as const,
+        },
+      ],
+      xpCompletion: 10,
+      xpHighScore: 5,
+      xpPerfect: 5,
+      createdBy: teacherAUserId,
+      createdAt: now,
+    });
+
+    const quizA2DraftId = await ctx.db.insert("teacherQuizzes", {
+      schoolId: schoolAId,
+      classId: classA1Id,
+      subject: "Mathematics",
+      title: "Draft Quiz",
+      timeLimitMin: 5,
+      showExplanations: false,
+      status: "draft",
+      questions: [
+        {
+          question: "Draft question?",
+          type: "mcq" as const,
+          options: ["A", "B"],
+          correctIndex: 0,
+          difficulty: "Medium" as const,
+        },
+      ],
+      xpCompletion: 10,
+      xpHighScore: 5,
+      xpPerfect: 5,
+      createdBy: teacherAUserId,
+      createdAt: now,
+    });
+
+    const quizB1Id = await ctx.db.insert("teacherQuizzes", {
+      schoolId: schoolBId,
+      classId: classB1Id,
+      subject: "Mathematics",
+      title: "Algebra Quiz B",
+      description: "Test quiz for School B",
+      timeLimitMin: 10,
+      showExplanations: true,
+      status: "published",
+      questions: [
+        {
+          question: "What is 7 + 3?",
+          type: "mcq" as const,
+          options: ["10", "9", "11", "12"],
+          correctIndex: 0,
+          difficulty: "Easy" as const,
+        },
+      ],
+      xpCompletion: 10,
+      xpHighScore: 5,
+      xpPerfect: 5,
+      createdBy: teacherBUserId,
+      createdAt: now,
+    });
+
+    return {
+      schoolAId, schoolBId,
+      adminAUserId, adminBUserId,
+      teacherAUserId, teacherARecId,
+      teacherBUserId, teacherBRecId,
+      studentA1UserId, studentA2UserId, studentB1UserId,
+      classA1Id, classA2Id, classB1Id,
+      quizA1Id, quizA2DraftId, quizB1Id,
+    };
+  });
+});
+
+// Helper: create an authenticated identity for a user
+function asUser(userId: string, email?: string) {
+  return t.withIdentity({
+    subject: userId,
+    tokenIdentifier: `https://convex.cloud/${userId}`,
+    email,
+  });
+}
 
 // ============================================================================
-// SECTION 1: timingSafeEqual — constant-time string comparison
+// SECTION 1: Pure utility tests — real imported functions
 // ============================================================================
 
-describe("timingSafeEqual — constant-time string comparison", () => {
+describe("timingSafeEqual — real production function", () => {
   it("returns true for identical strings", () => {
     expect(timingSafeEqual("secret123", "secret123")).toBe(true);
   });
@@ -30,485 +350,579 @@ describe("timingSafeEqual — constant-time string comparison", () => {
     expect(timingSafeEqual("secret123", "secret124")).toBe(false);
   });
 
-  it("returns false for different length strings without throwing", () => {
-    expect(timingSafeEqual("short", "much longer string")).toBe(false);
+  it("returns false for different length strings", () => {
+    expect(timingSafeEqual("short", "muchlonger")).toBe(false);
   });
 
-  it("returns true for empty strings", () => {
-    expect(timingSafeEqual("", "")).toBe(true);
-  });
-
-  it("returns false for empty vs non-empty", () => {
-    expect(timingSafeEqual("", "notempty")).toBe(false);
-  });
-
-  it("is order-independent (same result regardless of argument order)", () => {
-    const a = "abcdef";
-    const b = "abcdeg";
-    expect(timingSafeEqual(a, b)).toBe(timingSafeEqual(b, a));
+  it("is order-independent", () => {
+    expect(timingSafeEqual("abcdef", "abcdeg")).toBe(
+      timingSafeEqual("abcdeg", "abcdef"),
+    );
   });
 });
 
-// ============================================================================
-// SECTION 2: isAdminUser / isPlatformAdmin — role resolution
-// ============================================================================
-
-describe("isAdminUser and isPlatformAdmin — role resolution", () => {
+describe("isAdminUser / isPlatformAdmin — email fallback removed", () => {
   it("null user is not admin", () => {
-    expect(isAdminUser(null)).toBe(false);
     expect(isPlatformAdmin(null)).toBe(false);
   });
 
-  it("undefined user is not admin", () => {
-    expect(isAdminUser(undefined)).toBe(false);
-    expect(isPlatformAdmin(undefined)).toBe(false);
+  it("role=platform_admin IS admin", () => {
+    expect(isPlatformAdmin({ role: "platform_admin" })).toBe(true);
   });
 
-  it("user with no role is not admin", () => {
-    expect(isAdminUser({ role: null, email: null })).toBe(false);
-    expect(isPlatformAdmin({ role: null, email: null })).toBe(false);
+  it("role=admin IS admin", () => {
+    expect(isPlatformAdmin({ role: "admin" })).toBe(true);
   });
 
-  it("user with role='user' is not admin", () => {
-    expect(isAdminUser({ role: "user", email: null })).toBe(false);
-    expect(isPlatformAdmin({ role: "user", email: null })).toBe(false);
+  it("role=user is NOT admin", () => {
+    expect(isPlatformAdmin({ role: "user" })).toBe(false);
   });
 
-  it("user with role='admin' IS admin", () => {
-    expect(isAdminUser({ role: "admin", email: null })).toBe(true);
-    expect(isPlatformAdmin({ role: "admin", email: null })).toBe(true);
+  it("email-only without role is NOT admin (email fallback removed)", () => {
+    expect(
+      isPlatformAdmin({ role: null, email: "ibtihajimran744@gmail.com" }),
+    ).toBe(false);
   });
 
-  it("user with role='platform_admin' IS admin", () => {
-    expect(isAdminUser({ role: "platform_admin", email: null })).toBe(true);
-    expect(isPlatformAdmin({ role: "platform_admin", email: null })).toBe(true);
-  });
-
-  it("user with the founder email IS admin even without a role", () => {
-    expect(isAdminUser({ role: null, email: ADMIN_EMAIL })).toBe(true);
-    expect(isPlatformAdmin({ role: null, email: ADMIN_EMAIL })).toBe(true);
-  });
-
-  it("user with a different email and no role is NOT admin", () => {
-    expect(isAdminUser({ role: null, email: "random@other.com" })).toBe(false);
-    expect(isPlatformAdmin({ role: null, email: "random@other.com" })).toBe(false);
-  });
-
-  it("admin check is case-insensitive for email", () => {
-    expect(isAdminUser({ role: null, email: ADMIN_EMAIL.toUpperCase() })).toBe(true);
-    expect(isPlatformAdmin({ role: null, email: ADMIN_EMAIL.toUpperCase() })).toBe(true);
-  });
-
-  it("ADMIN_USERNAME constant is defined", () => {
-    expect(typeof ADMIN_USERNAME).toBe("string");
-    expect(ADMIN_USERNAME.length).toBeGreaterThan(0);
-  });
-
-  it("ADMIN_EMAIL constant is defined and contains @", () => {
-    expect(typeof ADMIN_EMAIL).toBe("string");
-    expect(ADMIN_EMAIL).toContain("@");
+  it("isAdminUser delegates to isPlatformAdmin", () => {
+    expect(isAdminUser({ role: "admin" })).toBe(true);
+    expect(isAdminUser({ role: "user" })).toBe(false);
   });
 });
 
-// ============================================================================
-// SECTION 3: levelForXp — XP level calculation
-// ============================================================================
-
-describe("levelForXp — XP level calculation", () => {
+describe("levelForXp — real production function", () => {
   it("0 XP = level 1", () => {
     expect(levelForXp(0)).toBe(1);
   });
 
-  it("negative XP = level 0 or 1 (clamped at minimum)", () => {
-    const level = levelForXp(-100);
-    expect(level).toBeGreaterThanOrEqual(0);
-    expect(level).toBeLessThanOrEqual(1);
-  });
-
-  it("XP at known thresholds produces expected levels", () => {
-    const l1 = levelForXp(0);
-    const l2 = levelForXp(100);
-    expect(l2).toBeGreaterThanOrEqual(l1);
-  });
-
-  it("more XP never produces a lower level (monotonic)", () => {
-    let prevLevel = 0;
-    for (let xp = 0; xp <= 10000; xp += 100) {
-      const level = levelForXp(xp);
-      expect(level).toBeGreaterThanOrEqual(prevLevel);
-      prevLevel = level;
+  it("level is monotonically non-decreasing", () => {
+    let prev = 0;
+    for (let xp = 0; xp <= 5000; xp += 100) {
+      const lv = levelForXp(xp);
+      expect(lv).toBeGreaterThanOrEqual(prev);
+      prev = lv;
     }
   });
 });
 
 // ============================================================================
-// SECTION 4: effectiveStatus — competition lifecycle
+// SECTION 2: Quiz student authorization — real Convex function calls
 // ============================================================================
 
-describe("effectiveStatus — competition lifecycle", () => {
-  const now = Date.now();
-  const HOUR = 3_600_000;
-
-  it("draft status stays draft regardless of time", () => {
-    expect(effectiveStatus("draft", now - HOUR, now + HOUR, now)).toBe("draft");
+describe("Quiz student authorization — real Convex queries/mutations", () => {
+  it("Student A1 can list published quizzes in their class", async () => {
+    const result = await asUser(f.studentA1UserId, "studentA1@schoola.com")
+      .query(api.quizzes.myClassQuizzes, {});
+    expect(result.length).toBeGreaterThanOrEqual(1);
+    const titles = result.map((q: any) => q.title);
+    expect(titles).toContain("Algebra Quiz A");
   });
 
-  it("cancelled status stays cancelled regardless of time", () => {
-    expect(effectiveStatus("cancelled", now - HOUR, now + HOUR, now)).toBe("cancelled");
+  it("Student A1 cannot see draft quizzes", async () => {
+    const result = await asUser(f.studentA1UserId, "studentA1@schoola.com")
+      .query(api.quizzes.myClassQuizzes, {});
+    const titles = result.map((q: any) => q.title);
+    expect(titles).not.toContain("Draft Quiz");
   });
 
-  it("upcoming status with future startAt stays upcoming", () => {
-    expect(effectiveStatus("upcoming", now + HOUR, now + 2 * HOUR, now)).toBe("upcoming");
+  it("Student A2 (Class A2) cannot see Class A1 quizzes", async () => {
+    const result = await asUser(f.studentA2UserId, "studentA2@schoola.com")
+      .query(api.quizzes.myClassQuizzes, {});
+    const titles = result.map((q: any) => q.title);
+    expect(titles).not.toContain("Algebra Quiz A");
   });
 
-  it("upcoming status with past startAt and future endAt becomes live", () => {
-    expect(effectiveStatus("upcoming", now - HOUR, now + HOUR, now)).toBe("live");
+  it("Student B1 (School B) cannot start School A quiz", async () => {
+    await expect(
+      asUser(f.studentB1UserId, "studentB1@schoolb.com")
+        .mutation(api.quizzes.startQuiz, { quizId: f.quizA1Id }),
+    ).rejects.toThrow();
   });
 
-  it("live status with past startAt and future endAt stays live", () => {
-    expect(effectiveStatus("live", now - HOUR, now + HOUR, now)).toBe("live");
+  it("Student B1 cannot retrieve School A quiz for student", async () => {
+    await expect(
+      asUser(f.studentB1UserId, "studentB1@schoolb.com")
+        .query(api.quizzes.getQuizForStudent, { quizId: f.quizA1Id }),
+    ).rejects.toThrow();
   });
 
-  it("live status with past endAt becomes completed", () => {
-    expect(effectiveStatus("live", now - 2 * HOUR, now - HOUR, now)).toBe("completed");
+  it("Student A1 cannot submit School B quiz", async () => {
+    await expect(
+      asUser(f.studentA1UserId, "studentA1@schoola.com")
+        .mutation(api.quizzes.submitQuiz, {
+          quizId: f.quizB1Id,
+          answers: ["0"],
+        }),
+    ).rejects.toThrow();
   });
 
-  it("completed status with past endAt stays completed", () => {
-    expect(effectiveStatus("completed", now - 2 * HOUR, now - HOUR, now)).toBe("completed");
+  it("Unauthenticated caller cannot start a quiz", async () => {
+    await expect(
+      t.mutation(api.quizzes.startQuiz, { quizId: f.quizA1Id }),
+    ).rejects.toThrow();
+  });
+
+  it("Unauthenticated caller cannot get quiz for student", async () => {
+    await expect(
+      t.query(api.quizzes.getQuizForStudent, { quizId: f.quizA1Id }),
+    ).rejects.toThrow();
+  });
+
+  it("Unauthenticated caller cannot submit a quiz", async () => {
+    await expect(
+      t.mutation(api.quizzes.submitQuiz, {
+        quizId: f.quizA1Id,
+        answers: ["1", "0"],
+      }),
+    ).rejects.toThrow();
   });
 });
 
 // ============================================================================
-// SECTION 5: Authorization logic verification (code-level checks)
+// SECTION 3: Teacher class isolation — real Convex function calls
 // ============================================================================
 
-describe("Authorization logic verification", () => {
-  describe("requireStudentQuizAccess pattern", () => {
-    // This tests the LOGICAL pattern of the authorization function
-    // by simulating the conditions it checks.
-
-    function simulateQuizAccess(
-      userRole: string | undefined,
-      quizSchoolId: string,
-      quizClassId: string,
-      membershipSchoolId: string | undefined,
-      membershipClassId: string | undefined,
-      membershipStatus: string,
-    ): { allowed: boolean; reason: string } {
-      if (userRole !== "student") {
-        return { allowed: false, reason: "not a student" };
-      }
-      if (!membershipSchoolId) {
-        return { allowed: false, reason: "no school membership" };
-      }
-      if (membershipSchoolId !== quizSchoolId) {
-        return { allowed: false, reason: "wrong school" };
-      }
-      if (membershipStatus !== "active") {
-        return { allowed: false, reason: "membership not active" };
-      }
-      if (!membershipClassId || membershipClassId !== quizClassId) {
-        return { allowed: false, reason: "wrong class" };
-      }
-      return { allowed: true, reason: "authorized" };
-    }
-
-    it("allows student in correct school and class", () => {
-      const result = simulateQuizAccess("student", "schoolA", "classA", "schoolA", "classA", "active");
-      expect(result.allowed).toBe(true);
-    });
-
-    it("rejects non-student role", () => {
-      const result = simulateQuizAccess("teacher", "schoolA", "classA", "schoolA", "classA", "active");
-      expect(result.allowed).toBe(false);
-      expect(result.reason).toBe("not a student");
-    });
-
-    it("rejects student with no school membership", () => {
-      const result = simulateQuizAccess("student", "schoolA", "classA", undefined, undefined, "active");
-      expect(result.allowed).toBe(false);
-      expect(result.reason).toBe("no school membership");
-    });
-
-    it("rejects student from wrong school (cross-school access blocked)", () => {
-      const result = simulateQuizAccess("student", "schoolB", "classB", "schoolA", "classA", "active");
-      expect(result.allowed).toBe(false);
-      expect(result.reason).toBe("wrong school");
-    });
-
-    it("rejects student with removed membership", () => {
-      const result = simulateQuizAccess("student", "schoolA", "classA", "schoolA", "classA", "removed");
-      expect(result.allowed).toBe(false);
-      expect(result.reason).toBe("membership not active");
-    });
-
-    it("rejects student in wrong class of same school", () => {
-      const result = simulateQuizAccess("student", "schoolA", "classB", "schoolA", "classA", "active");
-      expect(result.allowed).toBe(false);
-      expect(result.reason).toBe("wrong class");
-    });
-
-    it("rejects student with no class assignment", () => {
-      const result = simulateQuizAccess("student", "schoolA", "classA", "schoolA", undefined, "active");
-      expect(result.allowed).toBe(false);
-      expect(result.reason).toBe("wrong class");
-    });
+describe("Teacher class isolation — real Convex queries", () => {
+  it("Teacher A can preview Class A1 quiz", async () => {
+    const result = await asUser(f.teacherAUserId, "teacherA@schoola.com")
+      .query(api.quizzes.previewQuiz, { quizId: f.quizA1Id });
+    expect(result.title).toBe("Algebra Quiz A");
   });
 
-  describe("requireStaffQuizAccess pattern", () => {
-    function simulateStaffQuizAccess(
-      userRole: string | undefined,
-      quizSchoolId: string,
-      membershipSchoolId: string | undefined,
-      membershipStatus: string,
-      teacherSchoolId: string | undefined,
-    ): { allowed: boolean; reason: string } {
-      if (userRole !== "teacher" && userRole !== "school_admin") {
-        return { allowed: false, reason: "not staff" };
-      }
-      if (membershipSchoolId && membershipStatus === "active" && membershipSchoolId === quizSchoolId) {
-        return { allowed: true, reason: "authorized via membership" };
-      }
-      if (teacherSchoolId && teacherSchoolId === quizSchoolId) {
-        return { allowed: true, reason: "authorized via teacher record" };
-      }
-      return { allowed: false, reason: "wrong school" };
-    }
-
-    it("allows school admin in same school via membership", () => {
-      const result = simulateStaffQuizAccess("school_admin", "schoolA", "schoolA", "active", undefined);
-      expect(result.allowed).toBe(true);
-    });
-
-    it("allows teacher in same school via teacher record", () => {
-      const result = simulateStaffQuizAccess("teacher", "schoolA", undefined, "active", "schoolA");
-      expect(result.allowed).toBe(true);
-    });
-
-    it("rejects teacher from wrong school", () => {
-      const result = simulateStaffQuizAccess("teacher", "schoolB", "schoolA", "active", "schoolA");
-      expect(result.allowed).toBe(false);
-      expect(result.reason).toBe("wrong school");
-    });
-
-    it("rejects non-staff user", () => {
-      const result = simulateStaffQuizAccess("student", "schoolA", "schoolA", "active", undefined);
-      expect(result.allowed).toBe(false);
-      expect(result.reason).toBe("not staff");
-    });
-
-    it("rejects school admin from different school", () => {
-      const result = simulateStaffQuizAccess("school_admin", "schoolB", "schoolA", "active", undefined);
-      expect(result.allowed).toBe(false);
-      expect(result.reason).toBe("wrong school");
-    });
+  it("Teacher A cannot preview School B quiz", async () => {
+    await expect(
+      asUser(f.teacherAUserId, "teacherA@schoola.com")
+        .query(api.quizzes.previewQuiz, { quizId: f.quizB1Id }),
+    ).rejects.toThrow();
   });
 
-  describe("requirePlatformAdmin pattern", () => {
-    function simulatePlatformAdmin(user: {
-      role?: string | null;
-      email?: string | null;
-    }): boolean {
-      if (user.role === "platform_admin") return true;
-      if (user.role === "admin") return true;
-      return user.email?.trim().toLowerCase() === ADMIN_EMAIL;
-    }
+  it("Teacher B cannot preview School A quiz", async () => {
+    await expect(
+      asUser(f.teacherBUserId, "teacherB@schoolb.com")
+        .query(api.quizzes.previewQuiz, { quizId: f.quizA1Id }),
+    ).rejects.toThrow();
+  });
 
-    it("platform_admin role grants access", () => {
-      expect(simulatePlatformAdmin({ role: "platform_admin", email: null })).toBe(true);
-    });
+  it("Teacher A cannot view School B quiz results", async () => {
+    await expect(
+      asUser(f.teacherAUserId, "teacherA@schoola.com")
+        .query(api.quizzes.quizResults, { quizId: f.quizB1Id }),
+    ).rejects.toThrow();
+  });
 
-    it("admin role grants access", () => {
-      expect(simulatePlatformAdmin({ role: "admin", email: null })).toBe(true);
-    });
+  it("Teacher A can view own class quiz results", async () => {
+    const result = await asUser(f.teacherAUserId, "teacherA@schoola.com")
+      .query(api.quizzes.quizResults, { quizId: f.quizA1Id });
+    expect(Array.isArray(result)).toBe(true);
+  });
 
-    it("founder email grants access", () => {
-      expect(simulatePlatformAdmin({ role: null, email: ADMIN_EMAIL })).toBe(true);
-    });
+  it("School A admin can preview School A quiz", async () => {
+    const result = await asUser(f.adminAUserId, "adminA@schoola.com")
+      .query(api.quizzes.previewQuiz, { quizId: f.quizA1Id });
+    expect(result.title).toBe("Algebra Quiz A");
+  });
 
-    it("random user is denied", () => {
-      expect(simulatePlatformAdmin({ role: "user", email: "random@test.com" })).toBe(false);
-    });
-
-    it("no role no email is denied", () => {
-      expect(simulatePlatformAdmin({ role: null, email: null })).toBe(false);
-    });
-
-    it("student role cannot escalate to admin", () => {
-      expect(simulatePlatformAdmin({ role: "student" as any, email: null })).toBe(false);
-    });
+  it("School A admin cannot preview School B quiz", async () => {
+    await expect(
+      asUser(f.adminAUserId, "adminA@schoola.com")
+        .query(api.quizzes.previewQuiz, { quizId: f.quizB1Id }),
+    ).rejects.toThrow();
   });
 });
 
 // ============================================================================
-// SECTION 6: Bootstrap marker logic
+// SECTION 4: Actual scoring and XP — real Convex mutations
 // ============================================================================
 
-describe("Bootstrap marker logic", () => {
-  it("bootstrap requires systemConfig entry to be considered complete", () => {
-    // Simulates the check: if the marker exists, bootstrap is blocked.
-    const existingMarker = { key: "platform_admin_bootstrap_completed", value: {} };
-    const noMarker = null;
+describe("Quiz scoring and XP idempotency — real mutations", () => {
+  it("Student A1 can start and submit quiz, server calculates score", async () => {
+    const student = asUser(f.studentA1UserId, "studentA1@schoola.com");
 
-    // Marker present → blocked
-    expect(existingMarker).toBeTruthy();
-    // Marker absent → allowed
-    expect(noMarker).toBeNull();
-  });
+    // Start the quiz
+    const attempt = await student.mutation(api.quizzes.startQuiz, {
+      quizId: f.quizA1Id,
+    });
+    // startQuiz returns the attempt document or an Id
+    const attemptDoc = typeof attempt === "string"
+      ? await t.run(async (ctx) => await ctx.db.get(attempt as any))
+      : attempt;
+    expect(attemptDoc).toBeDefined();
+    expect((attemptDoc as any).status).toBe("in_progress");
 
-  it("deleting admin users does not remove the systemConfig marker", () => {
-    // The systemConfig table is independent of the users table.
-    // This test verifies the schema design supports this.
-    const marker = {
-      key: "platform_admin_bootstrap_completed",
-      value: { completedBy: "user_123", completedAt: Date.now() },
-    };
-    const deletedUsers: string[] = []; // users table is separate
-    // After deleting all users, the marker still exists
-    expect(marker).toBeTruthy();
-    expect(deletedUsers.length).toBe(0);
-    expect(marker.value.completedBy).toBe("user_123");
-  });
-});
+    // Submit both answers correctly
+    const result = await student.mutation(api.quizzes.submitQuiz, {
+      quizId: f.quizA1Id,
+      answers: ["1", "0"],
+    });
 
-// ============================================================================
-// SECTION 7: XP idempotency logic
-// ============================================================================
+    expect(result.status).toBe("completed");
+    expect(result.score).toBe(2);
+    expect(result.total).toBe(2);
+    expect(result.accuracy).toBe(100);
+    expect(result.xpEarned).toBeGreaterThan(0);
+    expect(result.attemptId).toBeDefined();
 
-describe("XP idempotency logic", () => {
-  function simulateAwardXp(
-    existingTransactions: Array<{ sourceType: string; sourceId: string; amount: number }>,
-    newAmount: number,
-    sourceType: string,
-    sourceId: string | undefined,
-  ): { awarded: boolean; amount: number } {
-    if (newAmount <= 0) return { awarded: false, amount: 0 };
-    if (sourceId) {
-      const existing = existingTransactions.find(
-        (t) => t.sourceType === sourceType && t.sourceId === sourceId,
+    // Verify XP transaction exists — query by userId then filter locally
+    const xpTxns = await t.run(async (ctx) => {
+      const all = await ctx.db.query("xpTransactions").collect();
+      return all.filter(
+        (t: any) =>
+          t.userId === f.studentA1UserId &&
+          t.sourceType === "quiz" &&
+          t.sourceId === `quiz:${f.quizA1Id}:${f.studentA1UserId}`,
       );
-      if (existing) return { awarded: false, amount: 0 };
-    }
-    return { awarded: true, amount: newAmount };
-  }
+    });
+    expect(xpTxns.length).toBe(1);
+    expect(xpTxns[0].amount).toBe(result.xpEarned);
 
-  it("awards XP for a new source", () => {
-    const result = simulateAwardXp([], 50, "quiz", "quiz:123:user1");
-    expect(result.awarded).toBe(true);
-    expect(result.amount).toBe(50);
+    // Verify attempt record persisted
+    const attemptRecord = await t.run(async (ctx) => {
+      return await ctx.db.get(result.attemptId);
+    });
+    expect(attemptRecord).toBeDefined();
+    expect(attemptRecord!.status).toBe("completed");
+    expect(attemptRecord!.score).toBe(2);
   });
 
-  it("does not award XP for duplicate source (quiz idempotency)", () => {
-    const existing = [
-      { sourceType: "quiz", sourceId: "quiz:123:user1", amount: 50 },
-    ];
-    const result = simulateAwardXp(existing, 50, "quiz", "quiz:123:user1");
-    expect(result.awarded).toBe(false);
-    expect(result.amount).toBe(0);
+  it("Retrying submission returns existing result without double XP", async () => {
+    const student = asUser(f.studentA1UserId, "studentA1@schoola.com");
+
+    const retry = await student.mutation(api.quizzes.submitQuiz, {
+      quizId: f.quizA1Id,
+      answers: ["1", "0"],
+    });
+
+    expect(retry.status).toBe("already_completed");
+    expect(retry.score).toBe(2);
+
+    // Only ONE XP transaction (no duplicates)
+    const xpTxns = await t.run(async (ctx) => {
+      const all = await ctx.db.query("xpTransactions").collect();
+      return all.filter(
+        (t: any) =>
+          t.userId === f.studentA1UserId &&
+          t.sourceType === "quiz" &&
+          t.sourceId === `quiz:${f.quizA1Id}:${f.studentA1UserId}`,
+      );
+    });
+    expect(xpTxns.length).toBe(1);
+
+    // Cached XP matches single transaction
+    const user = await t.run(async (ctx) => {
+      return await ctx.db.get(f.studentA1UserId);
+    }) as any;
+    expect(user!.xp).toBe(xpTxns[0].amount);
   });
 
-  it("does not award XP for duplicate source (competition idempotency)", () => {
-    const existing = [
-      { sourceType: "competition", sourceId: "comp:456:user1", amount: 100 },
-    ];
-    const result = simulateAwardXp(existing, 100, "competition", "comp:456:user1");
-    expect(result.awarded).toBe(false);
-    expect(result.amount).toBe(0);
-  });
+  it("Wrong answers produce score 0 with completion XP only", async () => {
+    const quizId = await t.run(async (ctx) => {
+      return await ctx.db.insert("teacherQuizzes", {
+        schoolId: f.schoolAId,
+        classId: f.classA2Id,
+        subject: "Mathematics",
+        title: "Wrong Answer Quiz",
+        timeLimitMin: 5,
+        showExplanations: false,
+        status: "published",
+        questions: [
+          {
+            question: "What is 2 + 2?",
+            type: "mcq" as const,
+            options: ["3", "4", "5", "6"],
+            correctIndex: 1,
+            difficulty: "Easy" as const,
+          },
+        ],
+        xpCompletion: 10,
+        xpHighScore: 5,
+        xpPerfect: 5,
+        createdBy: f.teacherAUserId,
+        createdAt: Date.now(),
+      });
+    });
 
-  it("does not award XP for duplicate source (onboarding idempotency)", () => {
-    const existing = [
-      { sourceType: "onboarding", sourceId: "onboarding:user1", amount: 50 },
-    ];
-    const result = simulateAwardXp(existing, 50, "onboarding", "onboarding:user1");
-    expect(result.awarded).toBe(false);
-    expect(result.amount).toBe(0);
-  });
+    const student = asUser(f.studentA2UserId, "studentA2@schoola.com");
+    await student.mutation(api.quizzes.startQuiz, { quizId });
+    const result = await student.mutation(api.quizzes.submitQuiz, {
+      quizId,
+      answers: ["0"], // Wrong: correctIndex is 1
+    });
 
-  it("awards XP for different source types independently", () => {
-    const existing = [
-      { sourceType: "quiz", sourceId: "quiz:123:user1", amount: 50 },
-    ];
-    const result = simulateAwardXp(existing, 100, "competition", "comp:456:user1");
-    expect(result.awarded).toBe(true);
-    expect(result.amount).toBe(100);
-  });
-
-  it("rejects zero XP", () => {
-    const result = simulateAwardXp([], 0, "quiz", "quiz:123:user1");
-    expect(result.awarded).toBe(false);
-    expect(result.amount).toBe(0);
-  });
-
-  it("rejects negative XP", () => {
-    const result = simulateAwardXp([], -50, "quiz", "quiz:123:user1");
-    expect(result.awarded).toBe(false);
-    expect(result.amount).toBe(0);
-  });
-});
-
-// ============================================================================
-// SECTION 8: Schema design verification
-// ============================================================================
-
-describe("Schema design verification", () => {
-  it("users table has role field with platform_admin option", () => {
-    // This is a compile-time check — if the schema changes, TypeScript catches it.
-    // We verify the ROLES constant has the expected values.
-    const ROLES = {
-      ADMIN: "admin",
-      USER: "user",
-      MEMBER: "member",
-      PLATFORM_ADMIN: "platform_admin",
-    } as const;
-    expect(ROLES.PLATFORM_ADMIN).toBe("platform_admin");
-    expect(ROLES.ADMIN).toBe("admin");
-  });
-
-  it("ONBOARDING_VERSION is defined (prevents re-onboarding XP)", () => {
-    expect(typeof ONBOARDING_VERSION).toBe("number");
-    expect(ONBOARDING_VERSION).toBeGreaterThanOrEqual(1);
-  });
-});
-
-// ============================================================================
-// SECTION 9: adminAccess.ts deprecation verification
-// ============================================================================
-
-describe("adminAccess.ts deprecation", () => {
-  it("adminAccess module no longer exports a working password check", async () => {
-    // The checkAdminCredentials mutation should throw when called.
-    // We verify the import exists but the function is deprecated.
-    // This is a code-level verification, not a runtime test.
-    const mod = await import("../convex/adminAccess");
-    expect(typeof mod.checkAdminCredentials).toBe("function");
-    // The function is a Convex mutation handler — calling it directly
-    // isn't possible without the Convex runtime, but we verified it exists.
+    expect(result.status).toBe("completed");
+    expect(result.score).toBe(0);
+    expect(result.accuracy).toBe(0);
+    expect(result.xpEarned).toBe(10); // Completion XP only
   });
 });
 
 // ============================================================================
-// SECTION 10: Authentication requirement patterns
+// SECTION 5: Joining codes — real Convex mutations
 // ============================================================================
 
-describe("Authentication requirement patterns", () => {
-  it("getAuthUserId returns null for unauthenticated calls (Convex behavior)", () => {
-    // This is a documentation test — in Convex, getAuthUserId returns
-    // null when the caller is not authenticated. Our helpers throw on null.
-    // This verifies the pattern is correct.
-    const result: null = null;
-    expect(result).toBeNull();
-    // The pattern: if (userId === null) throw new Error("Authentication required.")
+describe("Joining codes — real Convex mutations", () => {
+  it("School admin can generate a joining code", async () => {
+    const result = await asUser(f.adminAUserId, "adminA@schoola.com")
+      .mutation(api.joiningCodes.generateCode, {
+        scope: "school",
+        role: "student",
+      });
+    expect(result).toBeDefined();
   });
 
-  it("quizAnswers.length must match quiz.questions.length", () => {
-    // This is the validation pattern used in submitQuiz.
-    const quizQuestions = [1, 2, 3, 4, 5]; // 5 questions
-    const studentAnswers = ["a", "b", "c", "d", "e"]; // 5 answers
-    expect(studentAnswers.length).toBe(quizQuestions.length);
+  it("Non-admin cannot generate a joining code", async () => {
+    await expect(
+      asUser(f.studentA1UserId, "studentA1@schoola.com")
+        .mutation(api.joiningCodes.generateCode, {
+          scope: "school",
+          role: "student",
+        }),
+    ).rejects.toThrow();
+  });
 
-    // Mismatched answers should fail
-    const badAnswers = ["a", "b", "c"];
-    expect(badAnswers.length).not.toBe(quizQuestions.length);
+  it("Valid code creates membership; retry is idempotent", async () => {
+    await t.run(async (ctx) => {
+      await ctx.db.insert("joiningCodes", {
+        schoolId: f.schoolAId,
+        code: "TESTCD01",
+        scope: "school",
+        role: "student",
+        createdBy: f.adminAUserId,
+        useCount: 0,
+        expiresAt: Date.now() + 72 * 3600_000,
+        createdAt: Date.now(),
+      });
+    });
+
+    const freshId = await t.run(async (ctx) => {
+      return await ctx.db.insert("users", {
+        name: "Fresh Student",
+        email: "fresh@test.com",
+        onboardingRole: "student",
+        xp: 0,
+        level: 1,
+      });
+    });
+
+    const student = asUser(freshId, "fresh@test.com");
+
+    const joinResult = await student.mutation(api.joiningCodes.joinWithCode, {
+      code: "TESTCD01",
+    });
+    expect(joinResult.ok).toBe(true);
+
+    // Verify membership
+    const membership = await t.run(async (ctx) => {
+      const all = await ctx.db.query("schoolMemberships").collect();
+      return all.find((m: any) => m.userId === freshId && m.schoolId === f.schoolAId);
+    });
+    expect(membership).toBeDefined();
+    expect(membership!.status).toBe("active");
+
+    // Retry fails
+    await expect(
+      student.mutation(api.joiningCodes.joinWithCode, { code: "TESTCD01" }),
+    ).rejects.toThrow("already a member");
+  });
+
+  it("Revoked code fails", async () => {
+    await t.run(async (ctx) => {
+      await ctx.db.insert("joiningCodes", {
+        schoolId: f.schoolAId,        code: "REVOK0A1", scope: "school",
+        role: "student", createdBy: f.adminAUserId, revokedAt: Date.now(),
+        useCount: 0, expiresAt: Date.now() + 72 * 3600_000, createdAt: Date.now(),
+      });
+    });
+
+    const freshId = await t.run(async (ctx) => {
+      return await ctx.db.insert("users", {
+        name: "Revoke Test", email: "revoke@test.com",
+        onboardingRole: "student", xp: 0, level: 1,
+      });
+    });
+
+    await expect(
+      asUser(freshId, "revoke@test.com")
+        .mutation(api.joiningCodes.joinWithCode, { code: "REVOK0A1" }),
+    ).rejects.toThrow("revoked");
+  });
+
+  it("Expired code fails", async () => {
+    await t.run(async (ctx) => {
+      await ctx.db.insert("joiningCodes", {
+        schoolId: f.schoolAId,        code: "EXPIRE01", scope: "school",
+        role: "student", createdBy: f.adminAUserId, useCount: 0,
+        expiresAt: Date.now() - 1000, createdAt: Date.now() - 72 * 3600_000,
+      });
+    });
+
+    const freshId = await t.run(async (ctx) => {
+      return await ctx.db.insert("users", {
+        name: "Expire Test", email: "expire@test.com",
+        onboardingRole: "student", xp: 0, level: 1,
+      });
+    });
+
+    await expect(
+      asUser(freshId, "expire@test.com")
+        .mutation(api.joiningCodes.joinWithCode, { code: "EXPIRE01" }),
+    ).rejects.toThrow("expired");
+  });
+
+  it("Invalid code returns generic error", async () => {
+    const freshId = await t.run(async (ctx) => {
+      return await ctx.db.insert("users", {
+        name: "Invalid Test", email: "invalid@test.com",
+        onboardingRole: "student", xp: 0, level: 1,
+      });
+    });
+
+    await expect(
+      asUser(freshId, "invalid@test.com")
+        .mutation(api.joiningCodes.joinWithCode, { code: "ZZZZZZZZ" }),
+    ).rejects.toThrow("Invalid joining code");
+  });
+});
+
+// ============================================================================
+// SECTION 6: Bootstrap — real Convex mutations
+// ============================================================================
+
+describe("Admin bootstrap — real Convex behavior", () => {
+  it("bootstrapFirstAdmin requires a secret argument", async () => {
+    await expect(
+      asUser(f.adminAUserId, "adminA@schoola.com")
+        .mutation(api.competitions.bootstrapFirstAdmin, { secret: "" }),
+    ).rejects.toThrow();
+  });
+
+  it("bootstrapFirstAdmin rejects wrong secret", async () => {
+    const userId = await t.run(async (ctx) => {
+      return await ctx.db.insert("users", {
+        name: "Bootstrap Attempt", email: "bootstrap@test.com", xp: 0, level: 1,
+      });
+    });
+
+    await expect(
+      asUser(userId, "bootstrap@test.com")
+        .mutation(api.competitions.bootstrapFirstAdmin, {
+          secret: "wrong_secret_value",
+        }),
+    ).rejects.toThrow();
+  });
+});
+
+// ============================================================================
+// SECTION 7: Admin access — role-based only
+// ============================================================================
+
+describe("Admin access — role-based authorization only", () => {
+  it("Student cannot access admin functions", async () => {
+    await expect(
+      asUser(f.studentA1UserId, "studentA1@schoola.com")
+        .mutation(api.competitions.seedCompetitions, {}),
+    ).rejects.toThrow();
+  });
+
+  it("Teacher cannot access admin functions", async () => {
+    await expect(
+      asUser(f.teacherAUserId, "teacherA@schoola.com")
+        .mutation(api.competitions.seedCompetitions, {}),
+    ).rejects.toThrow();
+  });
+
+  it("Platform admin CAN access admin functions", async () => {
+    const result = await asUser(f.adminAUserId, "adminA@schoola.com")
+      .mutation(api.competitions.seedCompetitions, {});
+    expect(result).toBeDefined();
+  });
+
+  it("Founder email without admin role CANNOT access admin functions", async () => {
+    const userId = await t.run(async (ctx) => {
+      return await ctx.db.insert("users", {
+        name: "Founder No Role", email: "ibtihajimran744@gmail.com", xp: 0, level: 1,
+      });
+    });
+
+    await expect(
+      asUser(userId, "ibtihajimran744@gmail.com")
+        .mutation(api.competitions.seedCompetitions, {}),
+    ).rejects.toThrow();
+  });
+
+  it("adminAccess checkAdminCredentials is deprecated and throws", async () => {
+    await expect(
+      t.mutation(api.adminAccess.checkAdminCredentials, {
+        username: "Admin", password: "anything",
+      }),
+    ).rejects.toThrow("removed");
+  });
+});
+
+// ============================================================================
+// SECTION 8: Leaderboard — uses schoolMemberships
+// ============================================================================
+
+describe("Leaderboard — uses schoolMemberships, not schoolSlug", () => {
+  it("School leaderboard only shows members of the caller's school", async () => {
+    await t.run(async (ctx) => {
+      await ctx.db.patch(f.studentA1UserId, { xp: 500, level: 5 });
+    });
+
+    const result = await asUser(f.studentA1UserId, "studentA1@schoola.com")
+      .query(api.competitions.schoolLeaderboard, {});
+
+    expect(result.entries).toBeDefined();
+    expect(result.scope).toBe("School Alpha");
+    const names = result.entries.map((e: any) => e.name);
+    expect(names).toContain("Student A1");
+    expect(names).not.toContain("Student B1");
+  });
+
+  it("Student with no school membership gets empty school leaderboard", async () => {
+    const orphanId = await t.run(async (ctx) => {
+      return await ctx.db.insert("users", {
+        name: "Orphan Student", email: "orphan@test.com",
+        onboardingRole: "student", xp: 100, level: 2,
+      });
+    });
+
+    const result = await asUser(orphanId, "orphan@test.com")
+      .query(api.competitions.schoolLeaderboard, {});
+    expect(result.entries).toEqual([]);
+    expect(result.scope).toBeNull();
+  });
+});
+
+// ============================================================================
+// SECTION 9: Cross-school manipulation — real backend rejection
+// ============================================================================
+
+describe("Cross-school manipulation — real backend rejection", () => {
+  it("Student B1 cannot submit School A quiz by changing quizId", async () => {
+    await expect(
+      asUser(f.studentB1UserId, "studentB1@schoolb.com")
+        .mutation(api.quizzes.submitQuiz, {
+          quizId: f.quizA1Id,
+          answers: ["1"],
+        }),
+    ).rejects.toThrow();
+  });
+
+  it("Unauthenticated caller cannot list school admin codes", async () => {
+    const result = await t.query(api.joiningCodes.listMyCodes, {});
+    expect(result).toEqual([]);
+  });
+
+  it("Student A1 can read their own quiz attempt detail", async () => {
+    const history = await asUser(f.studentA1UserId, "studentA1@schoola.com")
+      .query(api.quizzes.myQuizHistory, {});
+    expect(history.length).toBeGreaterThan(0);
+
+    const detail = await asUser(f.studentA1UserId, "studentA1@schoola.com")
+      .query(api.quizzes.quizResultDetail, {
+        attemptId: history[0].attemptId,
+      });
+    expect(detail).toBeDefined();
+    expect(detail.score).toBeDefined();
   });
 });

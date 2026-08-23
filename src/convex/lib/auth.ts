@@ -18,7 +18,7 @@
  */
 
 import { getAuthUserId } from "@convex-dev/auth/server";
-import { isAdminUser, ADMIN_EMAIL } from "../../lib/admin";
+import { isAdminUser } from "../../lib/admin";
 import { levelForXp } from "../../lib/onboarding";
 import type { QueryCtx, MutationCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -89,16 +89,13 @@ export async function requireAdmin(ctx: Ctx) {
 }
 
 /**
- * Require Zorbi platform admin (role="platform_admin" or legacy admin).
- * This is the strictest admin check — use it for platform-wide operations.
+ * Require Zorbi platform admin. Only checks the server-controlled role field.
+ * Email is NOT an authorization credential — the founder account gets admin
+ * role through the one-time bootstrap, not through email matching.
  */
 export async function requirePlatformAdmin(ctx: Ctx) {
   const { userId, user } = await requireUser(ctx);
-  if (
-    user.role !== "platform_admin" &&
-    user.role !== "admin" &&
-    user.email?.trim().toLowerCase() !== "ibtihajimran744@gmail.com"
-  ) {
+  if (!isAdminUser(user)) {
     throw new Error("Authorization denied.");
   }
   return { userId, user };

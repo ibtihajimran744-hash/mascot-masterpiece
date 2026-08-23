@@ -45,7 +45,11 @@ async function requireUser(ctx: QueryCtx | MutationCtx) {
   return { userId, user };
 }
 
-/** Resolve the school + class the caller can write quizzes for. */
+/**
+ * Resolve the school + class the caller can write quizzes for.
+ * School admins: must be admin of the class's school.
+ * Teachers: must be assigned to this class in this school.
+ */
 async function quizWriteAccess(
   ctx: MutationCtx,
   classId: Id<"classes">,
@@ -72,6 +76,15 @@ async function quizWriteAccess(
       .first();
     if (!teacher || teacher.schoolId !== klass.schoolId) {
       throw new Error("This class belongs to another school.");
+    }
+    // Require class assignment — teachers can only create quizzes for classes they're assigned to.
+    const assignment = await ctx.db
+      .query("classAssignments")
+      .withIndex("by_teacher", (q) => q.eq("teacherId", teacher._id))
+      .filter((q) => q.eq(q.field("classId"), classId))
+      .first();
+    if (!assignment) {
+      throw new Error("You are not assigned to this class.");
     }
     return { user, klass };
   }
@@ -397,6 +410,17 @@ async function requireStudentQuizAccess(
  * viewing results or previewing. Must be in the same school as the quiz
  * and either be a school admin or an assigned teacher for the class.
  */
+/**
+ * Verify a teacher/school-admin is authorized to access a quiz for
+ * viewing results or previewing.
+ *
+ * Authorization rules:
+ *  - School admins: must have active membership in the quiz's school,
+ *    OR a schoolProfiles record with adminUserId matching the user.
+ *  - Teachers: must have an active teacher record in the quiz's school,
+ *    AND a classAssignment linking them to the quiz's class.
+ *  - Students and unauthenticated callers: always rejected.
+ */
 async function requireStaffQuizAccess(
   ctx: QueryCtx | MutationCtx,
   quizId: Id<"teacherQuizzes">,
@@ -407,41 +431,54 @@ async function requireStaffQuizAccess(
   const quiz = await ctx.db.get(quizId);
   if (!quiz) throw new Error("Quiz not found.");
 
-  // Verify staff is in the quiz's school via schoolMemberships.
-  const membership = await ctx.db
-    .query("schoolMemberships")
-    .filter((q) =>
-      q.and(
-        q.eq(q.field("userId"), user._id),
-        q.eq(q.field("schoolId"), quiz.schoolId),
-        q.eq(q.field("status"), "active"),
-      ),
-    )
-    .first();
-  if (!membership) {
-    // Fallback: check legacy teacher/school_admin records.
-    if (user.onboardingRole === "school_admin") {
-      const school = await ctx.db
-        .query("schoolProfiles")
-        .withIndex("by_admin", (q) => q.eq("adminUserId", user._id))
-        .first();
-      if (!school || school._id !== quiz.schoolId) {
-        throw new Error("You are not authorized to access this quiz.");
-      }
-    } else if (user.onboardingRole === "teacher") {
-      const teacher = await ctx.db
-        .query("teachers")
-        .withIndex("by_user", (q) => q.eq("userId", user._id))
-        .first();
-      if (!teacher || teacher.schoolId !== quiz.schoolId) {
-        throw new Error("You are not authorized to access this quiz.");
-      }
-    } else {
-      throw new Error("You are not authorized to access this quiz.");
+  // --- School administrator path ---
+  if (user.onboardingRole === "school_admin") {
+    // Check schoolMemberships first, then legacy schoolProfiles.adminUserId.
+    const membership = await ctx.db
+      .query("schoolMemberships")
+      .filter((q) =>
+        q.and(
+          q.eq(q.field("userId"), user._id),
+          q.eq(q.field("schoolId"), quiz.schoolId),
+          q.eq(q.field("status"), "active"),
+        ),
+      )
+      .first();
+    if (membership && membership.role === "admin") {
+      return { user, quiz };
     }
+    const school = await ctx.db
+      .query("schoolProfiles")
+      .withIndex("by_admin", (q) => q.eq("adminUserId", user._id))
+      .first();
+    if (school && school._id === quiz.schoolId) {
+      return { user, quiz };
+    }
+    throw new Error("You are not authorized to access this quiz.");
   }
 
-  return { user, quiz };
+  // --- Teacher path: must be in same school AND assigned to the quiz's class ---
+  if (user.onboardingRole === "teacher") {
+    const teacher = await ctx.db
+      .query("teachers")
+      .withIndex("by_user", (q) => q.eq("userId", user._id))
+      .first();
+    if (!teacher || teacher.schoolId !== quiz.schoolId) {
+      throw new Error("You are not authorized to access this quiz.");
+    }
+    // Require a class assignment linking this teacher to the quiz's class.
+    const assignment = await ctx.db
+      .query("classAssignments")
+      .withIndex("by_teacher", (q) => q.eq("teacherId", teacher._id))
+      .filter((q) => q.eq(q.field("classId"), quiz.classId))
+      .first();
+    if (!assignment) {
+      throw new Error("You are not assigned to this class.");
+    }
+    return { user, quiz };
+  }
+
+  throw new Error("Authorization denied.");
 }
 
 /** Normalize a typed answer: selected option or the typed text. */
