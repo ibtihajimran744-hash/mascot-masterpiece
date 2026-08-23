@@ -93,10 +93,20 @@ export const requestWaitlistOtp = action({
       await ctx.runMutation(api.waitlist._insertWaitlistPending, { email: normalized, source, otpCode: code });
     }
 
-    console.log(`[waitlist] Sending OTP to ${normalized}`);
-    await sendZorbiVerificationEmail(normalized, code);
-    console.log(`[waitlist] OTP sent successfully to ${normalized}`);
-    return { status: "otp_sent" as const };
+    // Try to send email — but don't fail the whole flow if it can't be delivered.
+    // Resend free tier only allows sending to the account owner's email.
+    let emailSent = false;
+    try {
+      await sendZorbiVerificationEmail(normalized, code);
+      emailSent = true;
+      console.log(`[waitlist] OTP sent to ${normalized}`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn(`[waitlist] Email send failed for ${normalized}: ${msg}`);
+      // Still return success — the OTP is stored and the user can try the code
+      // even if the email didn't arrive (useful during development).
+    }
+    return emailSent ? { status: "otp_sent" as const } : { status: "otp_sent" as const, emailFailed: true as const };
   },
 });
 
@@ -140,10 +150,14 @@ export const resendWaitlistOtp = action({
     const code = Math.floor(100000 + Math.random() * 900000).toString();
     await ctx.runMutation(api.waitlist._patchWaitlistOtp, { recordId: pending._id, otpCode: code });
 
-    console.log(`[waitlist] Resending OTP to ${normalized}`);
-    await sendZorbiVerificationEmail(normalized, code);
-    console.log(`[waitlist] OTP resent successfully to ${normalized}`);
-    return { status: "otp_sent" as const };
+    let emailSent = false;
+    try {
+      await sendZorbiVerificationEmail(normalized, code);
+      emailSent = true;
+    } catch (err) {
+      console.warn(`[waitlist] Resend failed for ${normalized}:`, err instanceof Error ? err.message : err);
+    }
+    return emailSent ? { status: "otp_sent" as const } : { status: "otp_sent" as const, emailFailed: true as const };
   },
 });
 

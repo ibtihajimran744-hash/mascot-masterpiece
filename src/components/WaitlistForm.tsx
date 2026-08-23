@@ -57,6 +57,9 @@ export function WaitlistForm({
       } else {
         setStep("otp");
         startResendCooldown();
+        if (result.emailFailed) {
+          setError("Email couldn't be delivered — ask an admin for the verification code.");
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
@@ -104,8 +107,11 @@ export function WaitlistForm({
     setError(null);
     setLoading(true);
     try {
-      await resendOtp({ email: email.trim().toLowerCase() });
+      const result = await resendOtp({ email: email.trim().toLowerCase() });
       startResendCooldown();
+      if (result.emailFailed) {
+        setError("Email couldn't be delivered — ask an admin for the code.");
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to resend.");
     } finally {
