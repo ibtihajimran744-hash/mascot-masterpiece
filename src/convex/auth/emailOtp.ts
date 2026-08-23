@@ -12,13 +12,14 @@ export async function generateSixDigitToken(): Promise<string> {
 }
 
 /**
- * Send a Zorbi-branded verification code email through the platform's
- * VLY integration gateway (auto-injected VLY_INTEGRATION_KEY).
+ * Send a Zorbi-branded verification code email.
  *
- * Falls back to the legacy FREEBUFF_EMAIL_API_KEY + auth.freebuff.app
- * endpoint if the VLY key is available via that path.
+ * Email provider priority:
+ *   1. VLY_INTEGRATION_KEY — uses the platform integration gateway via fetch
+ *   2. FREEBUFF_EMAIL_API_KEY — uses the legacy auth.freebuff.app endpoint
  *
  * SECURITY: Never logs API keys, OTP codes, or tokens.
+ * Logs provider status and HTTP status codes only.
  */
 export async function sendZorbiVerificationEmail(
   email: string,
@@ -27,56 +28,71 @@ export async function sendZorbiVerificationEmail(
   const vlyKey = process.env.VLY_INTEGRATION_KEY;
   const legacyKey = process.env.FREEBUFF_EMAIL_API_KEY;
 
-  // --- Primary path: VLY integration SDK (auto-injected key) ---
+  // --- Path 1: VLY integration gateway (platform auto-injected key) ---
   if (vlyKey) {
     try {
-      // Dynamic import to avoid pulling the SDK into non-node contexts.
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const { createVlyIntegrations } = await import("@vly-ai/integrations");
-      const vly = createVlyIntegrations({ deploymentToken: vlyKey });
-      const result = await vly.email.send({
-        to: email,
-        subject: `Your Zorbi verification code: ${token}`,
-        html: otpHtml(token),
-        text: `Your Zorbi verification code is: ${token}. It expires in 15 minutes.`,
+      const resp = await fetch("https://integrations.vly.ai/v1/email/send", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${vlyKey}`,
+          "Content-Type": "application/json",
+          "X-Vly-Version": "0.1.0",
+        },
+        body: JSON.stringify({
+          to: [email],
+          from: "noreply@project.freebuff.dev",
+          subject: `Your Zorbi verification code: ${token}`,
+          html: otpHtml(token),
+          text: `Your Zorbi verification code is: ${token}. It expires in 15 minutes.`,
+        }),
       });
-      if (result.success) return;
-      // VLY SDK returned a structured failure — fall through to legacy
+      if (resp.ok) {
+        console.log("[auth] Email sent via VLY integration gateway.");
+        return;
+      }
+      const body = await resp.text().catch(() => "");
       console.warn(
-        "[auth] VLY email send returned non-success; trying legacy endpoint.",
+        `[auth] VLY gateway returned HTTP ${resp.status}: ${body.slice(0, 200)}`,
       );
     } catch (err) {
-      // VLY SDK unavailable or network error — fall through to legacy
-      console.warn(
-        "[auth] VLY email send failed, trying legacy endpoint.",
-      );
+      console.warn("[auth] VLY gateway request failed:", err);
     }
   }
 
-  // --- Legacy path: auth.freebuff.app with FREEBUFF_EMAIL_API_KEY ---
+  // --- Path 2: Legacy auth.freebuff.app endpoint ---
   if (legacyKey) {
     try {
-      const axios = (await import("axios")).default;
-      const resp = await axios.post(
-        "https://auth.freebuff.app/send_otp",
-        { to: email, otp: token, appName: "Zorbi" },
-        { headers: { "x-api-key": legacyKey } },
-      );
-      if (resp.status >= 200 && resp.status < 300) return;
+      const resp = await fetch("https://auth.freebuff.app/send_otp", {
+        method: "POST",
+        headers: {
+          "x-api-key": legacyKey,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ to: email, otp: token, appName: "Zorbi" }),
+      });
+      if (resp.ok) {
+        console.log("[auth] Email sent via legacy freebuff gateway.");
+        return;
+      }
+      const body = await resp.text().catch(() => "");
       console.warn(
-        `[auth] Legacy email gateway returned HTTP ${resp.status}.`,
+        `[auth] Legacy gateway returned HTTP ${resp.status}: ${body.slice(0, 200)}`,
       );
     } catch (err) {
-      console.warn("[auth] Legacy email gateway request failed.", err);
+      console.warn("[auth] Legacy gateway request failed:", err);
     }
   }
 
-  // --- Both paths exhausted ---
+  // --- Neither provider configured ---
   console.error(
-    "[auth] No email provider configured. Set VLY_INTEGRATION_KEY in the Convex Keys tab.",
+    "[auth] No email provider configured. " +
+      "VLY_INTEGRATION_KEY present: " +
+      String(!!vlyKey) +
+      ", FREEBUFF_EMAIL_API_KEY present: " +
+      String(!!legacyKey),
   );
   throw new Error(
-    "Email verification is temporarily unavailable. Please try again shortly or contact support.",
+    "Email verification is temporarily unavailable. The email provider is not configured. Please contact support.",
   );
 }
 
