@@ -3,40 +3,37 @@ import { action, query } from "./_generated/server";
 
 /**
  * Check which email env vars are present.
- * SECURITY: Only returns presence booleans, never actual key values.
  */
 export const emailDiagnostics = query({
   args: {},
   handler: async () => {
-    const vlyKey = !!process.env.VLY_INTEGRATION_KEY;
-    const legacyKey = !!process.env.FREEBUFF_EMAIL_API_KEY;
-    console.log("[diag] Email provider status:", { vlyKey, legacyKey });
     return {
-      vlyIntegrationKey: vlyKey,
-      freebuffEmailApiKey: legacyKey,
-      anyEmailProvider: vlyKey || legacyKey,
+      vlyIntegrationKey: !!process.env.VLY_INTEGRATION_KEY,
+      freebuffEmailApiKey: !!process.env.FREEBUFF_EMAIL_API_KEY,
+      anyEmailProvider:
+        !!process.env.VLY_INTEGRATION_KEY ||
+        !!process.env.FREEBUFF_EMAIL_API_KEY,
     };
   },
 });
 
 /**
- * Test email sending via VLY gateway. Uses an ACTION (not mutation)
- * so fetch() is available — same context the auth:signIn action uses.
+ * Test email sending via VLY gateway (action — fetch() is available).
  */
 export const testEmailSend = action({
   args: { targetEmail: v.string() },
   handler: async (_, { targetEmail }) => {
     const vlyKey = process.env.VLY_INTEGRATION_KEY;
-
     if (!vlyKey) {
-      return {
-        vly: "NOT_CONFIGURED — VLY_INTEGRATION_KEY is missing",
-        result: "no_provider",
-      };
+      return { vly: "NOT_CONFIGURED", result: "no_provider" as const };
     }
 
+    const email = targetEmail.trim();
+    console.log("[diag] Sending test email to:", email);
+
+    // Try sending `to` as a plain string (not an array) — the gateway
+    // validation error suggests the array format may not be accepted.
     try {
-      console.log("[diag] Attempting VLY email send to:", targetEmail);
       const resp = await fetch("https://integrations.vly.ai/v1/email/send", {
         method: "POST",
         headers: {
@@ -45,7 +42,7 @@ export const testEmailSend = action({
           "X-Vly-Version": "0.1.0",
         },
         body: JSON.stringify({
-          to: [targetEmail],
+          to: email,
           from: "noreply@project.freebuff.dev",
           subject: "Zorbi email test",
           html: "<p>Test email — if you see this, the VLY gateway works.</p>",
@@ -53,12 +50,15 @@ export const testEmailSend = action({
         }),
       });
       const body = await resp.text().catch(() => "");
-      console.log("[diag] VLY gateway response:", resp.status, body.slice(0, 200));
-      return { vly: `HTTP ${resp.status}: ${body.slice(0, 300)}`, result: resp.ok ? "success" : "failed" };
+      console.log("[diag] VLY response:", resp.status, body.slice(0, 300));
+      return {
+        vly: `HTTP ${resp.status}: ${body.slice(0, 400)}`,
+        result: resp.ok ? "success" : "failed",
+      };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      console.error("[diag] VLY gateway error:", msg);
-      return { vly: `ERROR: ${msg}`, result: "error" };
+      console.error("[diag] VLY error:", msg);
+      return { vly: `ERROR: ${msg}`, result: "error" as const };
     }
   },
 });
