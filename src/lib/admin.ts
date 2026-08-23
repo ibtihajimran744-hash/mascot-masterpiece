@@ -12,13 +12,28 @@
 export const ADMIN_USERNAME = "Admin";
 export const ADMIN_EMAIL = "ibtihajimran744@gmail.com";
 
-export function isAdminUser(
+/**
+ * Check if user is a Zorbi platform administrator.
+ * Priority: platform_admin role > admin role > founder email.
+ */
+export function isPlatformAdmin(
   user?: {
     role?: string | null;
     email?: string | null;
   } | null,
 ): boolean {
   if (!user) return false;
+  if (user.role === "platform_admin") return true;
   if (user.role === "admin") return true;
   return user.email?.trim().toLowerCase() === ADMIN_EMAIL;
+}
+
+/** @deprecated Use isPlatformAdmin instead. */
+export function isAdminUser(
+  user?: {
+    role?: string | null;
+    email?: string | null;
+  } | null,
+): boolean {
+  return isPlatformAdmin(user);
 }

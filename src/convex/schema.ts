@@ -7,12 +7,14 @@ export const ROLES = {
   ADMIN: "admin",
   USER: "user",
   MEMBER: "member",
+  PLATFORM_ADMIN: "platform_admin",
 } as const;
 
 export const roleValidator = v.union(
   v.literal(ROLES.ADMIN),
   v.literal(ROLES.USER),
   v.literal(ROLES.MEMBER),
+  v.literal(ROLES.PLATFORM_ADMIN),
 );
 export type Role = Infer<typeof roleValidator>;
 
@@ -559,6 +561,70 @@ const schema = defineSchema(
       .index("by_email", ["contactEmail"])
       .index("by_reference", ["referenceId"])
       .index("by_status", ["status"]),
+
+    // --- XP transaction ledger ---
+    // Every XP award is recorded here with a reason, source, and timestamp.
+    // This is the authoritative source for XP calculations — the user.xp
+    // field is a denormalized cache that must always match the sum of
+    // approved transactions.
+    xpTransactions: defineTable({
+      userId: v.id("users"),
+      amount: v.number(), // positive = earned, negative = deducted
+      reason: v.string(), // human-readable: "onboarding", "quiz_completion", etc.
+      sourceType: v.string(), // "onboarding" | "competition" | "quiz" | "admin"
+      sourceId: v.optional(v.string()), // idempotency key: quiz attempt id, competition id, etc.
+      createdAt: v.number(),
+    })
+      .index("by_user", ["userId"])
+      .index("by_source", ["sourceType", "sourceId"]),
+
+    // --- School memberships ---
+    // Proper relational link between users and schools. Replaces the
+    // string-based schoolSlug approach for authorization checks.
+    schoolMemberships: defineTable({
+      schoolId: v.id("schoolProfiles"),
+      userId: v.id("users"),
+      role: v.union(
+        v.literal("student"),
+        v.literal("teacher"),
+        v.literal("admin"),
+      ),
+      classId: v.optional(v.id("classes")), // student's class
+      joinedAt: v.number(),
+      status: v.union(
+        v.literal("active"),
+        v.literal("removed"),
+      ),
+    })
+      .index("by_school", ["schoolId"])
+      .index("by_user", ["userId"])
+      .index("by_school_user", ["schoolId", "userId"]),
+
+    // --- Joining codes ---
+    // Secure, short-lived codes for students/teachers to join a school or
+    // class. Codes are alphanumeric, scoped to a school, and support
+    // revocation.
+    joiningCodes: defineTable({
+      schoolId: v.id("schoolProfiles"),
+      code: v.string(), // 8-char alphanumeric, no ambiguous chars
+      scope: v.union(
+        v.literal("school"),
+        v.literal("class"),
+      ),
+      classId: v.optional(v.id("classes")), // required when scope=class
+      role: v.union(
+        v.literal("student"),
+        v.literal("teacher"),
+      ),
+      createdBy: v.id("users"),
+      revokedAt: v.optional(v.number()),
+      maxUses: v.optional(v.number()), // null = unlimited
+      useCount: v.number(),
+      expiresAt: v.number(),
+      createdAt: v.number(),
+    })
+      .index("by_code", ["code"])
+      .index("by_school", ["schoolId"]),
 
     // Blog posts written in the Zorbi admin portal (src/pages/AdminBlog.tsx)
     // and rendered publicly at /blog. `sections` is the plain-text model:

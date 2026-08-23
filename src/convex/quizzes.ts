@@ -577,6 +577,53 @@ function computeQuizStreak(completedAtList: number[]): number {
   return streak;
 }
 
+/** Published quizzes for the student's class. */
+export const myClassQuizzes = query({
+  args: {},
+  handler: async (ctx) => {
+    const { user } = await requireUser(ctx);
+    if (user.onboardingRole !== "student") return [];
+
+    // Find quizzes for the student's school class.
+    const quizzes = await ctx.db
+      .query("teacherQuizzes")
+      .withIndex("by_class", (q) =>
+        q.eq("classId", user.schoolClassId! as Id<"classes">),
+      )
+      .collect();
+
+    const published = quizzes.filter((q) => q.status === "published");
+
+    // Attach attempt status for each quiz.
+    const result = await Promise.all(
+      published.map(async (quiz) => {
+        const attempt = await ctx.db
+          .query("quizAttempts")
+          .withIndex("by_student_quiz", (q) =>
+            q.eq("studentUserId", user._id).eq("quizId", quiz._id),
+          )
+          .first();
+        return {
+          _id: quiz._id,
+          title: quiz.title,
+          subject: quiz.subject,
+          description: quiz.description,
+          timeLimitMin: quiz.timeLimitMin,
+          questionCount: quiz.questions.length,
+          xpCompletion: quiz.xpCompletion,
+          status: attempt?.status ?? "not_started",
+          attemptId: attempt?._id,
+          score: attempt?.score,
+          accuracy: attempt?.accuracy,
+          xpEarned: attempt?.xpEarned,
+        };
+      }),
+    );
+
+    return result.sort((a, b) => b.status.localeCompare(a.status)); // not_started first
+  },
+});
+
 /** A student's quiz history with per-quiz results. */
 export const myQuizHistory = query({
   args: {},

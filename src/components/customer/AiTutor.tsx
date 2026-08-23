@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 import { Mic, Paperclip, Plus, Send, Sparkles, WandSparkles } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { useAction } from "convex/react";
+import { useAction, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useAuth } from "@/hooks/use-auth";
 import { ZorbiMascot } from "@/components/customer/ZorbiMascot";
@@ -36,6 +36,19 @@ const now = () =>
 let idCounter = 0;
 const nextId = () => ++idCounter;
 
+function AiComingSoon() {
+  return (
+    <div className="glass flex min-h-[400px] flex-col items-center justify-center rounded-3xl p-8 text-center">
+      <ZorbiMascot size={120} float className="mb-6" />
+      <h2 className="text-xl font-bold text-slate-900">AI Tutor is coming soon</h2>
+      <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-500">
+        We're wiring up Zorbi's AI brain right now. In the meantime,
+        you can explore your quizzes, materials, and assignments.
+      </p>
+    </div>
+  );
+}
+
 export function AiTutor({
   draft = "",
   draftVersion = 0,
@@ -45,6 +58,12 @@ export function AiTutor({
 }) {
   const { user } = useAuth();
   const chatAction = useAction(api.chat.chat);
+  const config = useQuery(api.config.features);
+  const aiEnabled = config?.aiChat ?? false;
+
+  if (config !== undefined && !aiEnabled) {
+    return <AiComingSoon />;
+  }
   const [messages, setMessages] = useState<Message[]>([
     {
       id: nextId(),

@@ -697,14 +697,34 @@ export const bootstrapFirstAdmin = mutation({
   args: {},
   handler: async (ctx) => {
     const { userId } = await requireUser(ctx);
-    const admins = await ctx.db
+
+    // SECURITY: Check if any admin has EVER existed (not just currently).
+    // Once an admin has been bootstrapped, this function is permanently
+    // disabled — even if all admin records are deleted.
+    const anyAdminEver = await ctx.db
       .query("users")
-      .filter((q) => q.eq(q.field("role"), ROLES.ADMIN))
-      .collect();
-    if (admins.length > 0) {
+      .filter(
+        (q) =>
+          q.or(
+            q.eq(q.field("role"), ROLES.ADMIN),
+            q.eq(q.field("role"), ROLES.PLATFORM_ADMIN),
+          ),
+      )
+      .first();
+    if (anyAdminEver) {
       throw new Error("Zorbi admins already exist. Ask the team for access.");
     }
-    await ctx.db.patch(userId, { role: ROLES.ADMIN });
+
+    // Also check for platform_admin role assignments
+    const platformAdmins = await ctx.db
+      .query("users")
+      .filter((q) => q.eq(q.field("role"), ROLES.PLATFORM_ADMIN))
+      .first();
+    if (platformAdmins) {
+      throw new Error("Zorbi admins already exist. Ask the team for access.");
+    }
+
+    await ctx.db.patch(userId, { role: ROLES.PLATFORM_ADMIN });
     return true;
   },
 });

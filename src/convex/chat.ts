@@ -3,6 +3,7 @@
 import { v } from "convex/values";
 import { action } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
+import { checkInMemoryRateLimit } from "./lib/auth";
 
 /**
  * Zorbi AI chat.
@@ -74,6 +75,17 @@ export const chat = action({
       return {
         ok: false,
         reply: "Your message is too long. Try breaking it into smaller questions.",
+      };
+    }
+
+    // Rate limit: max 20 messages per minute per user.
+    const RATE_KEY = `chat:${userId}`;
+    const RATE_MAX = 20;
+    const RATE_WINDOW = 60_000;
+    if (!checkInMemoryRateLimit(RATE_KEY, RATE_MAX, RATE_WINDOW)) {
+      return {
+        ok: false,
+        reply: "You're sending messages too quickly. Please wait a moment.",
       };
     }
 

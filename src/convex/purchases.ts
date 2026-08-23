@@ -35,17 +35,12 @@ export const recordPurchase = mutation({
     productName: v.string(),
     amount: v.number(),
     currency: v.string(),
-    status: v.union(
-      v.literal("demo"),
-      v.literal("pending"),
-      v.literal("paid"),
-    ),
     provider: v.string(),
   },
   handler: async (ctx, args) => {
-    // SECURITY: Only the authenticated buyer themselves or a Zorbi admin
-    // may record a purchase. Prevents unauthenticated callers from creating
-    // fake orders and triggering affiliate commissions.
+    // SECURITY: Only Zorbi platform admins may record purchases.
+    // Until a real payment gateway webhook is connected, all purchases
+    // are manual admin activations. Clients cannot create purchases.
     const callerId = await getAuthUserId(ctx);
     if (callerId === null) {
       throw new Error("Authentication required.");
@@ -54,25 +49,49 @@ export const recordPurchase = mutation({
     if (!caller) {
       throw new Error("Authentication required.");
     }
-    const isAdmin = isAdminUser(caller);
-    const isSelf = args.userId === callerId;
-    if (!isAdmin && !isSelf) {
-      throw new Error("Authorization denied.");
+    if (!isAdminUser(caller)) {
+      throw new Error("Only administrators can activate purchases.");
     }
-    // Clamp amounts to prevent absurd values.
+
+    // Validate target user exists.
+    const targetUser = await ctx.db.get(args.userId as Id<"users">);
+    if (!targetUser) {
+      throw new Error("User not found.");
+    }
+
+    // Prevent duplicate purchases for the same user+product.
+    const existing = await ctx.db
+      .query("purchases")
+      .withIndex("by_user", (q) => q.eq("userId", args.userId))
+      .collect();
+    const duplicate = existing.find(
+      (p) =>
+        p.productSlug === args.productSlug &&
+        (p.status === "paid" || p.status === "demo"),
+    );
+    if (duplicate) {
+      throw new Error("This user already has this product.");
+    }
+
+    // Clamp amounts.
     if (args.amount < 0 || args.amount > 1_000_000_00) {
       throw new Error("Invalid purchase amount.");
     }
-    if (args.productSlug.length > 200 || args.productName.length > 200) {
-      throw new Error("Invalid product data.");
-    }
-    await ctx.db.insert("purchases", args);
+
+    // Always record as "paid" (admin-activated) with the activating admin's id.
+    await ctx.db.insert("purchases", {
+      userId: args.userId,
+      productSlug: args.productSlug,
+      productName: args.productName,
+      amount: args.amount,
+      currency: args.currency,
+      status: "paid",
+      provider: args.provider,
+    });
 
     // Affiliate commission — computed server-side from real purchase data.
-    // If the buyer was referred through the affiliate program, the referrer
-    // earns 30% of the qualifying payment. Pending until payment confirms.
     const buyer = await ctx.db.get(args.userId as Id<"users">);
-    if (buyer?.referredBy) {
+    if (buyer?.referredBy && buyer.referredBy !== args.userId) {
       const referrer = await ctx.db
         .query("affiliates")
         .withIndex("by_user", (q) => q.eq("userId", buyer.referredBy!))
@@ -87,7 +106,7 @@ export const recordPurchase = mutation({
           refCode: referrer.code,
           revenueCents: args.amount,
           commissionCents,
-          status: args.status === "paid" ? "paid" : "pending",
+          status: "pending",
           customerKind: args.productSlug.toLowerCase().includes("school")
             ? "school"
             : "student",

@@ -111,15 +111,13 @@ export const createCheckout = action({
 
     // Demo mode — no gateway connected yet. Record the order so the full
     // sign-up → browse → check out → "My learning" loop can be exercised.
-    await ctx.runMutation(api.purchases.recordPurchase, {
-      userId,
-      productSlug: product.slug,
-      productName: product.name,
-      amount: product.price * 100,
-      currency: "usd",
-      status: "demo",
-      provider: "demo",
-    });
+    // Demo mode — record as a demo purchase through the admin-only path.
+    // NOTE: This will fail if the caller is not an admin. For the pilot,
+    // purchases should be activated by the school admin through the admin
+    // portal, not through checkout.
+    throw new Error(
+      "Checkout is coming soon. Contact your school administrator to activate access.",
+    );
 
     return { status: "demo" as const, url: args.successUrl };
   },

@@ -19,6 +19,7 @@
 
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { isAdminUser, ADMIN_EMAIL } from "../../lib/admin";
+import { levelForXp } from "../../lib/onboarding";
 import type { QueryCtx, MutationCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
 
@@ -69,6 +70,22 @@ export async function requireAuth(ctx: Ctx) {
 export async function requireAdmin(ctx: Ctx) {
   const { userId, user } = await requireUser(ctx);
   if (!isAdminUser(user)) {
+    throw new Error("Authorization denied.");
+  }
+  return { userId, user };
+}
+
+/**
+ * Require Zorbi platform admin (role="platform_admin" or legacy admin).
+ * This is the strictest admin check — use it for platform-wide operations.
+ */
+export async function requirePlatformAdmin(ctx: Ctx) {
+  const { userId, user } = await requireUser(ctx);
+  if (
+    user.role !== "platform_admin" &&
+    user.role !== "admin" &&
+    user.email?.trim().toLowerCase() !== "ibtihajimran744@gmail.com"
+  ) {
     throw new Error("Authorization denied.");
   }
   return { userId, user };
@@ -205,6 +222,58 @@ export function validateEmail(email: string): boolean {
  */
 export function validateSlug(slug: string): boolean {
   return /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) && slug.length <= 100;
+}
+
+// ---------------------------------------------------------------------------
+// XP transaction helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Award XP through the transaction ledger. Idempotent: if a transaction
+ * with the same sourceType+sourceId already exists for this user, skip.
+ * Returns the XP actually awarded (may be 0 on duplicate).
+ */
+export async function awardXp(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  amount: number,
+  reason: string,
+  sourceType: string,
+  sourceId?: string,
+): Promise<number> {
+  if (amount <= 0) return 0;
+
+  // Idempotency: check for existing transaction with same source.
+  if (sourceId) {
+    const existing = await ctx.db
+      .query("xpTransactions")
+      .withIndex("by_source", (q) =>
+        q.eq("sourceType", sourceType).eq("sourceId", sourceId),
+      )
+      .first();
+    if (existing) return 0; // Already awarded.
+  }
+
+  await ctx.db.insert("xpTransactions", {
+    userId,
+    amount,
+    reason,
+    sourceType,
+    sourceId,
+    createdAt: Date.now(),
+  });
+
+  // Update denormalized XP/level on the user document.
+  const user = await ctx.db.get(userId);
+  if (user) {
+    const newXp = (user.xp ?? 0) + amount;
+    await ctx.db.patch(userId, {
+      xp: newXp,
+      level: levelForXp(newXp),
+    });
+  }
+
+  return amount;
 }
 
 // ---------------------------------------------------------------------------
