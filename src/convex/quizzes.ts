@@ -254,11 +254,7 @@ export const listQuizzes = query({
 export const previewQuiz = query({
   args: { quizId: v.id("teacherQuizzes") },
   handler: async (ctx, { quizId }) => {
-    const quiz = await ctx.db.get(quizId);
-    if (!quiz) throw new Error("Quiz not found.");
-    const { user } = await requireUser(ctx);
-    const isStaff = user.onboardingRole === "teacher" || user.onboardingRole === "school_admin";
-    if (!isStaff) throw new Error("Only teachers can preview quizzes.");
+    const { quiz } = await requireStaffQuizAccess(ctx, quizId);
     const klass = await ctx.db.get(quiz.classId);
     return { ...quiz, className: klass?.name ?? "—" };
   },
@@ -268,11 +264,7 @@ export const previewQuiz = query({
 export const quizResults = query({
   args: { quizId: v.id("teacherQuizzes") },
   handler: async (ctx, { quizId }) => {
-    const quiz = await ctx.db.get(quizId);
-    if (!quiz) throw new Error("Quiz not found.");
-    const { user } = await requireUser(ctx);
-    const isStaff = user.onboardingRole === "teacher" || user.onboardingRole === "school_admin";
-    if (!isStaff) throw new Error("Only teachers can view results.");
+    const { quiz } = await requireStaffQuizAccess(ctx, quizId);
     const attempts = (
       await ctx.db
         .query("quizAttempts")
@@ -300,12 +292,7 @@ export const quizResults = query({
 export const getQuizForStudent = query({
   args: { quizId: v.id("teacherQuizzes") },
   handler: async (ctx, { quizId }) => {
-    const { user } = await requireUser(ctx);
-    const quiz = await ctx.db.get(quizId);
-    if (!quiz) throw new Error("Quiz not found.");
-    if (quiz.status !== "published") {
-      throw new Error("This quiz isn't open right now.");
-    }
+    const { user, quiz } = await requireStudentQuizAccess(ctx, quizId);
     const attempt = await ctx.db
       .query("quizAttempts")
       .withIndex("by_student_quiz", (q) =>
@@ -337,15 +324,7 @@ export const getQuizForStudent = query({
 export const startQuiz = mutation({
   args: { quizId: v.id("teacherQuizzes") },
   handler: async (ctx, { quizId }) => {
-    const { user } = await requireUser(ctx);
-    if (user.onboardingRole !== "student") {
-      throw new Error("Only students can take quizzes.");
-    }
-    const quiz = await ctx.db.get(quizId);
-    if (!quiz) throw new Error("Quiz not found.");
-    if (quiz.status !== "published") {
-      throw new Error("This quiz isn't open right now.");
-    }
+    const { user, quiz } = await requireStudentQuizAccess(ctx, quizId);
     const existing = await ctx.db
       .query("quizAttempts")
       .withIndex("by_student_quiz", (q) =>
@@ -366,6 +345,105 @@ export const startQuiz = mutation({
   },
 });
 
+/**
+ * Verify the student is authorized to access a quiz:
+ *  1. Must be authenticated with onboardingRole === "student"
+ *  2. Quiz must exist and be published
+ *  3. Student must have an active schoolMemberships record for the quiz's school
+ *  4. The membership must be for the quiz's exact class
+ *
+ * Returns the quiz doc on success. Never trusts client-supplied IDs for
+ * authorization — only server-derived identity and database relationships.
+ */
+async function requireStudentQuizAccess(
+  ctx: QueryCtx | MutationCtx,
+  quizId: Id<"teacherQuizzes">,
+): Promise<{ user: Doc<"users">; quiz: Doc<"teacherQuizzes"> }> {
+  const { user } = await requireUser(ctx);
+  if (user.onboardingRole !== "student") {
+    throw new Error("Authorization denied.");
+  }
+  const quiz = await ctx.db.get(quizId);
+  if (!quiz) throw new Error("Quiz not found.");
+  if (quiz.status !== "published") {
+    throw new Error("This quiz isn't available right now.");
+  }
+
+  // Verify student has an active membership in the quiz's school.
+  const membership = await ctx.db
+    .query("schoolMemberships")
+    .filter((q) =>
+      q.and(
+        q.eq(q.field("userId"), user._id),
+        q.eq(q.field("schoolId"), quiz.schoolId),
+        q.eq(q.field("status"), "active"),
+      ),
+    )
+    .first();
+  if (!membership) {
+    throw new Error("You are not authorized to access this quiz.");
+  }
+
+  // Verify membership is for the quiz's exact class.
+  if (!membership.classId || membership.classId !== quiz.classId) {
+    throw new Error("This quiz is not assigned to your class.");
+  }
+
+  return { user, quiz };
+}
+
+/**
+ * Verify a teacher/school-admin is authorized to access a quiz for
+ * viewing results or previewing. Must be in the same school as the quiz
+ * and either be a school admin or an assigned teacher for the class.
+ */
+async function requireStaffQuizAccess(
+  ctx: QueryCtx | MutationCtx,
+  quizId: Id<"teacherQuizzes">,
+): Promise<{ user: Doc<"users">; quiz: Doc<"teacherQuizzes"> }> {
+  const { user } = await requireUser(ctx);
+  const isStaff = user.onboardingRole === "teacher" || user.onboardingRole === "school_admin";
+  if (!isStaff) throw new Error("Authorization denied.");
+  const quiz = await ctx.db.get(quizId);
+  if (!quiz) throw new Error("Quiz not found.");
+
+  // Verify staff is in the quiz's school via schoolMemberships.
+  const membership = await ctx.db
+    .query("schoolMemberships")
+    .filter((q) =>
+      q.and(
+        q.eq(q.field("userId"), user._id),
+        q.eq(q.field("schoolId"), quiz.schoolId),
+        q.eq(q.field("status"), "active"),
+      ),
+    )
+    .first();
+  if (!membership) {
+    // Fallback: check legacy teacher/school_admin records.
+    if (user.onboardingRole === "school_admin") {
+      const school = await ctx.db
+        .query("schoolProfiles")
+        .withIndex("by_admin", (q) => q.eq("adminUserId", user._id))
+        .first();
+      if (!school || school._id !== quiz.schoolId) {
+        throw new Error("You are not authorized to access this quiz.");
+      }
+    } else if (user.onboardingRole === "teacher") {
+      const teacher = await ctx.db
+        .query("teachers")
+        .withIndex("by_user", (q) => q.eq("userId", user._id))
+        .first();
+      if (!teacher || teacher.schoolId !== quiz.schoolId) {
+        throw new Error("You are not authorized to access this quiz.");
+      }
+    } else {
+      throw new Error("You are not authorized to access this quiz.");
+    }
+  }
+
+  return { user, quiz };
+}
+
 /** Normalize a typed answer: selected option or the typed text. */
 function normalizeAnswer(q: Doc<"teacherQuizzes">["questions"][number], raw: string): string {
   if (q.type === "short") return raw.trim().toLowerCase();
@@ -383,12 +461,7 @@ export const submitQuiz = mutation({
     answers: v.array(v.string()),
   },
   handler: async (ctx, { quizId, answers }) => {
-    const { user } = await requireUser(ctx);
-    const quiz = await ctx.db.get(quizId);
-    if (!quiz) throw new Error("Quiz not found.");
-    if (quiz.status !== "published") {
-      throw new Error("This quiz has been closed.");
-    }
+    const { user, quiz } = await requireStudentQuizAccess(ctx, quizId);
     if (answers.length !== quiz.questions.length) {
       throw new Error("Answer every question before submitting.");
     }

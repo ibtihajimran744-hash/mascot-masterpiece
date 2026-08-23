@@ -273,14 +273,33 @@ export const globalLeaderboard = query({
   },
 });
 
-/** Leaderboard within the student's school. */
+/** Leaderboard within the student's school (via schoolMemberships). */
 export const schoolLeaderboard = query({
   args: {},
   handler: async (ctx) => {
     const { user } = await requireUser(ctx);
-    if (!user.schoolSlug) return { entries: [], myRank: null, scope: null };
-    const users = await ctx.db.query("users").collect();
-    const peers = users.filter((u) => u.schoolSlug === user.schoolSlug && u.name);
+    const myMembership = await ctx.db
+      .query("schoolMemberships")
+      .filter((q) =>
+        q.and(
+          q.eq(q.field("userId"), user._id),
+          q.eq(q.field("status"), "active"),
+        ),
+      )
+      .first();
+    if (!myMembership) return { entries: [], myRank: null, scope: null };
+    const schoolMembers = await ctx.db
+      .query("schoolMemberships")
+      .filter((q) =>
+        q.and(
+          q.eq(q.field("schoolId"), myMembership.schoolId),
+          q.eq(q.field("status"), "active"),
+        ),
+      )
+      .collect();
+    const userIds = new Set(schoolMembers.map((m) => m.userId));
+    const allUsers = await ctx.db.query("users").collect();
+    const peers = allUsers.filter((u) => userIds.has(u._id) && u.name);
     const ranked = [...peers]
       .sort((a, b) => (b.xp ?? 0) - (a.xp ?? 0))
       .slice(0, 50)
@@ -292,18 +311,38 @@ export const schoolLeaderboard = query({
         streak: u.streak ?? 0,
       }));
     const myRank = peers.filter((u) => (u.xp ?? 0) > (user.xp ?? 0)).length + 1;
-    return { entries: ranked, myRank, scope: user.schoolName ?? user.schoolSlug };
+    const school = await ctx.db.get(myMembership.schoolId);
+    return { entries: ranked, myRank, scope: school?.name ?? null };
   },
 });
 
-/** Leaderboard within the student's class/year. */
+/** Leaderboard within the student's class (via schoolMemberships). */
 export const classLeaderboard = query({
   args: {},
   handler: async (ctx) => {
     const { user } = await requireUser(ctx);
-    if (!user.className) return { entries: [], myRank: null, scope: null };
-    const users = await ctx.db.query("users").collect();
-    const peers = users.filter((u) => u.className === user.className && u.name);
+    const myMembership = await ctx.db
+      .query("schoolMemberships")
+      .filter((q) =>
+        q.and(
+          q.eq(q.field("userId"), user._id),
+          q.eq(q.field("status"), "active"),
+        ),
+      )
+      .first();
+    if (!myMembership?.classId) return { entries: [], myRank: null, scope: null };
+    const classMembers = await ctx.db
+      .query("schoolMemberships")
+      .filter((q) =>
+        q.and(
+          q.eq(q.field("classId"), myMembership.classId!),
+          q.eq(q.field("status"), "active"),
+        ),
+      )
+      .collect();
+    const userIds = new Set(classMembers.map((m) => m.userId));
+    const allUsers = await ctx.db.query("users").collect();
+    const peers = allUsers.filter((u) => userIds.has(u._id) && u.name);
     const ranked = [...peers]
       .sort((a, b) => (b.xp ?? 0) - (a.xp ?? 0))
       .slice(0, 50)
@@ -315,7 +354,8 @@ export const classLeaderboard = query({
         streak: u.streak ?? 0,
       }));
     const myRank = peers.filter((u) => (u.xp ?? 0) > (user.xp ?? 0)).length + 1;
-    return { entries: ranked, myRank, scope: user.className };
+    const klass = await ctx.db.get(myMembership.classId!);
+    return { entries: ranked, myRank, scope: klass?.name ?? null };
   },
 });
 
@@ -716,41 +756,34 @@ export const bootstrapFirstAdmin = mutation({
   handler: async (ctx, { secret }) => {
     const { userId } = await requireUser(ctx);
 
-    // Check if bootstrap has already been completed (permanent flag).
-    const bootstrapFlag = await ctx.db
-      .query("users")
-      .filter((q) => q.eq(q.field("role"), ROLES.PLATFORM_ADMIN))
+    // PERMANENT MARKER: Check systemConfig for bootstrap completion.
+    // This survives deletion of all admin users — only a controlled DB
+    // recovery can reset it.
+    const marker = await ctx.db
+      .query("systemConfig")
+      .withIndex("by_key", (q) => q.eq("key", "platform_admin_bootstrap_completed"))
       .first();
-    if (bootstrapFlag) {
-      throw new Error("Zorbi admins already exist. Ask the team for access.");
-    }
-
-    // Also check if any admin role exists.
-    const anyAdmin = await ctx.db
-      .query("users")
-      .filter(
-        (q) =>
-          q.or(
-            q.eq(q.field("role"), ROLES.ADMIN),
-            q.eq(q.field("role"), ROLES.PLATFORM_ADMIN),
-          ),
-      )
-      .first();
-    if (anyAdmin) {
-      throw new Error("Zorbi admins already exist. Ask the team for access.");
+    if (marker) {
+      throw new Error("Bootstrap has already been completed.");
     }
 
     // Validate the bootstrap secret (server-side env var only).
     const bootstrapSecret = process.env.ADMIN_BOOTSTRAP_SECRET;
     if (!bootstrapSecret) {
-      throw new Error("Bootstrap is not configured. Set ADMIN_BOOTSTRAP_SECRET.");
+      throw new Error("Bootstrap is not configured.");
     }
     // Constant-time comparison to prevent timing attacks.
     if (secret.length !== bootstrapSecret.length || !timingSafeEqual(secret, bootstrapSecret)) {
       throw new Error("Invalid bootstrap secret.");
     }
 
+    // Atomically: assign platform_admin role AND write permanent marker.
     await ctx.db.patch(userId, { role: ROLES.PLATFORM_ADMIN });
+    await ctx.db.insert("systemConfig", {
+      key: "platform_admin_bootstrap_completed",
+      value: { completedBy: userId, completedAt: Date.now() },
+      createdAt: Date.now(),
+    });
     return true;
   },
 });

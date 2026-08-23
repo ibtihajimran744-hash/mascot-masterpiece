@@ -626,6 +626,15 @@ const schema = defineSchema(
       .index("by_code", ["code"])
       .index("by_school", ["schoolId"]),
 
+    // --- System configuration ---
+    // Permanent key-value store for one-time operations (e.g., bootstrap).
+    // Cannot be deleted or modified by normal application code.
+    systemConfig: defineTable({
+      key: v.string(),
+      value: v.any(),
+      createdAt: v.number(),
+    }).index("by_key", ["key"]),
+
     // Blog posts written in the Zorbi admin portal (src/pages/AdminBlog.tsx)
     // and rendered publicly at /blog. `sections` is the plain-text model:
     // each section has an optional heading and 1+ paragraphs of plain text

@@ -3,7 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { ZorbiMascot } from "@/components/customer/ZorbiMascot";
-import { ADMIN_EMAIL, ADMIN_USERNAME } from "@/lib/admin";
+import { ADMIN_EMAIL } from "@/lib/admin";
 import { setDemoCustomer } from "@/hooks/use-demo-auth";
 import { api } from "@/convex/_generated/api";
 import { useAuthActions } from "@convex-dev/auth/react";
@@ -32,7 +32,6 @@ type Stage = "credentials" | "otp";
 
 function Login() {
   const { signIn } = useAuthActions();
-  const checkAdminCredentials = useMutation(api.adminAccess.checkAdminCredentials);
   const navigate = useNavigate();
 
   const [role, setRole] = useState<Role | null>(null);
@@ -67,20 +66,16 @@ function Login() {
 
   /* ---------------- Admin: username + password ---------------- */
 
-  const handleAdminCredentials = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleAdminSendOtp = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      await checkAdminCredentials({ username, password });
-      // Password correct → email a one-time code to the founder address.
-      const res = await signIn("email-otp", { email: ADMIN_EMAIL });
-      if (!res.signingIn) {
-        setStage("otp");
-        setPassword("");
-      }
+      await signIn("email-otp", { email: ADMIN_EMAIL });
+      setStage("otp");
+      setEmail("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't verify admin credentials.");
+      setError(err instanceof Error ? err.message : "Couldn't send verification code.");
     } finally {
       setBusy(false);
     }
@@ -104,6 +99,8 @@ function Login() {
       setBusy(false);
     }
   };
+
+  const [email, setEmail] = useState("");
 
   const resendAdminCode = async () => {
     setBusy(true);
@@ -188,7 +185,7 @@ function Login() {
                   Admin
                 </p>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  {ADMIN_USERNAME} · password + email code
+                  Email OTP verification
                 </p>
               </div>
             </div>
@@ -315,10 +312,8 @@ function Login() {
                       </CardDescription>
                     </>
                   )}
-                </CardHeader>
-
-                {role === "admin" && stage === "otp" ? (
-                  <form onSubmit={handleAdminOtp}>
+                </CardHeader>              {role === "admin" && stage === "otp" ? (
+                <form onSubmit={handleAdminOtp}>
                     <CardContent className="space-y-3">
                       <div className="flex justify-center">
                         <InputOTP value={code} onChange={setCode} maxLength={6} disabled={busy}>
@@ -365,49 +360,49 @@ function Login() {
                 ) : (
                   <form
                     onSubmit={
-                      role === "admin" ? handleAdminCredentials : handleCustomer
+                      role === "admin" ? handleAdminSendOtp : handleCustomer
                     }
                   >
                     <CardContent className="space-y-3">
-                      <div className="relative">
-                        <UserRound className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                        <Input
-                          value={username}
-                          onChange={(e) => setUsername(e.target.value)}
-                          placeholder={role === "admin" ? "Username" : "Username"}
-                          autoComplete="username"
-                          className="pl-9"
-                          disabled={busy}
-                          required
-                        />
-                      </div>
-                      <div className="relative">
-                        <Lock className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                        <Input
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          placeholder="Password"
-                          type="password"
-                          className="pl-9"
-                          autoComplete="current-password"
-                          disabled={busy}
-                          required
-                        />
-                      </div>
-
                       {role === "admin" && (
                         <p className="flex items-start gap-1.5 text-xs leading-5 text-muted-foreground">
                           <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                          After the password, we'll email a one-time code to{" "}
-                          {ADMIN_EMAIL} for the second step.
+                          We'll email a 6-digit code to {ADMIN_EMAIL} for verification.
                         </p>
                       )}
                       {role === "customer" && (
-                        <p className="flex items-start gap-1.5 text-xs leading-5 text-muted-foreground">
-                          <User className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                          Demo credentials: username <code className="rounded bg-muted px-1 py-0.5">{CUSTOMER_USERNAME}</code>, password{" "}
-                          <code className="rounded bg-muted px-1 py-0.5">{CUSTOMER_PASSWORD}</code>
-                        </p>
+                        <>
+                          <div className="relative">
+                            <UserRound className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                            <Input
+                              value={username}
+                              onChange={(e) => setUsername(e.target.value)}
+                              placeholder="Username"
+                              autoComplete="username"
+                              className="pl-9"
+                              disabled={busy}
+                              required
+                            />
+                          </div>
+                          <div className="relative">
+                            <Lock className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                            <Input
+                              value={password}
+                              onChange={(e) => setPassword(e.target.value)}
+                              placeholder="Password"
+                              type="password"
+                              className="pl-9"
+                              autoComplete="current-password"
+                              disabled={busy}
+                              required
+                            />
+                          </div>
+                          <p className="flex items-start gap-1.5 text-xs leading-5 text-muted-foreground">
+                            <User className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                            Demo credentials: username <code className="rounded bg-muted px-1 py-0.5">{CUSTOMER_USERNAME}</code>, password{" "}
+                            <code className="rounded bg-muted px-1 py-0.5">{CUSTOMER_PASSWORD}</code>
+                          </p>
+                        </>
                       )}
 
                       {error && <p className="text-sm text-red-500">{error}</p>}
@@ -416,11 +411,11 @@ function Login() {
                         {busy ? (
                           <>
                             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                            {role === "admin" ? "Checking…" : "Signing in…"}
+                            {role === "admin" ? "Sending code…" : "Signing in…"}
                           </>
                         ) : (
                           <>
-                            {role === "admin" ? "Continue" : "Sign In"}
+                            {role === "admin" ? "Send verification code" : "Sign In"}
                             <ArrowRight className="ml-2 h-4 w-4" />
                           </>
                         )}
