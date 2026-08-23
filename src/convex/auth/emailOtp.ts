@@ -40,7 +40,7 @@ export async function sendZorbiVerificationEmail(
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        from: "Zorbi AI <noreply@zorbi.site>",
+        from: "Zorbi AI <noreply@zorb.site>",
         to: [email],
         subject: `Your Zorbi verification code: ${token}`,
         html: otpHtml(token),
