@@ -39,7 +39,7 @@ export const testSendEmail = action({
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          from: "Zorbi AI <noreply@zorb.site>",
+          from: "Zorbi AI <noreply@zorbi.site>",
           to: [to],
           subject: "Zorbi test — OTP email verification",
           html: "<p>If you see this, Resend is working with your verified domain. 🎉</p>",
@@ -73,7 +73,7 @@ export const testWaitlistFlow = action({
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        from: "Zorbi AI <noreply@zorb.site>",
+        from: "Zorbi AI <noreply@zorbi.site>",
         to: [email],
         subject: `Your Zorbi verification code: ${code}`,
         html: `<p>Your code is <strong>${code}</strong></p>`,
