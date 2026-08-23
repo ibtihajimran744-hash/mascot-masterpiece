@@ -514,12 +514,16 @@ const schema = defineSchema(
       .index("by_season", ["seasonId"])
       .index("by_school", ["schoolId"]),
 
-    // Public pre-launch waitlist — email capture, no account required.
-    // Only inserted by waitlist.join — the client never fakes it.
+    // Public pre-launch waitlist — email capture with OTP verification.
+    // Only inserted by waitlist.requestWaitlistOtp — the client never fakes it.
     waitlist: defineTable({
       email: v.string(),
       source: v.optional(v.string()),
       userId: v.optional(v.id("users")),
+      verified: v.optional(v.boolean()),
+      otpCode: v.optional(v.string()),
+      otpExpiry: v.optional(v.number()),
+      otpSentAt: v.optional(v.number()),
       createdAt: v.number(),
     }).index("by_email", ["email"]),
 
