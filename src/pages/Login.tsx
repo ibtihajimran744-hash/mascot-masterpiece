@@ -7,7 +7,7 @@ import { ADMIN_EMAIL } from "@/lib/admin";
 import { setDemoCustomer } from "@/hooks/use-demo-auth";
 import { api } from "@/convex/_generated/api";
 import { useAuthActions } from "@convex-dev/auth/react";
-import { useMutation } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -73,7 +73,6 @@ function Login() {
     try {
       await signIn("email-otp", { email: ADMIN_EMAIL });
       setStage("otp");
-      setEmail("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't send verification code.");
     } finally {
@@ -100,7 +99,8 @@ function Login() {
     }
   };
 
-  const [email, setEmail] = useState("");
+  const features = useQuery(api.config.features);
+  const emailReady = features?.emailProvider ?? false;
 
   const resendAdminCode = async () => {
     setBusy(true);
@@ -365,10 +365,18 @@ function Login() {
                   >
                     <CardContent className="space-y-3">
                       {role === "admin" && (
-                        <p className="flex items-start gap-1.5 text-xs leading-5 text-muted-foreground">
-                          <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                          We'll email a 6-digit code to {ADMIN_EMAIL} for verification.
-                        </p>
+                        <>
+                          {emailReady === false ? (
+                            <p className="rounded-lg bg-amber-50 p-2.5 text-xs leading-5 text-amber-700">
+                              Email verification is not configured yet. The admin will need OTP email set up before signing in.
+                            </p>
+                          ) : (
+                            <p className="flex items-start gap-1.5 text-xs leading-5 text-muted-foreground">
+                              <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                              We'll email a 6-digit code to {ADMIN_EMAIL} for verification.
+                            </p>
+                          )}
+                        </>
                       )}
                       {role === "customer" && (
                         <>
