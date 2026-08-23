@@ -58,7 +58,9 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { useDemoAuth } from "@/hooks/use-demo-auth";
+import { api } from "@/convex/_generated/api";
+import { useQuery } from "convex/react";
+import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 
 type ScreenId =
@@ -95,19 +97,14 @@ const NAV_ITEMS: {
 /* Data (home widgets)                                                 */
 /* ------------------------------------------------------------------ */
 
-const STATS = [
-  { label: "Materials", value: "24", sub: "Uploaded by you", icon: FolderOpen, tint: "bg-indigo-50 text-indigo-600" },
-  { label: "Assignments", value: "8", sub: "Pending tasks", icon: ClipboardList, tint: "bg-orange-50 text-orange-500" },
-  { label: "Quizzes", value: "15", sub: "Attempted", icon: ListChecks, tint: "bg-violet-50 text-violet-500" },
-  { label: "Points", value: "1,250", sub: "Zorbi Points", icon: Star, tint: "bg-emerald-50 text-emerald-500" },
+const FALLBACK_STATS = [
+  { label: "Materials", value: "0", sub: "Uploaded by you", icon: FolderOpen, tint: "bg-indigo-50 text-indigo-600" },
+  { label: "Competitions", value: "0", sub: "Completed", icon: ClipboardList, tint: "bg-orange-50 text-orange-500" },
+  { label: "Achievements", value: "0", sub: "Earned", icon: ListChecks, tint: "bg-violet-50 text-violet-500" },
+  { label: "Points", value: "0", sub: "Zorbi Points", icon: Star, tint: "bg-emerald-50 text-emerald-500" },
 ];
 
-const MATERIALS = [
-  { name: "Calculus Notes.pdf", type: "PDF", size: "4.2 MB", date: "Aug 10, 2026", tag: "Mathematics", icon: FileText, tint: "bg-rose-50 text-rose-500" },
-  { name: "Physics Chapter 5.pptx", type: "PPTX", size: "12.8 MB", date: "Aug 9, 2026", tag: "Physics", icon: Presentation, tint: "bg-orange-50 text-orange-500" },
-  { name: "Chemistry Formula Sheet.pdf", type: "PDF", size: "1.6 MB", date: "Aug 8, 2026", tag: "Chemistry", icon: FileText, tint: "bg-emerald-50 text-emerald-600" },
-  { name: "English Essay Guide.docx", type: "DOCX", size: "860 KB", date: "Aug 7, 2026", tag: "English", icon: FileType, tint: "bg-sky-50 text-sky-600" },
-];
+const FALLBACK_MATERIALS: { name: string; type: string; size: string; date: string; tag: string; icon: typeof FileText; tint: string }[] = [];
 
 interface PlanTask {
   id: number;
@@ -300,13 +297,14 @@ function SearchInput({ onAskTutor }: { onAskTutor: (query: string) => void }) {
 }
 
 function TopBar({ onAskTutor }: { onAskTutor: (query: string) => void }) {
-  const { name, signOut } = useDemoAuth();
+  const { user, signOut } = useAuth();
   const navigate = useNavigate();
+  const name = user?.name ?? "Student";
   const [open, setOpen] = useState(false);
 
   const handleSignOut = async () => {
-    signOut();
-    navigate("/login");
+    await signOut();
+    navigate("/");
   };
 
   return (
@@ -387,7 +385,7 @@ function TopBar({ onAskTutor }: { onAskTutor: (query: string) => void }) {
 /* Home widgets                                                        */
 /* ------------------------------------------------------------------ */
 
-function Hero({ onStartLearning }: { onStartLearning: () => void }) {
+function Hero({ onStartLearning, streak }: { onStartLearning: () => void; streak?: number }) {
   return (
     <section className="relative overflow-hidden rounded-[2rem] border border-white/70 bg-gradient-to-b from-white/95 via-white/80 to-indigo-50/70 p-7 shadow-[0_1px_2px_rgba(28,40,92,0.05),0_24px_60px_-28px_rgba(79,108,240,0.35)] backdrop-blur-2xl sm:p-9">
       <div className="pointer-events-none absolute -left-24 -top-28 size-72 rounded-full bg-indigo-100/80 blur-3xl" />
@@ -469,7 +467,7 @@ function Hero({ onStartLearning }: { onStartLearning: () => void }) {
             </div>
             <div>
               <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Study Streak</div>
-              <div className="text-xl font-bold text-slate-900">7 Days</div>
+              <div className="text-xl font-bold text-slate-900">{streak ?? 0} Days</div>
             </div>
           </div>
           <svg viewBox="0 0 120 40" className="mt-4 w-full" aria-hidden="true">
@@ -504,10 +502,10 @@ function Hero({ onStartLearning }: { onStartLearning: () => void }) {
   );
 }
 
-function StatsGrid() {
+function StatsGrid({ stats }: { stats: typeof FALLBACK_STATS }) {
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {STATS.map(({ label, value, sub, icon: Icon, tint }, i) => (
+      {stats.map(({ label, value, sub, icon: Icon, tint }, i) => (
         <motion.div
           key={label}
           initial={{ opacity: 0, y: 18 }}
@@ -535,7 +533,7 @@ function StatsGrid() {
   );
 }
 
-function RecentMaterials({ onViewAll }: { onViewAll: () => void }) {
+function RecentMaterials({ materials, onViewAll }: { materials: typeof FALLBACK_MATERIALS; onViewAll: () => void }) {
   return (
     <section className="glass rounded-3xl p-6">
       <div className="flex items-center justify-between">
@@ -553,7 +551,10 @@ function RecentMaterials({ onViewAll }: { onViewAll: () => void }) {
         </button>
       </div>
       <div className="mt-5 flex flex-col gap-1.5">
-        {MATERIALS.map(({ name, type, size, date, tag, icon: Icon, tint }) => (
+        {materials.length === 0 && (
+          <p className="py-8 text-center text-sm text-slate-400">No materials uploaded yet.</p>
+        )}
+        {materials.map(({ name, type, size, date, tag, icon: Icon, tint }) => (
           <div
             key={name}
             className="group flex cursor-pointer items-center gap-3.5 rounded-2xl px-3 py-3 transition-all duration-200 hover:bg-white/90 hover:shadow-[0_8px_20px_-12px_rgba(79,108,240,0.35)]"
@@ -799,18 +800,55 @@ function DashboardHome({
   onOpenProgress: () => void;
   onAsk: (query: string) => void;
 }) {
+  const overview = useQuery(api.home.studentOverview);
+  const isLoading = overview === undefined;
+
+  const stats = isLoading
+    ? FALLBACK_STATS
+    : [
+        { label: "Points", value: (overview?.xp ?? 0).toLocaleString(), sub: `Level ${overview?.level ?? 1}`, icon: Star, tint: "bg-emerald-50 text-emerald-500" },
+        { label: "Competitions", value: String(overview?.completedCount ?? 0), sub: "Completed", icon: ClipboardList, tint: "bg-orange-50 text-orange-500" },
+        { label: "Achievements", value: String(overview?.achievementCount ?? 0), sub: "Earned", icon: ListChecks, tint: "bg-violet-50 text-violet-500" },
+        { label: "Streak", value: `${overview?.streak ?? 0} Days`, sub: "Keep it up!", icon: Flame, tint: "bg-amber-50 text-amber-500" },
+      ];
+
   return (
     <>
-      <Hero onStartLearning={onOpenTutor} />
-      <StatsGrid />
+      <Hero onStartLearning={onOpenTutor} streak={overview?.streak} />
+      <StatsGrid stats={stats} />
       <div className="grid gap-6 lg:grid-cols-2">
-        <RecentMaterials onViewAll={onOpenMaterials} />
+        <RecentMaterials materials={FALLBACK_MATERIALS} onViewAll={onOpenMaterials} />
         <TodayPlan />
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <ProgressCard onDetails={onOpenProgress} />
         <AskZorbiCard onAsk={onAsk} />
       </div>
+      {overview && overview.recent.length > 0 && (
+        <section className="glass rounded-3xl p-6">
+          <h2 className="text-base font-bold text-slate-900">Recent Activity</h2>
+          <p className="mt-0.5 text-xs text-slate-400">Your latest competitions</p>
+          <div className="mt-4 flex flex-col gap-2">
+            {overview.recent.map((r) => (
+              <div key={r.participationId} className="flex items-center gap-3 rounded-2xl px-3 py-2.5 transition-colors hover:bg-white/90">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50">
+                  <TrendingUp className="size-4 text-indigo-500" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-semibold text-slate-800">{r.title}</div>
+                  <div className="mt-0.5 text-xs text-slate-400">{r.subject} · {r.difficulty}</div>
+                </div>
+                <Badge variant="secondary" className="shrink-0 rounded-full text-[11px]">
+                  {r.status === "completed" ? `${r.score ?? 0}/${r.total ?? 0}` : r.status}
+                </Badge>
+                {r.xpEarned !== undefined && r.xpEarned > 0 && (
+                  <span className="shrink-0 text-xs font-bold text-emerald-500">+{r.xpEarned} XP</span>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </>
   );
 }
@@ -823,6 +861,8 @@ export default function CustomerApp() {
   const [active, setActive] = useState<ScreenId>("dashboard");
   const [tutorDraft, setTutorDraft] = useState({ query: "", version: 0 });
   const [sheetOpen, setSheetOpen] = useState(false);
+  const { user } = useAuth();
+  const name = user?.name ?? "Student";
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
@@ -872,7 +912,7 @@ export default function CustomerApp() {
         </div>
         <Avatar className="size-9 ring-2 ring-white">
           <AvatarFallback className="bg-gradient-to-br from-indigo-400 to-violet-400 text-sm font-semibold text-white">
-            F
+            {user?.name?.charAt(0)?.toUpperCase() ?? "S"}
           </AvatarFallback>
         </Avatar>
       </div>

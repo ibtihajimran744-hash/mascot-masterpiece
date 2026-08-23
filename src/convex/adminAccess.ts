@@ -37,7 +37,11 @@ export const checkAdminCredentials = mutation({
       throw new Error("Too many attempts. Please try again later.");
     }
 
-    const serverPassword = process.env.ADMIN_PASSWORD ?? "ZorbiAIcool675@";
+    const serverPassword = process.env.ADMIN_PASSWORD;
+    if (!serverPassword) {
+      console.error("[admin-access] ADMIN_PASSWORD env var is not set!");
+      throw new Error("Admin login is not configured. Please set ADMIN_PASSWORD in the Keys tab.");
+    }
     if (username.trim() === ADMIN_USERNAME && password === serverPassword) {
       return { ok: true, email: ADMIN_EMAIL };
     }

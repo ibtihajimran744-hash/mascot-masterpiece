@@ -275,7 +275,7 @@ export default function Onboarding() {
   }, [step]);
 
   if (!isLoading && user?.onboardingCompleted && !roleDestination) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to="/app" replace />;
   }
 
   if (isLoading || !user || !hydrated) {
@@ -348,7 +348,7 @@ export default function Onboarding() {
         primaryGoal: answers.primaryGoal,
         initialQuest: answers.initialQuest,
       });
-      navigate("/dashboard");
+      navigate("/app");
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Couldn't finish setting up — please try again.",

@@ -1,7 +1,10 @@
 import { motion } from "framer-motion";
 import { Mic, Paperclip, Plus, Send, Sparkles, WandSparkles } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useAction } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import { useAuth } from "@/hooks/use-auth";
 import { ZorbiMascot } from "@/components/customer/ZorbiMascot";
 import { cn } from "@/lib/utils";
 
@@ -33,15 +36,6 @@ const now = () =>
 let idCounter = 0;
 const nextId = () => ++idCounter;
 
-function buildReply(query: string) {
-  const topic = query.length > 56 ? `${query.slice(0, 56)}…` : query;
-  return [
-    `Great question about "${topic}"! 🧠 Let's break it down step by step. The key idea is simpler than it looks — once you see the pattern, it clicks. I've also added a quick practice question at the end to lock it in.`,
-    `I've got you! For "${topic}" — here's the short version: start from what you already know, then apply the one new rule for this topic. Want me to turn this into a flashcard or a mini-quiz?`,
-    `Nice one! Here's how I'd approach "${topic}": (1) define the core idea, (2) work a small example together, (3) try one on your own and I'll check it. Ready when you are!`,
-  ];
-}
-
 export function AiTutor({
   draft = "",
   draftVersion = 0,
@@ -49,12 +43,14 @@ export function AiTutor({
   draft?: string;
   draftVersion?: number;
 }) {
+  const { user } = useAuth();
+  const chatAction = useAction(api.chat.chat);
   const [messages, setMessages] = useState<Message[]>([
     {
       id: nextId(),
       role: "assistant",
       content:
-        "Hi Fahad! 👋 I'm Zorbi, your AI tutor. Ask me anything — a tricky concept, a homework question, or a topic to summarize.",
+        `Hi ${user?.name ?? "there"}! 👋 I'm Zorbi, your AI tutor. Ask me anything — a tricky concept, a homework question, or a topic to summarize.`,
       time: now(),
     },
   ]);
@@ -84,17 +80,37 @@ export function AiTutor({
     });
   }, [messages, typing]);
 
-  const pushAssistantReply = (query: string) => {
-    const replies = buildReply(query);
-    const reply = replies[replyIndex.current % replies.length];
-    replyIndex.current += 1;
-    setMessages((prev) => [
-      ...prev,
-      { id: nextId(), role: "assistant", content: reply, time: now() },
-    ]);
-  };
+  const pushAssistantReply = useCallback(async (text: string) => {
+    try {
+      const history = messages
+        .filter((m) => !m.file)
+        .map((m) => ({ role: m.role, content: m.content }));
+      const result = await chatAction({
+        messages: [...history, { role: "user", content: text }],
+      });
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: nextId(),
+          role: "assistant",
+          content: result.ok ? result.reply : result.reply,
+          time: now(),
+        },
+      ]);
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: nextId(),
+          role: "assistant",
+          content: "Sorry, something went wrong. Please try again.",
+          time: now(),
+        },
+      ]);
+    }
+  }, [chatAction, messages]);
 
-  const sendMessage = (text: string) => {
+  const sendMessage = useCallback(async (text: string) => {
     const trimmed = text.trim();
     if (!trimmed || typing) return;
     setMessages((prev) => [
@@ -104,11 +120,34 @@ export function AiTutor({
     setInput("");
     setShowSuggestions(false);
     setTyping(true);
-    window.setTimeout(() => {
+    try {
+      const history = [
+        { role: "user" as const, content: trimmed },
+      ];
+      const result = await chatAction({ messages: history });
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: nextId(),
+          role: "assistant",
+          content: result.ok ? result.reply : result.reply,
+          time: now(),
+        },
+      ]);
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: nextId(),
+          role: "assistant",
+          content: "Sorry, something went wrong. Please try again.",
+          time: now(),
+        },
+      ]);
+    } finally {
       setTyping(false);
-      pushAssistantReply(trimmed);
-    }, 1100);
-  };
+    }
+  }, [typing, chatAction]);
 
   const handleFile = (files: FileList | null) => {
     const file = files?.[0];
@@ -118,19 +157,40 @@ export function AiTutor({
       {
         id: nextId(),
         role: "user",
-        content: `Uploaded ${file.name}`,
+        content: `I uploaded ${file.name} for reference.`,
         time: now(),
         file: file.name,
       },
     ]);
     setShowSuggestions(false);
     setTyping(true);
-    window.setTimeout(() => {
-      setTyping(false);
-      pushAssistantReply(`Let me read through ${file.name} for you…`);
-    }, 1200);
+    const msg = `I just uploaded a file called "${file.name}". Can you help me understand or summarize its content?`;
+    chatAction({ messages: [{ role: "user", content: msg }] })
+      .then((result) => {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: nextId(),
+            role: "assistant",
+            content: result.ok ? result.reply : result.reply,
+            time: now(),
+          },
+        ]);
+      })
+      .catch(() => {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: nextId(),
+            role: "assistant",
+            content: "I received your file! Unfortunately I can't read files directly yet, but feel free to paste the content and I'll help you with it.",
+            time: now(),
+          },
+        ]);
+      })
+      .finally(() => setTyping(false));
     toast("File received", {
-      description: "Zorbi is reading through it now.",
+      description: "Zorbi is processing it now.",
     });
   };
 
@@ -139,7 +199,7 @@ export function AiTutor({
       {
         id: nextId(),
         role: "assistant",
-        content: "Hi Fahad! 👋 Fresh start — what would you like to learn today?",
+        content: `Hi ${user?.name ?? "there"}! 👋 Fresh start — what would you like to learn today?`,
         time: now(),
       },
     ]);

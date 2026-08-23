@@ -288,14 +288,14 @@ createRoot(document.getElementById("root")!).render(
               <Route
                 path="/app"
                 element={
-                  <RequireCustomer>
+                  <RequireAuth>
                     <CustomerApp />
-                  </RequireCustomer>
+                  </RequireAuth>
                 }
               />
               <Route
                 path="/auth"
-                element={<AuthPage redirectAfterAuth="/dashboard" />}
+                element={<AuthPage redirectAfterAuth="/app" />}
               />
               <Route
                 path="/checkout/:slug"
