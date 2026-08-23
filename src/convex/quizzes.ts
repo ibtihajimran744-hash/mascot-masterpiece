@@ -25,6 +25,7 @@ import {
   QUIZ_HIGH_SCORE_ACCURACY,
   QUIZ_DAILY_XP_CAP,
 } from "../lib/academics";
+import { awardXp } from "./lib/auth";
 
 const questionValidator = v.object({
   question: v.string(),
@@ -463,8 +464,7 @@ export const submitQuiz = mutation({
       xpEarned = Math.max(0, QUIZ_DAILY_XP_CAP - earnedToday);
     }
 
-    const newXp = (user.xp ?? 0) + xpEarned;
-    const newLevel = levelForXp(newXp);
+    // Streak calculation (computed before XP award).
     const streak = computeQuizStreak([
       ...myAttempts.map((a) => a.completedAt ?? 0),
       now,
@@ -498,7 +498,18 @@ export const submitQuiz = mutation({
         status: "completed",
       });
     }
-    await ctx.db.patch(user._id, { xp: newXp, level: newLevel, streak });
+    // Award XP through authoritative ledger — idempotent, respects daily cap.
+    const xpSourceId = `quiz:${quizId}:${user._id}`;
+    const xpAwarded = await awardXp(
+      ctx,
+      user._id,
+      xpEarned,
+      `Quiz: ${quiz.title}`,
+      "quiz",
+      xpSourceId,
+    );
+    // Update streak (XP/level handled by awardXp).
+    await ctx.db.patch(user._id, { streak });
 
     // Achievements (idempotent).
     const completedCount = myAttempts.filter((a) => a.status === "completed").length + 1;
@@ -546,16 +557,17 @@ export const submitQuiz = mutation({
       awarded.push({ key: c.key, label: c.label, emoji: c.emoji });
     }
 
+    const fresh = await ctx.db.get(user._id);
     return {
       status: "completed" as const,
       attemptId,
       score,
       total,
       accuracy,
-      xpEarned,
+      xpEarned: xpAwarded,
       breakdown,
-      level: newLevel,
-      xp: newXp,
+      level: fresh?.level ?? 1,
+      xp: fresh?.xp ?? 0,
       streak,
       achievements: awarded,
     };
@@ -577,19 +589,32 @@ function computeQuizStreak(completedAtList: number[]): number {
   return streak;
 }
 
-/** Published quizzes for the student's class. */
+/** Published quizzes for the student's class (via schoolMemberships). */
 export const myClassQuizzes = query({
   args: {},
   handler: async (ctx) => {
     const { user } = await requireUser(ctx);
     if (user.onboardingRole !== "student") return [];
 
-    // Find quizzes for the student's school class.
+    // Get the student's class from their school membership (authoritative).
+    // Try membership-based class first; fall back to legacy user.schoolClassId.
+    const allMemberships = await ctx.db
+      .query("schoolMemberships")
+      .filter((q) => q.eq(q.field("userId"), user._id))
+      .collect();
+    const activeMembership = allMemberships.find((m) => m.status === "active");
+    const classId = activeMembership?.classId ?? user.schoolClassId;
+    if (!classId) return [];
+
+    // Verify the class exists and belongs to the student's school.
+    const klass = await ctx.db.get(classId);
+    if (!klass) return [];
+    if (activeMembership && klass.schoolId !== activeMembership.schoolId) return [];
+
+    // Find published quizzes for this class only.
     const quizzes = await ctx.db
       .query("teacherQuizzes")
-      .withIndex("by_class", (q) =>
-        q.eq("classId", user.schoolClassId! as Id<"classes">),
-      )
+      .withIndex("by_class", (q) => q.eq("classId", classId))
       .collect();
 
     const published = quizzes.filter((q) => q.status === "published");
@@ -620,7 +645,7 @@ export const myClassQuizzes = query({
       }),
     );
 
-    return result.sort((a, b) => b.status.localeCompare(a.status)); // not_started first
+    return result.sort((a, b) => b.status.localeCompare(a.status));
   },
 });
 

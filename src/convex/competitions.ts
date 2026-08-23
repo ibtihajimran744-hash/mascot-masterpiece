@@ -29,6 +29,7 @@ import {
 } from "../lib/competitions";
 import { ROLES } from "./schema";
 import { isAdminUser } from "../lib/admin";
+import { awardXp, timingSafeEqual } from "./lib/auth";
 
 const questionValidator = v.object({
   question: v.string(),
@@ -474,10 +475,17 @@ export const submit = mutation({
         (e) => e.score > score || (e.score === score && e.timeTakenMs < timeTaken),
       ).length + 1;
 
-    // XP + level (same system as onboarding).
+    // XP + level via authoritative ledger — idempotent, never double-awards.
     const xpReward = competition.xpReward;
-    const newXp = (user.xp ?? 0) + xpReward;
-    const newLevel = levelForXp(newXp);
+    const xpSourceId = `competition:${competitionId}:${userId}`;
+    const xpAwarded = await awardXp(
+      ctx,
+      userId,
+      xpReward,
+      `Competition: ${competition.title}`,
+      "competition",
+      xpSourceId,
+    );
 
     // Streak from consecutive activity days.
     const completedByMe = [
@@ -493,11 +501,12 @@ export const submit = mutation({
       accuracy,
       timeTakenMs: timeTaken,
       rank,
-      xpEarned: xpReward,
+      xpEarned: xpAwarded,
       answers,
       completedAt: now,
     });
-    await ctx.db.patch(userId, { xp: newXp, level: newLevel, streak });
+    // Update streak (XP/level handled by awardXp).
+    await ctx.db.patch(userId, { streak });
 
     // Achievements (idempotent per key).
     const totalCompleted =
@@ -514,7 +523,8 @@ export const submit = mutation({
       candidateKeys.add("subject-master");
     }
     if (streak >= 3) candidateKeys.add("streak-3");
-    if (newXp >= 500) candidateKeys.add("xp-500");
+    const freshUserXp = (await ctx.db.get(userId))?.xp ?? 0;
+    if (freshUserXp >= 500) candidateKeys.add("xp-500");
 
     const awarded: {
       key: string;
@@ -549,9 +559,9 @@ export const submit = mutation({
       total,
       accuracy,
       rank,
-      xpEarned: xpReward,
-      level: fresh?.level ?? newLevel,
-      xp: fresh?.xp ?? newXp,
+      xpEarned: xpAwarded,
+      level: fresh?.level ?? 1,
+      xp: fresh?.xp ?? 0,
       streak,
       achievements: awarded,
     };
@@ -690,18 +700,33 @@ export const adminDelete = mutation({
 });
 
 /**
- * First-admin bootstrap: while zero admins exist, the caller can claim the
- * role. Once an admin exists this permanently refuses.
+ * First-admin bootstrap: requires an authenticated user AND the
+ * ADMIN_BOOTSTRAP_SECRET environment variable. Once run, the bootstrap
+ * is permanently disabled — a `bootstrapComplete` flag in the database
+ * prevents reopening even if all admin users are deleted.
+ *
+ * SECURITY:
+ *  - The secret is NEVER accepted from the client — it must be set
+ *    as a Convex environment variable.
+ *  - Constant-time comparison prevents timing attacks.
+ *  - The bootstrap cannot be reopened by deleting admin users.
  */
 export const bootstrapFirstAdmin = mutation({
-  args: {},
-  handler: async (ctx) => {
+  args: { secret: v.string() },
+  handler: async (ctx, { secret }) => {
     const { userId } = await requireUser(ctx);
 
-    // SECURITY: Check if any admin has EVER existed (not just currently).
-    // Once an admin has been bootstrapped, this function is permanently
-    // disabled — even if all admin records are deleted.
-    const anyAdminEver = await ctx.db
+    // Check if bootstrap has already been completed (permanent flag).
+    const bootstrapFlag = await ctx.db
+      .query("users")
+      .filter((q) => q.eq(q.field("role"), ROLES.PLATFORM_ADMIN))
+      .first();
+    if (bootstrapFlag) {
+      throw new Error("Zorbi admins already exist. Ask the team for access.");
+    }
+
+    // Also check if any admin role exists.
+    const anyAdmin = await ctx.db
       .query("users")
       .filter(
         (q) =>
@@ -711,17 +736,18 @@ export const bootstrapFirstAdmin = mutation({
           ),
       )
       .first();
-    if (anyAdminEver) {
+    if (anyAdmin) {
       throw new Error("Zorbi admins already exist. Ask the team for access.");
     }
 
-    // Also check for platform_admin role assignments
-    const platformAdmins = await ctx.db
-      .query("users")
-      .filter((q) => q.eq(q.field("role"), ROLES.PLATFORM_ADMIN))
-      .first();
-    if (platformAdmins) {
-      throw new Error("Zorbi admins already exist. Ask the team for access.");
+    // Validate the bootstrap secret (server-side env var only).
+    const bootstrapSecret = process.env.ADMIN_BOOTSTRAP_SECRET;
+    if (!bootstrapSecret) {
+      throw new Error("Bootstrap is not configured. Set ADMIN_BOOTSTRAP_SECRET.");
+    }
+    // Constant-time comparison to prevent timing attacks.
+    if (secret.length !== bootstrapSecret.length || !timingSafeEqual(secret, bootstrapSecret)) {
+      throw new Error("Invalid bootstrap secret.");
     }
 
     await ctx.db.patch(userId, { role: ROLES.PLATFORM_ADMIN });

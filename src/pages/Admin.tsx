@@ -154,7 +154,9 @@ export default function Admin() {
 
   const handleBootstrap = async () => {
     try {
-      await bootstrap();
+      const secret = window.prompt("Enter admin bootstrap secret:");
+      if (!secret) return;
+      await bootstrap({ secret });
       toast.success("You are now a Zorbi admin.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't claim admin.");

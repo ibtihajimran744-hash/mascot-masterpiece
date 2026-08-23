@@ -1508,3 +1508,76 @@ export const publicSchoolProfile = query({
     return publicData;
   },
 });
+
+/* ------------------------------------------------------------------ */
+/* Teacher workspace queries                                           */
+/* ------------------------------------------------------------------ */
+
+/** Teacher profile info for the workspace header. */
+export const getTeacherProfile = query({
+  args: {},
+  handler: async (ctx) => {
+    const { user } = await requireUser(ctx);
+    const teacher = await teacherRecord(ctx);
+    if (!teacher) return null;
+    const school = await ctx.db.get(teacher.schoolId);
+    return {
+      name: user.name ?? teacher.name,
+      schoolName: school?.name ?? null,
+      subjects: teacher.subjects,
+    };
+  },
+});
+
+/** Classes the teacher is assigned to (with member/quiz counts). */
+export const getTeacherClasses = query({
+  args: {},
+  handler: async (ctx) => {
+    const { user } = await requireUser(ctx);
+    const teacher = await teacherRecord(ctx);
+    if (!teacher) return [];
+
+    const assignments = await ctx.db
+      .query("classAssignments")
+      .withIndex("by_teacher", (q) => q.eq("teacherId", teacher._id))
+      .collect();
+
+    // Deduplicate by classId since a teacher may have multiple subjects in one class.
+    const classIds = [...new Set(assignments.map((a) => a.classId))];
+
+    const classes = await Promise.all(
+      classIds.map(async (classId) => {
+        const klass = await ctx.db.get(classId);
+        if (!klass) return null;
+
+        // Count students via schoolMemberships.
+        const memberships = await ctx.db
+          .query("schoolMemberships")
+          .filter((q) =>
+            q.and(
+              q.eq(q.field("classId"), classId),
+              q.eq(q.field("status"), "active"),
+              q.eq(q.field("role"), "student"),
+            ),
+          )
+          .collect();
+
+        // Count quizzes for this class.
+        const quizzes = await ctx.db
+          .query("teacherQuizzes")
+          .withIndex("by_class", (q) => q.eq("classId", classId))
+          .collect();
+
+        return {
+          _id: klass._id,
+          name: klass.name,
+          grade: klass.grade,
+          memberCount: memberships.length,
+          quizCount: quizzes.length,
+        };
+      }),
+    );
+
+    return classes.filter(Boolean);
+  },
+});

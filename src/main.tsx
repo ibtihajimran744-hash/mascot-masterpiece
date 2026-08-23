@@ -46,6 +46,7 @@ const AdminBlog = lazy(() => import("./pages/AdminBlog.tsx"));
 const AdminSchoolWaitlist = lazy(() => import("./pages/AdminSchoolWaitlist.tsx"));
 const Account = lazy(() => import("./pages/Account.tsx"));
 const SchoolAdmin = lazy(() => import("./pages/SchoolAdmin.tsx"));
+const TeacherWorkspace = lazy(() => import("./pages/TeacherWorkspace.tsx"));
 const LoginPage = lazy(() => import("./pages/Login.tsx"));
 const CustomerApp = lazy(() => import("./pages/CustomerApp.tsx"));
 const SchoolApply = lazy(() => import("./pages/SchoolApply.tsx"));
@@ -142,6 +143,7 @@ function RouteSyncer() {
       "/quiz",
       "/account",
       "/school/admin",
+      "/teacher",
       "/checkout",
       "/affiliate/dashboard",
       "/admin",
@@ -250,6 +252,14 @@ createRoot(document.getElementById("root")!).render(
                 element={
                   <RequireAuth>
                     <SchoolAdmin />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/teacher"
+                element={
+                  <RequireAuth>
+                    <TeacherWorkspace />
                   </RequireAuth>
                 }
               />

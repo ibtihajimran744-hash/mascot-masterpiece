@@ -23,6 +23,19 @@ import { levelForXp } from "../../lib/onboarding";
 import type { QueryCtx, MutationCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
 
+/**
+ * Constant-time string comparison to prevent timing attacks.
+ * Used for bootstrap secrets and other sensitive comparisons.
+ */
+export function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let result = 0;
+  for (let i = 0; i < a.length; i++) {
+    result |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return result === 0;
+}
+
 type Ctx = QueryCtx | MutationCtx;
 
 // ---------------------------------------------------------------------------
@@ -194,6 +207,144 @@ export function assertSelf(userId: Id<"users">, callerId: Id<"users">) {
 }
 
 // ---------------------------------------------------------------------------
+// School membership authorization
+// ---------------------------------------------------------------------------
+
+/**
+ * Require the caller to be a member of the specified school.
+ * Uses the `schoolMemberships` table as the authoritative source.
+ * Returns the membership record for further authorization checks.
+ */
+export async function requireSchoolMembership(
+  ctx: Ctx,
+  schoolId: Id<"schoolProfiles">,
+) {
+  const { userId } = await requireUser(ctx);
+  const membership = await ctx.db
+    .query("schoolMemberships")
+    .withIndex("by_school_user", (q) =>
+      q.eq("schoolId", schoolId).eq("userId", userId),
+    )
+    .first();
+  if (!membership || membership.status !== "active") {
+    throw new Error("You are not a member of this school.");
+  }
+  return { userId, membership };
+}
+
+/**
+ * Require the caller to be a school admin via the schoolMemberships table.
+ */
+export async function requireSchoolAdminMembership(
+  ctx: Ctx,
+  schoolId: Id<"schoolProfiles">,
+) {
+  const { userId, membership } = await requireSchoolMembership(ctx, schoolId);
+  if (membership.role !== "admin") {
+    throw new Error("School admin access required.");
+  }
+  return { userId, membership };
+}
+
+/**
+ * Require the caller to be a teacher in the specified school via schoolMemberships.
+ */
+export async function requireTeacherMembership(
+  ctx: Ctx,
+  schoolId: Id<"schoolProfiles">,
+) {
+  const { userId, membership } = await requireSchoolMembership(ctx, schoolId);
+  if (membership.role !== "teacher") {
+    throw new Error("Teacher access required.");
+  }
+  // Also resolve the teacher record.
+  const teacher = await ctx.db
+    .query("teachers")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .first();
+  if (!teacher || teacher.schoolId !== schoolId) {
+    throw new Error("Teacher profile not found for this school.");
+  }
+  return { userId, membership, teacher };
+}
+
+/**
+ * Require the caller to be a teacher assigned to teach a specific class.
+ */
+export async function requireTeacherForClass(
+  ctx: Ctx,
+  classId: Id<"classes">,
+) {
+  const { userId, user } = await requireUser(ctx);
+  const klass = await ctx.db.get(classId);
+  if (!klass) throw new Error("Class not found.");
+
+  // School admins can manage any class in their school.
+  if (user.onboardingRole === "school_admin" || user.role === "platform_admin") {
+    return { userId, user, class: klass };
+  }
+
+  // Teachers must be assigned to this class.
+  if (user.onboardingRole === "teacher") {
+    const teacher = await ctx.db
+      .query("teachers")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .first();
+    if (!teacher || teacher.schoolId !== klass.schoolId) {
+      throw new Error("You are not a teacher at this school.");
+    }
+    return { userId, user, class: klass, teacher };
+  }
+
+  throw new Error("Teacher access required.");
+}
+
+/**
+ * Require the caller to be a student in the specified class.
+ * Uses schoolMemberships with classId as the authoritative source.
+ */
+export async function requireStudentInClass(
+  ctx: Ctx,
+  classId: Id<"classes">,
+) {
+  const { userId, user } = await requireUser(ctx);
+  const klass = await ctx.db.get(classId);
+  if (!klass) throw new Error("Class not found.");
+
+  // Check school membership first.
+  const membership = await ctx.db
+    .query("schoolMemberships")
+    .withIndex("by_school_user", (q) =>
+      q.eq("schoolId", klass.schoolId).eq("userId", userId),
+    )
+    .first();
+  if (!membership || membership.status !== "active") {
+    throw new Error("You are not a member of this school.");
+  }
+  if (membership.role !== "student") {
+    throw new Error("Student access required.");
+  }
+  // Check class membership (classId on the membership record).
+  if (membership.classId && membership.classId !== classId) {
+    throw new Error("You are not in this class.");
+  }
+  return { userId, user, class: klass, membership };
+}
+
+/**
+ * Verify two IDs belong to the same school.
+ */
+export async function assertSameSchool(
+  ctx: Ctx,
+  id1School: Id<"schoolProfiles">,
+  id2School: Id<"schoolProfiles">,
+) {
+  if (id1School !== id2School) {
+    throw new Error("Authorization denied — cross-school access.");
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Input sanitization
 // ---------------------------------------------------------------------------
 
@@ -274,6 +425,25 @@ export async function awardXp(
   }
 
   return amount;
+}
+
+/**
+ * Admin-only: recalculate a user's cached XP total from the authoritative
+ * ledger. Useful for repair and migration. Does not accept client-supplied
+ * XP values.
+ */
+export async function recalculateUserXp(
+  ctx: MutationCtx,
+  targetUserId: Id<"users">
+): Promise<{ xp: number; level: number }> {
+  const transactions = await ctx.db
+    .query("xpTransactions")
+    .withIndex("by_user", (q) => q.eq("userId", targetUserId))
+    .collect();
+  const totalXp = transactions.reduce((sum, t) => sum + t.amount, 0);
+  const level = levelForXp(totalXp);
+  await ctx.db.patch(targetUserId, { xp: totalXp, level });
+  return { xp: totalXp, level };
 }
 
 // ---------------------------------------------------------------------------

@@ -7,6 +7,7 @@ import {
   ONBOARDING_VERSION,
   levelForXp,
 } from "../lib/onboarding";
+import { awardXp } from "./lib/auth";
 
 /**
  * Gamified student onboarding.
@@ -148,9 +149,7 @@ export const completeOnboarding = mutation({
           ? args.primarySubjects.slice(0, MAX_PRIMARY_SUBJECTS)
           : args.subjects.slice(0, MAX_PRIMARY_SUBJECTS);
 
-      const xp = (user.xp ?? 0) + ONBOARDING_XP;
-      const level = levelForXp(xp);
-
+      // First: update profile (before XP, so if XP fails we still have the data).
       await ctx.db.patch(userId, {
         onboardingRole: "student",
         schoolSlug: args.schoolSlug,
@@ -164,12 +163,20 @@ export const completeOnboarding = mutation({
         onboardingCompleted: true,
         onboardingVersion: ONBOARDING_VERSION,
         onboardingCompletedAt: Date.now(),
-        xp,
-        level,
       });
 
+      // Award XP through authoritative ledger — idempotent (sourceId prevents double-award).
+      const xpAwarded = await awardXp(
+        ctx,
+        userId,
+        ONBOARDING_XP,
+        "Welcome bonus — onboarding completed",
+        "onboarding",
+        `onboarding:${userId}`,
+      );
+
       const updated = await ctx.db.get(userId);
-      return { status: "completed" as const, xpAwarded: ONBOARDING_XP, user: updated };
+      return { status: "completed" as const, xpAwarded, user: updated };
     }
 
     // Teacher / school admin — routed to their own flows afterwards.
