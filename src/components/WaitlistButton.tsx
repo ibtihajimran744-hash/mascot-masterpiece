@@ -1,7 +1,7 @@
 import { ArrowRight } from "lucide-react";
-import { useState, type ComponentProps } from "react";
+import { type ComponentProps } from "react";
+import { useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
-import { WaitlistDialog } from "./WaitlistDialog";
 
 interface WaitlistButtonProps {
   label?: string;
@@ -12,7 +12,7 @@ interface WaitlistButtonProps {
   showArrow?: boolean;
 }
 
-/** A button that opens the waitlist dialog — the pre-launch CTA everywhere. */
+/** A button that navigates to the full-screen /waitlist route. */
 export function WaitlistButton({
   label = "Join the waitlist",
   variant,
@@ -21,20 +21,17 @@ export function WaitlistButton({
   className,
   showArrow,
 }: WaitlistButtonProps) {
-  const [open, setOpen] = useState(false);
+  const navigate = useNavigate();
   return (
-    <>
-      <Button
-        type="button"
-        variant={variant}
-        size={size}
-        className={className}
-        onClick={() => setOpen(true)}
-      >
-        {label}
-        {showArrow && <ArrowRight className="ml-2 size-4" />}
-      </Button>
-      <WaitlistDialog open={open} onOpenChange={setOpen} source={source} />
-    </>
+    <Button
+      type="button"
+      variant={variant}
+      size={size}
+      className={className}
+      onClick={() => navigate(source ? `/waitlist?source=${encodeURIComponent(source)}` : "/waitlist")}
+    >
+      {label}
+      {showArrow && <ArrowRight className="ml-2 size-4" />}
+    </Button>
   );
 }

@@ -51,6 +51,7 @@ const LoginPage = lazy(() => import("./pages/Login.tsx"));
 const CustomerApp = lazy(() => import("./pages/CustomerApp.tsx"));
 const SchoolApply = lazy(() => import("./pages/SchoolApply.tsx"));
 const SchoolWaitlistStatus = lazy(() => import("./pages/SchoolWaitlistStatus.tsx"));
+const Waitlist = lazy(() => import("./pages/Waitlist.tsx"));
 
 // Simple loading fallback for route transitions
 function RouteLoading() {
@@ -223,6 +224,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="/school-apply" element={<SchoolApply />} />
               <Route path="/school-waitlist/status" element={<SchoolWaitlistStatus />} />
               <Route path="/join" element={<Join />} />
+              <Route path="/waitlist" element={<Waitlist />} />
               <Route
                 path="/onboarding"
                 element={

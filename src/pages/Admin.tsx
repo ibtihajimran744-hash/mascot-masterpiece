@@ -466,30 +466,7 @@ export default function Admin() {
                 </div>
               )}
 
-              {/* Signup trend */}
-              {waitlistStats.signupTrend && waitlistStats.signupTrend.some((d) => d.count > 0) && (
-                <div className="mt-5 rounded-2xl border border-border/80 bg-card p-5">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Signup trend (last 30 days)</p>
-                  <div className="mt-3 flex items-end gap-0.5" style={{ height: 80 }}>
-                    {waitlistStats.signupTrend.map((d) => {
-                      const max = Math.max(...waitlistStats.signupTrend.map((x) => x.count), 1);
-                      const h = Math.max(2, (d.count / max) * 70);
-                      return (
-                        <div key={d.date} className="flex-1" title={`${d.date}: ${d.count}`}>
-                          <div
-                            className="mx-auto w-full max-w-2 rounded-sm bg-[#5b7fd4]/60 transition-colors hover:bg-[#5b7fd4]"
-                            style={{ height: h }}
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <div className="mt-1 flex justify-between text-[10px] text-muted-foreground">
-                    <span>{waitlistStats.signupTrend[0]?.date.slice(5)}</span>
-                    <span>{waitlistStats.signupTrend[waitlistStats.signupTrend.length - 1]?.date.slice(5)}</span>
-                  </div>
-                </div>
-              )}
+
 
               {/* Country + Goals grid */}
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -598,7 +575,7 @@ export default function Admin() {
                                 entry.welcomeEmailStatus === 'sent' ? 'bg-emerald-500/10 text-emerald-600' :
                                 entry.welcomeEmailStatus === 'failed' ? 'bg-red-500/10 text-red-600' :
                                 'bg-muted text-muted-foreground'
-                              }`}>                                    {entry.welcomeEmailStatus ?? (entry.verified ? 'verified' : 'pending')}
+                              }`}>                                    {entry.welcomeEmailStatus ?? (entry.verifiedAt ? 'verified' : 'pending')}
                               </span>
                             </td>
                             <td className="px-4 py-2.5 text-xs tabular-nums text-muted-foreground">

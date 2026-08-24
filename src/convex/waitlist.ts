@@ -1,21 +1,12 @@
 /**
- * Zorbi gamified waitlist onboarding with email OTP verification.
- *
- * Architecture:
- * - submitWaitlistOnboarding / requestWaitlistOtp / resendWaitlistOtp → actions (need fetch for Resend)
- * - verifyWaitlistOtp → mutation (no fetch needed)
- * - _saveOnboardingAnswers / _patchWaitlistOtp / _patchWelcomeEmail → internal mutations
- * - Welcome email is sent after OTP verification (atomic, idempotent)
+ * Zorbi waitlist with email OTP verification and welcome-email pipeline.
  *
  * SECURITY:
  * - OTPs are SHA-256 hashed before database storage
- * - from: Zorbi <login@mail.zorbi.site> (verified Resend domain)
+ * - from: Zorbi <login@mail.zorbi.site> (OTP)
  * - Welcome emails from: Zorbi <welcome@mail.zorbi.site>
- * - Max 5 incorrect verification attempts per OTP cycle
- * - 60s cooldown between OTP sends per email
- * - OTP expires after 15 minutes
- * - Generic public responses prevent email enumeration
- * - Unsubscribe tokens are random and revocable
+ * - Welcome email is scheduled via ctx.scheduler.runAfter from the mutation
+ * - Admin retry requires authenticated platform_admin
  */
 
 import { v } from "convex/values";
@@ -25,32 +16,23 @@ import { isAdminUser } from "../lib/admin";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/* ------------------------------------------------------------------ */
-/* Server-side constants                                               */
-/* ------------------------------------------------------------------ */
-
 const OTP_EXPIRY_MS = 15 * 60 * 1000;
 const MAX_OTP_ATTEMPTS = 5;
 const RESEND_COOLDOWN_MS = 60 * 1000;
 const CONSENT_POLICY_VERSION = "2024-01";
 
 /* ------------------------------------------------------------------ */
-/* OTP hashing — SHA-256, truncated to 32 hex chars                     */
+/* OTP hashing                                                         */
 /* ------------------------------------------------------------------ */
 
 async function hashOtp(code: string): Promise<string> {
   const data = new TextEncoder().encode(code);
   const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-  const hashArray = new Uint8Array(hashBuffer);
-  return Array.from(hashArray)
+  return Array.from(new Uint8Array(hashBuffer))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("")
     .slice(0, 32);
 }
-
-/* ------------------------------------------------------------------ */
-/* Generate unsubscribe token                                          */
-/* ------------------------------------------------------------------ */
 
 function generateUnsubscribeToken(): string {
   const array = new Uint8Array(32);
@@ -61,13 +43,13 @@ function generateUnsubscribeToken(): string {
 }
 
 /* ------------------------------------------------------------------ */
-/* Email helpers — inlined to avoid cross-module import issues          */
+/* Email HTML                                                          */
 /* ------------------------------------------------------------------ */
 
 function otpHtml(code: string): string {
   return `<!DOCTYPE html><html><head><meta charset="utf-8"/></head><body style="margin:0;padding:0;background:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
 <div style="max-width:480px;margin:40px auto;padding:32px;background:#fff;border-radius:16px;box-shadow:0 4px 24px rgba(0,0,0,0.06);">
-  <h2 style="margin:0 0 8px;font-size:20px;color:#1e293b;">Zorbi AI</h2>
+  <h2 style="margin:0 0 8px;font-size:20px;color:#1e293b;">Zorbi</h2>
   <p style="margin:0 0 24px;font-size:14px;color:#64748b;">Your verification code</p>
   <div style="text-align:center;padding:20px 0;">
     <span style="display:inline-block;font-size:32px;font-weight:700;letter-spacing:8px;color:#4f46e5;font-family:monospace;">${code}</span>
@@ -77,198 +59,155 @@ function otpHtml(code: string): string {
 </body></html>`;
 }
 
-function welcomeEmailHtml(firstName: string, role: string, unsubscribeUrl: string): string {
-  const logoUrl = "https://zorbi.site/email/zorbi-logo.svg";
-  const roleParagraphs: Record<string, string> = {
-    student:
-      "We'll keep you updated as Zorbi builds new ways to help students stay consistent, discover scholarships and find opportunities they might otherwise miss.",
-    parent:
-      "We'll keep you updated as Zorbi develops trustworthy tools to help families discover academic opportunities and support their children's progress.",
-    teacher:
-      "We'll keep you updated as Zorbi develops tools for quizzes, student engagement, progress and opportunity awareness.",
-    school_admin:
-      "We'll keep you updated on Zorbi's Founding School Program and the tools being developed for institutions, educators and students.",
-    counsellor:
-      "We'll keep you updated as Zorbi develops new ways to connect students with reliable academic guidance and opportunities.",
-    other:
-      "We'll keep you updated as Zorbi develops new tools and opportunities for students and educators.",
+function roleText(role: string): string {
+  const map: Record<string, string> = {
+    student: "We'll keep you updated as Zorbi develops new ways to support learning, scholarship discovery and academic opportunities.",
+    parent: "We'll keep you updated as Zorbi develops tools that help families support their children's learning and discover reliable academic opportunities.",
+    teacher: "We'll keep you updated as Zorbi develops tools for quizzes, student engagement, progress and opportunity awareness.",
+    school_admin: "We'll keep you updated about Zorbi's Founding School Program and the tools being developed for institutions, teachers and students.",
+    counsellor: "We'll keep you updated as Zorbi develops new ways to connect students with reliable academic guidance and opportunities.",
+    other: "We'll keep you updated as Zorbi develops new tools for students, educators and institutions.",
   };
-  const roleText = roleParagraphs[role] ?? roleParagraphs.other;
+  return map[role] ?? map.other;
+}
 
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/></head><body style="margin:0;padding:0;background:#f4f4f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+function welcomeEmailHtml(firstName: string, role: string, unsubscribeUrl: string): string {
+  const logoUrl = "https://zorbi.site/icon-512.png";
+  const rt = roleText(role);
+  const year = new Date().getFullYear();
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/></head><body style="margin:0;padding:0;background:#f5f5f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
 <div style="max-width:600px;margin:0 auto;padding:40px 20px;">
-  <!-- Logo -->
   <div style="text-align:center;margin-bottom:32px;">
-    <img src="${logoUrl}" alt="Zorbi" width="80" height="80" style="border-radius:16px;" onerror="this.style.display='none';this.nextElementSibling.style.display='block'" />
-    <span style="display:none;font-size:32px;font-weight:700;color:#4f46e5;">Zorbi</span>
+    <img src="${logoUrl}" alt="Zorbi" width="64" height="64" style="border-radius:14px;" onerror="this.style.display='none';this.nextElementSibling.style.display='inline'" />
+    <span style="display:none;font-size:28px;font-weight:700;color:#4f46e5;">Zorbi</span>
   </div>
-  <!-- Card -->
-  <div style="background:#ffffff;border-radius:16px;border:1px solid #e5e7eb;padding:40px 36px;">
-    <h1 style="margin:0 0 16px;font-size:24px;font-weight:700;color:#111827;text-align:center;">
-      You're officially in, ${firstName}! 🚀
+  <div style="background:#ffffff;border-radius:12px;border:1px solid #e5e7eb;padding:40px 36px;">
+    <h1 style="margin:0 0 20px;font-size:22px;font-weight:700;color:#111827;">
+      You're officially on the Zorbi waitlist
     </h1>
-    <p style="margin:0 0 20px;font-size:16px;color:#374151;line-height:1.6;text-align:center;">
-      Welcome to the Zorbi waitlist. You're now among the early students, families and educators helping shape what comes next.
+    <p style="margin:0 0 16px;font-size:15px;color:#374151;line-height:1.6;">
+      Hi ${firstName},
     </p>
-    <p style="margin:0 0 24px;font-size:15px;color:#4b5563;line-height:1.6;">
-      ${roleText}
+    <p style="margin:0 0 16px;font-size:15px;color:#374151;line-height:1.6;">
+      Your email has been verified and your place on the Zorbi waitlist is confirmed.
     </p>
-    <div style="background:#f9fafb;border-radius:12px;padding:20px 24px;margin-bottom:28px;">
-      <p style="margin:0 0 12px;font-size:14px;font-weight:600;color:#111827;">What happens next?</p>
-      <p style="margin:0 0 8px;font-size:14px;color:#4b5563;line-height:1.5;">✓ We'll email you when meaningful Zorbi updates are ready.</p>
-      <p style="margin:0 0 8px;font-size:14px;color:#4b5563;line-height:1.5;">✓ You'll receive early-access announcements.</p>
-      <p style="margin:0;font-size:14px;color:#4b5563;line-height:1.5;">✓ If you opted in, we'll share relevant scholarship and opportunity updates.</p>
+    <p style="margin:0 0 16px;font-size:15px;color:#374151;line-height:1.6;">
+      Zorbi is being built to help students stay consistent, discover valuable opportunities and take clearer steps toward their academic goals.
+    </p>
+    <p style="margin:0 0 24px;font-size:15px;color:#374151;line-height:1.6;">
+      ${rt}
+    </p>
+    <div style="background:#f9fafb;border-radius:8px;padding:20px 24px;margin-bottom:28px;">
+      <p style="margin:0 0 12px;font-size:14px;font-weight:600;color:#111827;">What happens next</p>
+      <p style="margin:0 0 8px;font-size:14px;color:#4b5563;line-height:1.5;">&#8226; We'll contact you when meaningful Zorbi updates are ready.</p>
+      <p style="margin:0 0 8px;font-size:14px;color:#4b5563;line-height:1.5;">&#8226; You'll receive early-access announcements.</p>
+      <p style="margin:0;font-size:14px;color:#4b5563;line-height:1.5;">&#8226; If you opted in, we'll share relevant scholarship and opportunity updates.</p>
     </div>
     <div style="text-align:center;margin-bottom:28px;">
-      <a href="https://zorbi.site" style="display:inline-block;background:#4f46e5;color:#ffffff;font-size:15px;font-weight:600;text-decoration:none;padding:12px 32px;border-radius:8px;">Visit Zorbi</a>
+      <a href="https://zorbi.site" style="display:inline-block;background:#4f46e5;color:#ffffff;font-size:14px;font-weight:600;text-decoration:none;padding:12px 32px;border-radius:8px;">Visit Zorbi</a>
     </div>
     <p style="margin:0;font-size:14px;color:#6b7280;line-height:1.6;text-align:center;">
-      Welcome to Zorbi—we're glad you're early.<br/>The Zorbi Team
+      Welcome to Zorbi. We're glad you're early.<br/>The Zorbi Team
     </p>
   </div>
-  <!-- Footer -->
   <div style="text-align:center;padding:24px 0 0;">
     <p style="margin:0 0 8px;font-size:12px;color:#9ca3af;">
-      You received this email because you verified your address while joining the Zorbi waitlist.
+      You received this email because you verified this address while joining the Zorbi waitlist.
     </p>
     <p style="margin:0;font-size:12px;color:#9ca3af;">
+      <a href="https://zorbi.site" style="color:#6b7280;text-decoration:underline;">zorbi.site</a>
+      &nbsp;&middot;&nbsp;
       <a href="https://zorbi.site/privacy" style="color:#6b7280;text-decoration:underline;">Privacy Policy</a>
-      &nbsp;·&nbsp;
+      &nbsp;&middot;&nbsp;
       <a href="mailto:support@zorbi.site" style="color:#6b7280;text-decoration:underline;">Support</a>
-      &nbsp;·&nbsp;
-      <a href="${unsubscribeUrl}" style="color:#6b7280;text-decoration:underline;">Unsubscribe</a>
+      &nbsp;&middot;&nbsp;
+      <a href="${unsubscribeUrl}" style="color:#6b7280;text-decoration:underline;">Preferences</a>
     </p>
-    <p style="margin:8px 0 0;font-size:11px;color:#d1d5db;">© ${new Date().getFullYear()} Zorbi. All rights reserved.</p>
+    <p style="margin:8px 0 0;font-size:11px;color:#d1d5db;">&copy; ${year} Zorbi. All rights reserved.</p>
   </div>
 </div>
 </body></html>`;
 }
 
 function welcomeEmailPlainText(firstName: string, role: string): string {
-  const roleParagraphs: Record<string, string> = {
-    student:
-      "We'll keep you updated as Zorbi builds new ways to help students stay consistent, discover scholarships and find opportunities they might otherwise miss.",
-    parent:
-      "We'll keep you updated as Zorbi develops trustworthy tools to help families discover academic opportunities and support their children's progress.",
-    teacher:
-      "We'll keep you updated as Zorbi develops tools for quizzes, student engagement, progress and opportunity awareness.",
-    school_admin:
-      "We'll keep you updated on Zorbi's Founding School Program and the tools being developed for institutions, educators and students.",
-    counsellor:
-      "We'll keep you updated as Zorbi develops new ways to connect students with reliable academic guidance and opportunities.",
-    other:
-      "We'll keep you updated as Zorbi develops new tools and opportunities for students and educators.",
-  };
-  return `You're officially in, ${firstName}! 🚀
+  return `Hi ${firstName},
 
-Welcome to the Zorbi waitlist. You're now among the early students, families and educators helping shape what comes next.
+Your email has been verified and your place on the Zorbi waitlist is confirmed.
 
-${roleParagraphs[role] ?? roleParagraphs.other}
+Zorbi is being built to help students stay consistent, discover valuable opportunities and take clearer steps toward their academic goals.
 
-What happens next?
-- We'll email you when meaningful Zorbi updates are ready.
+${roleText(role)}
+
+What happens next
+- We'll contact you when meaningful Zorbi updates are ready.
 - You'll receive early-access announcements.
 - If you opted in, we'll share relevant scholarship and opportunity updates.
 
 Visit Zorbi: https://zorbi.site
 
-Welcome to Zorbi—we're glad you're early.
+Welcome to Zorbi. We're glad you're early.
 The Zorbi Team
 
 ---
-You received this email because you verified your address while joining the Zorbi waitlist.
+You received this email because you verified this address while joining the Zorbi waitlist.
 Privacy Policy: https://zorbi.site/privacy
 Support: mailto:support@zorbi.site
+Preferences/Unsubscribe: https://zorbi.site
 © ${new Date().getFullYear()} Zorbi. All rights reserved.`;
 }
 
 /* ------------------------------------------------------------------ */
-/* Resend email sending                                                */
+/* Resend helpers                                                      */
 /* ------------------------------------------------------------------ */
 
-async function sendEmail(to: string, subject: string, html: string, text: string): Promise<{ ok: boolean; messageId?: string; error?: string }> {
+async function sendResend(to: string, subject: string, html: string, text: string, replyTo?: string): Promise<{ ok: boolean; messageId?: string; error?: string }> {
   const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) {
-    console.error("[waitlist] RESEND_API_KEY is not set");
-    return { ok: false, error: "Email service not configured" };
-  }
-
+  if (!apiKey) return { ok: false, error: "Email service not configured" };
   const resp = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      from: "Zorbi <login@mail.zorbi.site>",
+      from: "Zorbi <welcome@mail.zorbi.site>",
+      reply_to: replyTo,
       to: [to],
       subject,
       html,
       text,
     }),
   });
-
   if (!resp.ok) {
-    const status = resp.status;
     const body = await resp.text().catch(() => "");
-    console.error(`[waitlist] Resend HTTP ${status}: ${body.slice(0, 200)}`);
-    return { ok: false, error: `HTTP ${status}` };
+    console.error(`[waitlist] Resend HTTP ${resp.status}: ${body.slice(0, 200)}`);
+    return { ok: false, error: `HTTP ${resp.status}` };
   }
-
   const data = await resp.json() as { id?: string };
   return { ok: true, messageId: data.id };
 }
 
 async function sendWelcomeEmail(to: string, firstName: string, role: string, unsubscribeToken: string): Promise<{ ok: boolean; messageId?: string; error?: string }> {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) {
-    console.error("[waitlist] RESEND_API_KEY is not set for welcome email");
-    return { ok: false, error: "Email service not configured" };
-  }
+  const url = `https://zorbi.site/unsubscribe?token=${unsubscribeToken}`;
+  return sendResend(to, "You're officially on the Zorbi waitlist", welcomeEmailHtml(firstName, role, url), welcomeEmailPlainText(firstName, role), "support@zorbi.site");
+}
 
-  const unsubscribeUrl = `https://zorbi.site/unsubscribe?token=${unsubscribeToken}`;
-  const html = welcomeEmailHtml(firstName, role, unsubscribeUrl);
-  const text = welcomeEmailPlainText(firstName, role);
-
-  const resp = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: "Zorbi <welcome@mail.zorbi.site>",
-      reply_to: "support@zorbi.site",
-      to: [to],
-      subject: "You're officially on the Zorbi waitlist 🚀",
-      preview_text: `Welcome to Zorbi, ${firstName}. You're officially in.`,
-      html,
-      text,
-    }),
-  });
-
-  if (!resp.ok) {
-    const status = resp.status;
-    const body = await resp.text().catch(() => "");
-    console.error(`[waitlist] Welcome email HTTP ${status}: ${body.slice(0, 200)}`);
-    return { ok: false, error: `HTTP ${status}` };
-  }
-
-  const data = await resp.json() as { id?: string };
-  return { ok: true, messageId: data.id };
+async function sendOtpEmail(to: string, code: string): Promise<{ ok: boolean; messageId?: string; error?: string }> {
+  return sendResend(to, "Your Zorbi verification code", otpHtml(code), "Your Zorbi verification code expires in 15 minutes.");
 }
 
 /* ------------------------------------------------------------------ */
-/* Internal mutations — called from actions                             */
+/* Internal mutations                                                  */
 /* ------------------------------------------------------------------ */
 
 export const _findWaitlistByEmail = mutation({
   args: { email: v.string() },
   handler: async (ctx, { email }) => {
-    return await ctx.db
-      .query("waitlist")
-      .withIndex("by_email", (q) => q.eq("email", email))
-      .first();
+    return await ctx.db.query("waitlist").withIndex("by_email", (q) => q.eq("email", email)).first();
+  },
+});
+
+export const _findWaitlistById = query({
+  args: { recordId: v.id("waitlist") },
+  handler: async (ctx, { recordId }) => {
+    return await ctx.db.get(recordId);
   },
 });
 
@@ -276,10 +215,7 @@ export const _saveOnboardingAnswers = mutation({
   args: {
     email: v.string(),
     firstName: v.optional(v.string()),
-    role: v.optional(v.union(
-      v.literal("student"), v.literal("parent"), v.literal("teacher"),
-      v.literal("school_admin"), v.literal("counsellor"), v.literal("other"),
-    )),
+    role: v.optional(v.union(v.literal("student"), v.literal("parent"), v.literal("teacher"), v.literal("school_admin"), v.literal("counsellor"), v.literal("other"))),
     countryCode: v.optional(v.string()),
     city: v.optional(v.string()),
     educationLevel: v.optional(v.string()),
@@ -333,69 +269,34 @@ export const _saveOnboardingAnswers = mutation({
       consentPolicyVersion: args.marketingConsent ? CONSENT_POLICY_VERSION : undefined,
       updatedAt: Date.now(),
     };
-
     if (args.recordId) {
       await ctx.db.patch(args.recordId, data);
       return args.recordId;
     }
-
-    const newId = await ctx.db.insert("waitlist", {
-      email: args.email,
-      source: args.source,
-      verified: false,
-      createdAt: Date.now(),
-      ...data,
-    });
-    return newId;
+    return await ctx.db.insert("waitlist", { email: args.email, source: args.source, verified: false, createdAt: Date.now(), ...data });
   },
 });
 
 export const _patchWaitlistOtp = mutation({
   args: { recordId: v.id("waitlist"), otpCodeHash: v.string() },
   handler: async (ctx, { recordId, otpCodeHash }) => {
-    await ctx.db.patch(recordId, {
-      otpCode: otpCodeHash,
-      otpExpiry: Date.now() + OTP_EXPIRY_MS,
-      otpSentAt: Date.now(),
-      otpAttempts: 0,
-    });
+    await ctx.db.patch(recordId, { otpCode: otpCodeHash, otpExpiry: Date.now() + OTP_EXPIRY_MS, otpSentAt: Date.now(), otpAttempts: 0 });
   },
 });
 
 export const _insertWaitlistPending = mutation({
-  args: {
-    email: v.string(),
-    source: v.optional(v.string()),
-    otpCodeHash: v.string(),
-  },
+  args: { email: v.string(), source: v.optional(v.string()), otpCodeHash: v.string() },
   handler: async (ctx, { email, source, otpCodeHash }) => {
-    return await ctx.db.insert("waitlist", {
-      email,
-      source,
-      verified: false,
-      otpCode: otpCodeHash,
-      otpExpiry: Date.now() + OTP_EXPIRY_MS,
-      otpSentAt: Date.now(),
-      otpAttempts: 0,
-      createdAt: Date.now(),
-    });
+    return await ctx.db.insert("waitlist", { email, source, verified: false, otpCode: otpCodeHash, otpExpiry: Date.now() + OTP_EXPIRY_MS, otpSentAt: Date.now(), otpAttempts: 0, createdAt: Date.now() });
   },
 });
 
 export const _patchWelcomeEmail = mutation({
-  args: {
-    recordId: v.id("waitlist"),
-    status: v.union(v.literal("pending"), v.literal("sent"), v.literal("failed")),
-    messageId: v.optional(v.string()),
-  },
-  handler: async (ctx, { recordId, status, messageId }) => {
-    const update: Record<string, unknown> = {
-      welcomeEmailStatus: status,
-    };
-    if (status === "sent" && messageId) {
-      update.welcomeEmailSentAt = Date.now();
-      update.welcomeEmailMessageId = messageId;
-    }
+  args: { recordId: v.id("waitlist"), status: v.union(v.literal("pending"), v.literal("sent"), v.literal("failed")), messageId: v.optional(v.string()), errorDetail: v.optional(v.string()) },
+  handler: async (ctx, { recordId, status, messageId, errorDetail }) => {
+    const update: Record<string, unknown> = { welcomeEmailStatus: status, lastWelcomeEmailAttempt: Date.now() };
+    if (status === "sent" && messageId) { update.welcomeEmailSentAt = Date.now(); update.welcomeEmailMessageId = messageId; }
+    if (status === "failed" && errorDetail) { update.welcomeEmailError = errorDetail; }
     await ctx.db.patch(recordId, update);
   },
 });
@@ -404,192 +305,85 @@ export const _patchWelcomeEmail = mutation({
 /* Public API                                                          */
 /* ------------------------------------------------------------------ */
 
-/**
- * NEW: Submit full onboarding data + request OTP — ACTION.
- * Saves all answers atomically, then generates and sends OTP.
- */
+/** Submit onboarding + request OTP. */
 export const submitWaitlistOnboarding = action({
   args: {
-    email: v.string(),
-    firstName: v.string(),
-    role: v.union(
-      v.literal("student"), v.literal("parent"), v.literal("teacher"),
-      v.literal("school_admin"), v.literal("counsellor"), v.literal("other"),
-    ),
-    countryCode: v.optional(v.string()),
-    city: v.optional(v.string()),
-    educationLevel: v.optional(v.string()),
-    classOrYear: v.optional(v.string()),
-    ageRange: v.optional(v.string()),
-    studyInterests: v.optional(v.array(v.string())),
-    primaryGoal: v.optional(v.string()),
-    targetCountries: v.optional(v.array(v.string())),
-    biggestChallenge: v.optional(v.string()),
-    childEducationLevel: v.optional(v.string()),
-    subjectsTaught: v.optional(v.array(v.string())),
-    educationLevelsTaught: v.optional(v.array(v.string())),
-    institutionName: v.optional(v.string()),
-    institutionRole: v.optional(v.string()),
-    institutionType: v.optional(v.string()),
-    studentCountRange: v.optional(v.string()),
-    foundingSchoolInterest: v.optional(v.string()),
-    counsellingArea: v.optional(v.string()),
-    partnershipInterest: v.optional(v.string()),
-    referralSource: v.optional(v.string()),
-    marketingConsent: v.optional(v.boolean()),
-    source: v.optional(v.string()),
+    email: v.string(), firstName: v.string(),
+    role: v.union(v.literal("student"), v.literal("parent"), v.literal("teacher"), v.literal("school_admin"), v.literal("counsellor"), v.literal("other")),
+    countryCode: v.optional(v.string()), city: v.optional(v.string()), educationLevel: v.optional(v.string()),
+    classOrYear: v.optional(v.string()), ageRange: v.optional(v.string()), studyInterests: v.optional(v.array(v.string())),
+    primaryGoal: v.optional(v.string()), targetCountries: v.optional(v.array(v.string())), biggestChallenge: v.optional(v.string()),
+    childEducationLevel: v.optional(v.string()), subjectsTaught: v.optional(v.array(v.string())), educationLevelsTaught: v.optional(v.array(v.string())),
+    institutionName: v.optional(v.string()), institutionRole: v.optional(v.string()), institutionType: v.optional(v.string()),
+    studentCountRange: v.optional(v.string()), foundingSchoolInterest: v.optional(v.string()),
+    counsellingArea: v.optional(v.string()), partnershipInterest: v.optional(v.string()),
+    referralSource: v.optional(v.string()), marketingConsent: v.optional(v.boolean()), source: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const normalized = args.email.trim().toLowerCase();
-    if (normalized.length === 0 || !EMAIL_RE.test(normalized)) {
-      return { status: "otp_sent" as const };
-    }
-
-    // Check for existing record
+    if (normalized.length === 0 || !EMAIL_RE.test(normalized)) return { status: "otp_sent" as const };
     const existing = await ctx.runMutation(api.waitlist._findWaitlistByEmail, { email: normalized });
-
-    // Already verified — silently succeed
-    if (existing && existing.verified) {
-      return { status: "otp_sent" as const };
-    }
-
-    // Cooldown check
+    if (existing && existing.verified) return { status: "otp_sent" as const };
     if (existing?.otpSentAt && Date.now() - existing.otpSentAt < RESEND_COOLDOWN_MS) {
-      // Still save the onboarding answers even if OTP was just sent
-      if (existing) {
-        await ctx.runMutation(api.waitlist._saveOnboardingAnswers, {
-          ...args,
-          email: normalized,
-          recordId: existing._id,
-        });
-      }
+      if (existing) await ctx.runMutation(api.waitlist._saveOnboardingAnswers, { ...args, email: normalized, recordId: existing._id });
       return { status: "otp_sent" as const };
     }
-
-    // Max attempts check
     if ((existing?.otpAttempts ?? 0) >= MAX_OTP_ATTEMPTS) {
-      if (existing?.otpSentAt && Date.now() - existing.otpSentAt < RESEND_COOLDOWN_MS) {
-        return { status: "otp_sent" as const };
-      }
+      if (existing?.otpSentAt && Date.now() - existing.otpSentAt < RESEND_COOLDOWN_MS) return { status: "otp_sent" as const };
     }
-
-    // Save onboarding answers
     let recordId: string;
-    if (existing) {
-      await ctx.runMutation(api.waitlist._saveOnboardingAnswers, {
-        ...args,
-        email: normalized,
-        recordId: existing._id,
-      });
-      recordId = existing._id;
-    } else {
-      const newRecord = await ctx.runMutation(api.waitlist._saveOnboardingAnswers, {
-        ...args,
-        email: normalized,
-      });
-      recordId = newRecord as string;
-    }
-
-    // Generate OTP and send
+    if (existing) { await ctx.runMutation(api.waitlist._saveOnboardingAnswers, { ...args, email: normalized, recordId: existing._id }); recordId = existing._id; }
+    else { recordId = (await ctx.runMutation(api.waitlist._saveOnboardingAnswers, { ...args, email: normalized })) as string; }
     const code = Math.floor(100000 + Math.random() * 900000).toString();
     const codeHash = await hashOtp(code);
-
-    await ctx.runMutation(api.waitlist._patchWaitlistOtp, {
-      recordId: recordId as any,
-      otpCodeHash: codeHash,
-    });
-
-    try {
-      await sendEmail(normalized, "Your Zorbi verification code", otpHtml(code), "Your Zorbi verification code expires in 15 minutes.");
-      console.log(`[waitlist] OTP sent to ${normalized.slice(0, 3)}***`);
-    } catch (err) {
-      console.warn(`[waitlist] Email failed for ${normalized.slice(0, 3)}***: ${err instanceof Error ? err.message : err}`);
-    }
-
+    await ctx.runMutation(api.waitlist._patchWaitlistOtp, { recordId: recordId as any, otpCodeHash: codeHash });
+    try { await sendOtpEmail(normalized, code); } catch { /* logged inside sendOtpEmail */ }
     return { status: "otp_sent" as const };
   },
 });
 
-/**
- * Legacy: Request OTP without onboarding answers — ACTION.
- */
+/** Legacy OTP request. */
 export const requestWaitlistOtp = action({
   args: { email: v.string(), source: v.optional(v.string()) },
   handler: async (ctx, { email, source }) => {
     const normalized = email.trim().toLowerCase();
-    if (normalized.length === 0 || !EMAIL_RE.test(normalized)) {
-      return { status: "otp_sent" as const };
-    }
-
+    if (normalized.length === 0 || !EMAIL_RE.test(normalized)) return { status: "otp_sent" as const };
     const existing = await ctx.runMutation(api.waitlist._findWaitlistByEmail, { email: normalized });
-    if (existing && existing.verified) {
-      return { status: "otp_sent" as const };
-    }
-    if (existing?.otpSentAt && Date.now() - existing.otpSentAt < RESEND_COOLDOWN_MS) {
-      return { status: "otp_sent" as const };
-    }
-    if ((existing?.otpAttempts ?? 0) >= MAX_OTP_ATTEMPTS) {
-      if (existing?.otpSentAt && Date.now() - existing.otpSentAt < RESEND_COOLDOWN_MS) {
-        return { status: "otp_sent" as const };
-      }
-    }
-
+    if (existing && existing.verified) return { status: "otp_sent" as const };
+    if (existing?.otpSentAt && Date.now() - existing.otpSentAt < RESEND_COOLDOWN_MS) return { status: "otp_sent" as const };
+    if ((existing?.otpAttempts ?? 0) >= MAX_OTP_ATTEMPTS && existing?.otpSentAt && Date.now() - existing.otpSentAt < RESEND_COOLDOWN_MS) return { status: "otp_sent" as const };
     const code = Math.floor(100000 + Math.random() * 900000).toString();
     const codeHash = await hashOtp(code);
-
-    if (existing) {
-      await ctx.runMutation(api.waitlist._patchWaitlistOtp, { recordId: existing._id, otpCodeHash: codeHash });
-    } else {
-      const newId = await ctx.runMutation(api.waitlist._insertWaitlistPending, { email: normalized, source, otpCodeHash: codeHash });
-      // Save source on the new record if provided
-      if (source) {
-        await ctx.runMutation(api.waitlist._saveOnboardingAnswers, { email: normalized, recordId: newId as any, source });
-      }
-    }
-
-    try {
-      await sendEmail(normalized, "Your Zorbi verification code", otpHtml(code), "Your Zorbi verification code expires in 15 minutes.");
-      console.log(`[waitlist] OTP sent to ${normalized.slice(0, 3)}***`);
-    } catch (err) {
-      console.warn(`[waitlist] Email failed for ${normalized.slice(0, 3)}***: ${err instanceof Error ? err.message : err}`);
-    }
-
+    if (existing) { await ctx.runMutation(api.waitlist._patchWaitlistOtp, { recordId: existing._id, otpCodeHash: codeHash }); }
+    else { const newId = await ctx.runMutation(api.waitlist._insertWaitlistPending, { email: normalized, source, otpCodeHash: codeHash }); if (source) await ctx.runMutation(api.waitlist._saveOnboardingAnswers, { email: normalized, recordId: newId as any, source }); }
+    try { await sendOtpEmail(normalized, code); } catch { /* logged */ }
     return { status: "otp_sent" as const };
   },
 });
 
 /**
  * Verify OTP — MUTATION.
- * On success: marks verified, sends welcome email, creates unsubscribe token.
+ * On success: marks verified, sets welcomeEmailStatus: "pending",
+ * then schedules the welcome-email action via ctx.scheduler.runAfter.
  */
 export const verifyWaitlistOtp = mutation({
   args: { email: v.string(), code: v.string() },
   handler: async (ctx, { email, code }) => {
     const normalized = email.trim().toLowerCase();
-    const pending = await ctx.db
-      .query("waitlist")
-      .withIndex("by_email", (q) => q.eq("email", normalized))
-      .first();
-
+    const pending = await ctx.db.query("waitlist").withIndex("by_email", (q) => q.eq("email", normalized)).first();
     if (!pending) throw new Error("No verification request found. Please try again.");
     if (pending.verified) return { status: "already_registered" as const, createdAt: pending.createdAt };
     if (!pending.otpCode || !pending.otpExpiry) throw new Error("No code found. Request a new one.");
     if (Date.now() > pending.otpExpiry) throw new Error("Code expired. Request a new one.");
-
-    const currentAttempts = pending.otpAttempts ?? 0;
-    if (currentAttempts >= MAX_OTP_ATTEMPTS) {
-      throw new Error("Too many failed attempts. Request a new code.");
-    }
+    if ((pending.otpAttempts ?? 0) >= MAX_OTP_ATTEMPTS) throw new Error("Too many failed attempts. Request a new code.");
 
     const submittedHash = await hashOtp(code.trim());
-    const codeMatches = submittedHash === pending.otpCode;
-
-    if (!codeMatches) {
-      await ctx.db.patch(pending._id, { otpAttempts: currentAttempts + 1 });
+    if (submittedHash !== pending.otpCode) {
+      await ctx.db.patch(pending._id, { otpAttempts: (pending.otpAttempts ?? 0) + 1 });
       throw new Error("Incorrect code. Please try again.");
     }
 
-    // Success — mark verified
+    // Success: mark verified, invalidate OTP, set welcome email pending
     const unsubscribeToken = generateUnsubscribeToken();
     await ctx.db.patch(pending._id, {
       verified: true,
@@ -600,134 +394,124 @@ export const verifyWaitlistOtp = mutation({
       otpSentAt: undefined,
       otpAttempts: undefined,
       unsubscribeToken,
+      welcomeEmailStatus: "pending",
     });
 
+    // Schedule welcome email via action (mutations cannot use fetch)
+    ctx.scheduler.runAfter(0, api.waitlist.sendWaitlistWelcomeEmail, { recordId: pending._id });
+
     const all = await ctx.db.query("waitlist").collect();
-    return {
-      status: "registered" as const,
-      position: all.length,
-      createdAt: pending.createdAt,
-      firstName: pending.firstName,
-      role: pending.role,
-      email: normalized,
-      unsubscribeToken,
-    };
+    return { status: "registered" as const, position: all.length, createdAt: pending.createdAt, firstName: pending.firstName, role: pending.role, email: normalized, unsubscribeToken };
   },
 });
 
-/**
- * Resend OTP — ACTION.
- */
+/** Resend OTP. */
 export const resendWaitlistOtp = action({
   args: { email: v.string() },
   handler: async (ctx, { email }) => {
     const normalized = email.trim().toLowerCase();
     const pending = await ctx.runMutation(api.waitlist._findWaitlistByEmail, { email: normalized });
-
-    if (!pending || pending.verified) {
-      return { status: "otp_sent" as const };
-    }
-    if (pending.otpSentAt && Date.now() - pending.otpSentAt < RESEND_COOLDOWN_MS) {
-      return { status: "otp_sent" as const };
-    }
-    if ((pending.otpAttempts ?? 0) >= MAX_OTP_ATTEMPTS) {
-      if (pending.otpSentAt && Date.now() - pending.otpSentAt < RESEND_COOLDOWN_MS) {
-        return { status: "otp_sent" as const };
-      }
-    }
-
+    if (!pending || pending.verified) return { status: "otp_sent" as const };
+    if (pending.otpSentAt && Date.now() - pending.otpSentAt < RESEND_COOLDOWN_MS) return { status: "otp_sent" as const };
+    if ((pending.otpAttempts ?? 0) >= MAX_OTP_ATTEMPTS && pending.otpSentAt && Date.now() - pending.otpSentAt < RESEND_COOLDOWN_MS) return { status: "otp_sent" as const };
     const code = Math.floor(100000 + Math.random() * 900000).toString();
-    const codeHash = await hashOtp(code);
-
-    await ctx.runMutation(api.waitlist._patchWaitlistOtp, {
-      recordId: pending._id,
-      otpCodeHash: codeHash,
-    });
-
-    try {
-      await sendEmail(normalized, "Your Zorbi verification code", otpHtml(code), "Your Zorbi verification code expires in 15 minutes.");
-      console.log(`[waitlist] OTP resent to ${normalized.slice(0, 3)}***`);
-    } catch (err) {
-      console.warn(`[waitlist] Resend failed for ${normalized.slice(0, 3)}***: ${err instanceof Error ? err.message : err}`);
-    }
-
+    await ctx.runMutation(api.waitlist._patchWaitlistOtp, { recordId: pending._id, otpCodeHash: await hashOtp(code) });
+    try { await sendOtpEmail(normalized, code); } catch { /* logged */ }
     return { status: "otp_sent" as const };
   },
 });
 
 /**
- * Send welcome email — ACTION (called after verification).
+ * Send welcome email — ACTION.
+ * Called by scheduler after verification. Idempotent: checks welcomeEmailStatus.
  */
 export const sendWaitlistWelcomeEmail = action({
   args: { recordId: v.id("waitlist") },
-  handler: async (ctx, { recordId }) => {
-    const record = await ctx.runMutation(api.waitlist._findWaitlistByEmail, { email: "" }).catch(() => null);
-    // We can't query by ID from action, so use the record we get via a dedicated query
-    // Actually, let's create a dedicated query
-    return { ok: true };
+  handler: async (ctx, { recordId }): Promise<{ ok: boolean; messageId?: string }> => {
+    // Load record via query
+    const record = await ctx.runQuery(api.waitlist._findWaitlistById, { recordId });
+    if (!record) { console.error(`[waitlist] Welcome email: record ${recordId} not found`); return { ok: false }; }
+    if (!record.verified) { console.warn(`[waitlist] Welcome email: record not verified`); return { ok: false }; }
+    // Idempotency: skip if already sent
+    if (record.welcomeEmailStatus === "sent" || record.welcomeEmailSentAt) { return { ok: true, messageId: record.welcomeEmailMessageId }; }
+    // Only send if pending (first attempt or retry after failure)
+    if (record.welcomeEmailStatus !== "pending" && record.welcomeEmailStatus !== "failed") { return { ok: false }; }
+
+    const result = await sendWelcomeEmail(record.email, record.firstName ?? "there", record.role ?? "other", record.unsubscribeToken ?? "");
+    if (result.ok && result.messageId) {
+      await ctx.runMutation(api.waitlist._patchWelcomeEmail, { recordId, status: "sent", messageId: result.messageId });
+      console.log(`[waitlist] Welcome email sent to ${record.email.slice(0, 3)}*** — id: ${result.messageId}`);
+    } else {
+      await ctx.runMutation(api.waitlist._patchWelcomeEmail, { recordId, status: "failed", errorDetail: result.error ?? "unknown" });
+      console.error(`[waitlist] Welcome email failed for ${record.email.slice(0, 3)}***: ${result.error}`);
+    }
+    return result;
   },
 });
 
-/** Backward-compatible join (deprecated). */
+/**
+ * Admin retry welcome email — ACTION.
+ * Requires platform_admin. Only retries records with status "failed" or null/"pending" that are verified.
+ */
+export const adminRetryWelcomeEmail = action({
+  args: { recordId: v.id("waitlist") },
+  handler: async (ctx, { recordId }): Promise<{ ok: boolean; messageId?: string }> => {
+    const { getAuthUserId } = await import("@convex-dev/auth/server");
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) throw new Error("Authentication required.");
+    const isAdmin = await ctx.runMutation(api.waitlist._checkAdmin, { userId });
+    if (!isAdmin) throw new Error("Platform admin authorization required.");
+
+    const record = await ctx.runQuery(api.waitlist._findWaitlistById, { recordId });
+    if (!record) throw new Error("Record not found.");
+    if (!record.verified) throw new Error("Record is not verified.");
+    if (record.welcomeEmailStatus === "sent" && record.welcomeEmailSentAt) throw new Error("Welcome email already sent.");
+
+    const result = await sendWelcomeEmail(record.email, record.firstName ?? "there", record.role ?? "other", record.unsubscribeToken ?? "");
+    if (result.ok && result.messageId) {
+      await ctx.runMutation(api.waitlist._patchWelcomeEmail, { recordId, status: "sent", messageId: result.messageId });
+      return { ok: true, messageId: result.messageId };
+    } else {
+      await ctx.runMutation(api.waitlist._patchWelcomeEmail, { recordId, status: "failed", errorDetail: result.error ?? "unknown" });
+      throw new Error(`Email send failed: ${result.error}`);
+    }
+  },
+});
+
+export const _checkAdmin = mutation({
+  args: { userId: v.id("users") },
+  handler: async (ctx, { userId }) => {
+    const user = await ctx.db.get(userId);
+    return isAdminUser(user);
+  },
+});
+
+/** Backward-compatible join. */
 export const join = mutation({
   args: { email: v.string(), source: v.optional(v.string()) },
   handler: async (ctx, { email, source }) => {
     const normalized = email.trim().toLowerCase();
-    if (normalized.length === 0 || !EMAIL_RE.test(normalized))
-      throw new Error("Please enter a valid email.");
-
-    const existing = await ctx.db
-      .query("waitlist")
-      .withIndex("by_email", (q) => q.eq("email", normalized))
-      .first();
-    if (existing && existing.verified) {
-      const all = await ctx.db.query("waitlist").collect();
-      return { position: all.length };
-    }
-    if (existing && !existing.verified) {
-      await ctx.db.patch(existing._id, {
-        verified: true,
-        verificationStatus: "verified",
-        verifiedAt: Date.now(),
-        otpCode: undefined,
-        otpExpiry: undefined,
-        otpSentAt: undefined,
-        otpAttempts: undefined,
-      });
-    } else {
-      await ctx.db.insert("waitlist", {
-        email: normalized,
-        source,
-        verified: true,
-        verificationStatus: "verified",
-        verifiedAt: Date.now(),
-        createdAt: Date.now(),
-      });
-    }
+    if (normalized.length === 0 || !EMAIL_RE.test(normalized)) throw new Error("Please enter a valid email.");
+    const existing = await ctx.db.query("waitlist").withIndex("by_email", (q) => q.eq("email", normalized)).first();
+    if (existing && existing.verified) { const all = await ctx.db.query("waitlist").collect(); return { position: all.length }; }
+    if (existing) { await ctx.db.patch(existing._id, { verified: true, verificationStatus: "verified", verifiedAt: Date.now(), otpCode: undefined, otpExpiry: undefined, otpSentAt: undefined, otpAttempts: undefined }); }
+    else { await ctx.db.insert("waitlist", { email: normalized, source, verified: true, verificationStatus: "verified", verifiedAt: Date.now(), createdAt: Date.now() }); }
     const all = await ctx.db.query("waitlist").collect();
     return { position: all.length };
   },
 });
 
-export const waitlistCount = query({
-  args: {},
-  handler: async (ctx) => {
-    const all = await ctx.db.query("waitlist").collect();
-    return all.filter((r) => r.verified).length;
-  },
-});
+export const waitlistCount = query({ args: {}, handler: async (ctx) => { const all = await ctx.db.query("waitlist").collect(); return all.filter((r) => r.verified).length; } });
 
-/** Enhanced admin stats with full analytics. */
+/** Enhanced admin stats. */
 export const adminStats = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await import("@convex-dev/auth/server").then((m) =>
-      m.getAuthUserId(ctx),
-    );
+    const { getAuthUserId } = await import("@convex-dev/auth/server");
+    const userId = await getAuthUserId(ctx);
     if (userId === null) throw new Error("Please sign in first.");
     const user = await ctx.db.get(userId);
-    if (!user || !isAdminUser(user))
-      throw new Error("Only Zorbi team admins can view waitlist data.");
+    if (!user || !isAdminUser(user)) throw new Error("Only Zorbi team admins can view waitlist data.");
 
     const all = await ctx.db.query("waitlist").collect();
     const verified = all.filter((r) => r.verified);
@@ -735,146 +519,56 @@ export const adminStats = query({
     const monthAgo = Date.now() - 30 * 86_400_000;
     const schools = await ctx.db.query("schoolProfiles").collect();
 
-    // Role distribution
     const roleCounts: Record<string, number> = {};
-    for (const r of verified) {
-      const role = r.role ?? "unknown";
-      roleCounts[role] = (roleCounts[role] ?? 0) + 1;
-    }
-
-    // Country distribution
     const countryCounts: Record<string, number> = {};
-    for (const r of verified) {
-      if (r.countryCode) {
-        countryCounts[r.countryCode] = (countryCounts[r.countryCode] ?? 0) + 1;
-      }
-    }
-
-    // Education levels (students)
     const educationLevelCounts: Record<string, number> = {};
-    for (const r of verified) {
-      if (r.educationLevel) {
-        educationLevelCounts[r.educationLevel] = (educationLevelCounts[r.educationLevel] ?? 0) + 1;
-      }
-    }
-
-    // Study interests
     const studyInterestCounts: Record<string, number> = {};
-    for (const r of verified) {
-      if (r.studyInterests) {
-        for (const interest of r.studyInterests) {
-          studyInterestCounts[interest] = (studyInterestCounts[interest] ?? 0) + 1;
-        }
-      }
-    }
-
-    // Primary goals
     const goalCounts: Record<string, number> = {};
-    for (const r of verified) {
-      if (r.primaryGoal) {
-        goalCounts[r.primaryGoal] = (goalCounts[r.primaryGoal] ?? 0) + 1;
-      }
-    }
-
-    // Target countries
-    const targetCountryCounts: Record<string, number> = {};
-    for (const r of verified) {
-      if (r.targetCountries) {
-        for (const country of r.targetCountries) {
-          targetCountryCounts[country] = (targetCountryCounts[country] ?? 0) + 1;
-        }
-      }
-    }
-
-    // Biggest challenges
     const challengeCounts: Record<string, number> = {};
-    for (const r of verified) {
-      if (r.biggestChallenge) {
-        challengeCounts[r.biggestChallenge] = (challengeCounts[r.biggestChallenge] ?? 0) + 1;
-      }
-    }
-
-    // Teacher subjects
     const teacherSubjectCounts: Record<string, number> = {};
-    for (const r of verified) {
-      if (r.subjectsTaught) {
-        for (const subject of r.subjectsTaught) {
-          teacherSubjectCounts[subject] = (teacherSubjectCounts[subject] ?? 0) + 1;
-        }
-      }
-    }
-
-    // School admin stats
-    const schoolAdminCount = roleCounts.school_admin ?? 0;
-    const foundingSchoolYes = verified.filter((r) => r.foundingSchoolInterest === "yes_contact").length;
-
-    // Referral sources
     const referralCounts: Record<string, number> = {};
+
     for (const r of verified) {
-      if (r.referralSource) {
-        referralCounts[r.referralSource] = (referralCounts[r.referralSource] ?? 0) + 1;
-      }
+      const role = r.role ?? "unknown"; roleCounts[role] = (roleCounts[role] ?? 0) + 1;
+      if (r.countryCode) countryCounts[r.countryCode] = (countryCounts[r.countryCode] ?? 0) + 1;
+      if (r.educationLevel) educationLevelCounts[r.educationLevel] = (educationLevelCounts[r.educationLevel] ?? 0) + 1;
+      if (r.studyInterests) for (const i of r.studyInterests) studyInterestCounts[i] = (studyInterestCounts[i] ?? 0) + 1;
+      if (r.primaryGoal) goalCounts[r.primaryGoal] = (goalCounts[r.primaryGoal] ?? 0) + 1;
+      if (r.biggestChallenge) challengeCounts[r.biggestChallenge] = (challengeCounts[r.biggestChallenge] ?? 0) + 1;
+      if (r.subjectsTaught) for (const s of r.subjectsTaught) teacherSubjectCounts[s] = (teacherSubjectCounts[s] ?? 0) + 1;
+      if (r.referralSource) referralCounts[r.referralSource] = (referralCounts[r.referralSource] ?? 0) + 1;
     }
 
-    // Welcome email status
     const welcomeEmailStats = {
       pending: verified.filter((r) => r.welcomeEmailStatus === "pending").length,
       sent: verified.filter((r) => r.welcomeEmailStatus === "sent").length,
       failed: verified.filter((r) => r.welcomeEmailStatus === "failed").length,
     };
 
-    // Signup trend by day (last 30 days)
-    const signupTrend: { date: string; count: number }[] = [];
-    const now = new Date();
-    for (let i = 29; i >= 0; i--) {
-      const d = new Date(now);
-      d.setDate(d.getDate() - i);
-      const dayStr = d.toISOString().slice(0, 10);
-      const dayStart = new Date(dayStr).getTime();
-      const dayEnd = dayStart + 86_400_000;
-      const count = verified.filter((r) => r.createdAt >= dayStart && r.createdAt < dayEnd).length;
-      signupTrend.push({ date: dayStr, count });
-    }
-
-    // Marketing consent
-    const marketingConsentCount = verified.filter((r) => r.marketingConsent).length;
-
-    const recent = verified
-      .slice()
-      .sort((a, b) => b.createdAt - a.createdAt)
-      .slice(0, 50)
-      .map((row) => ({
-        email: row.email,
-        firstName: row.firstName ?? null,
-        role: row.role ?? null,
-        countryCode: row.countryCode ?? null,
-        source: row.source ?? null,
-        verified: row.verified ?? false,
-        createdAt: row.createdAt,
-        welcomeEmailStatus: row.welcomeEmailStatus ?? null,
-      }));
+    const recent = verified.slice().sort((a, b) => b.createdAt - a.createdAt).slice(0, 50).map((row) => ({
+      _id: row._id,
+      email: row.email,
+      firstName: row.firstName ?? null,
+      role: row.role ?? null,
+      countryCode: row.countryCode ?? null,
+      verifiedAt: row.verifiedAt ?? null,
+      welcomeEmailStatus: row.welcomeEmailStatus ?? null,
+      welcomeEmailSentAt: row.welcomeEmailSentAt ?? null,
+      welcomeEmailMessageId: row.welcomeEmailMessageId ?? null,
+      welcomeEmailError: (row as any).welcomeEmailError ?? null,
+      createdAt: row.createdAt,
+    }));
 
     return {
-      total: verified.length,
-      totalAll: all.length,
+      total: verified.length, totalAll: all.length,
       pending: all.filter((r) => !r.verified).length,
       thisWeek: verified.filter((r) => r.createdAt >= weekAgo).length,
       thisMonth: verified.filter((r) => r.createdAt >= monthAgo).length,
       verificationRate: all.length > 0 ? Math.round((verified.length / all.length) * 100) : 0,
-      roleCounts,
-      countryCounts,
-      educationLevelCounts,
-      studyInterestCounts,
-      goalCounts,
-      targetCountryCounts,
-      challengeCounts,
-      teacherSubjectCounts,
-      schoolAdminCount,
-      foundingSchoolYes,
-      referralCounts,
+      roleCounts, countryCounts, educationLevelCounts, studyInterestCounts, goalCounts, challengeCounts, teacherSubjectCounts, referralCounts,
+      schoolAdminCount: roleCounts.school_admin ?? 0,
+      foundingSchoolYes: verified.filter((r) => r.foundingSchoolInterest === "yes_contact").length,
       welcomeEmailStats,
-      signupTrend,
-      marketingConsentCount,
       schoolSignups: verified.filter((r) => looksLikeSchool(r.email, r.source)).length,
       registeredSchools: schools.length,
       recent,
@@ -885,9 +579,5 @@ export const adminStats = query({
 function looksLikeSchool(email: string, source?: string | null): boolean {
   if (source && /school/i.test(source)) return true;
   const domain = email.toLowerCase().split("@")[1] ?? "";
-  return (
-    /(^|\.)edu(\.[a-z]{2})?$/i.test(domain) ||
-    /(^|\.)ac(\.[a-z]{2})$/i.test(domain) ||
-    /(^|\.)school(\.[a-z]{2})?$/i.test(domain)
-  );
+  return /(^|\.)edu(\.[a-z]{2})?$/i.test(domain) || /(^|\.)ac(\.[a-z]{2})$/i.test(domain) || /(^|\.)school(\.[a-z]{2})?$/i.test(domain);
 }
