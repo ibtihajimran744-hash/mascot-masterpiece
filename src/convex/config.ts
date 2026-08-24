@@ -10,11 +10,8 @@ export const features = query({
   handler: async () => {
     return {
       aiChat: !!process.env.DEEPSEEK_API_KEY,
-      // Whether OTP / verification emails can be sent.
-      // VLY_INTEGRATION_KEY is auto-injected by the platform.
-      emailProvider:
-        !!process.env.VLY_INTEGRATION_KEY ||
-        !!process.env.FREEBUFF_EMAIL_API_KEY,
+      // Whether OTP / verification emails can be sent via Resend.
+      emailProvider: !!process.env.RESEND_API_KEY,
     };
   },
 });
