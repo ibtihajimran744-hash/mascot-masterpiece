@@ -406,11 +406,10 @@ export default function Admin() {
           <div>
             <p className="eyebrow">Website · Growth</p>
             <h2 className="mt-1 text-xl font-bold tracking-tight">
-              Waitlist &amp; signups
+              Waitlist &amp; Onboarding Analytics
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Everyone who joined while Zorbi is pre-launch — people and
-              schools showing interest.
+              Everyone who joined while Zorbi is pre-launch — structured onboarding data and engagement metrics.
             </p>
           </div>
 
@@ -420,92 +419,190 @@ export default function Admin() {
             </div>
           ) : (
             <>
+              {/* Top stats */}
               <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="rounded-2xl border border-border/80 bg-card p-5">
                   <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                    <Mail className="size-3.5" />
-                    Total signups
+                    <Mail className="size-3.5" /> Verified signups
                   </p>
-                  <p className="mt-2 text-3xl font-bold tabular-nums tracking-tight">
-                    {waitlistStats.total.toLocaleString()}
-                  </p>
+                  <p className="mt-2 text-3xl font-bold tabular-nums tracking-tight">{waitlistStats.total.toLocaleString()}</p>
+                  <p className="mt-1 text-[11px] text-muted-foreground">{waitlistStats.pending} pending · {waitlistStats.verificationRate}% verified</p>
                 </div>
                 <div className="rounded-2xl border border-border/80 bg-card p-5">
                   <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                    <CalendarDays className="size-3.5" />
-                    New this week
+                    <CalendarDays className="size-3.5" /> This week / month
                   </p>
-                  <p className="mt-2 text-3xl font-bold tabular-nums tracking-tight">
-                    {waitlistStats.thisWeek.toLocaleString()}
-                  </p>
+                  <p className="mt-2 text-3xl font-bold tabular-nums tracking-tight">{waitlistStats.thisWeek.toLocaleString()} / {waitlistStats.thisMonth.toLocaleString()}</p>
                 </div>
                 <div className="rounded-2xl border border-border/80 bg-card p-5">
                   <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                    <GraduationCap className="size-3.5" />
-                    School signups
+                    <GraduationCap className="size-3.5" /> School leads
                   </p>
-                  <p className="mt-2 text-3xl font-bold tabular-nums tracking-tight">
-                    {waitlistStats.schoolSignups.toLocaleString()}
-                  </p>
+                  <p className="mt-2 text-3xl font-bold tabular-nums tracking-tight">{waitlistStats.schoolAdminCount}</p>
+                  <p className="mt-1 text-[11px] text-muted-foreground">{waitlistStats.foundingSchoolYes} interested in Founding School</p>
                 </div>
                 <div className="rounded-2xl border border-border/80 bg-card p-5">
                   <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                    <Users className="size-3.5" />
-                    Schools registered
+                    <Users className="size-3.5" /> Welcome emails
                   </p>
-                  <p className="mt-2 text-3xl font-bold tabular-nums tracking-tight">
-                    {waitlistStats.registeredSchools.toLocaleString()}
-                  </p>
+                  <p className="mt-2 text-3xl font-bold tabular-nums tracking-tight">{waitlistStats.welcomeEmailStats.sent}</p>
+                  <p className="mt-1 text-[11px] text-muted-foreground">{waitlistStats.welcomeEmailStats.pending} pending · {waitlistStats.welcomeEmailStats.failed} failed</p>
                 </div>
               </div>
 
+              {/* Role distribution */}
+              {Object.keys(waitlistStats.roleCounts).length > 0 && (
+                <div className="mt-5 rounded-2xl border border-border/80 bg-card p-5">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Role distribution</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {Object.entries(waitlistStats.roleCounts)
+                      .sort((a, b) => b[1] - a[1])
+                      .map(([role, count]) => (
+                        <span key={role} className="rounded-full border border-border/80 bg-muted/40 px-3 py-1 text-xs font-medium">
+                          {role.replace(/_/g, " ")} <span className="ml-1 font-bold tabular-nums text-[#5b7fd4]">{count}</span>
+                        </span>
+                      ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Signup trend */}
+              {waitlistStats.signupTrend && waitlistStats.signupTrend.some((d) => d.count > 0) && (
+                <div className="mt-5 rounded-2xl border border-border/80 bg-card p-5">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Signup trend (last 30 days)</p>
+                  <div className="mt-3 flex items-end gap-0.5" style={{ height: 80 }}>
+                    {waitlistStats.signupTrend.map((d) => {
+                      const max = Math.max(...waitlistStats.signupTrend.map((x) => x.count), 1);
+                      const h = Math.max(2, (d.count / max) * 70);
+                      return (
+                        <div key={d.date} className="flex-1" title={`${d.date}: ${d.count}`}>
+                          <div
+                            className="mx-auto w-full max-w-2 rounded-sm bg-[#5b7fd4]/60 transition-colors hover:bg-[#5b7fd4]"
+                            style={{ height: h }}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-1 flex justify-between text-[10px] text-muted-foreground">
+                    <span>{waitlistStats.signupTrend[0]?.date.slice(5)}</span>
+                    <span>{waitlistStats.signupTrend[waitlistStats.signupTrend.length - 1]?.date.slice(5)}</span>
+                  </div>
+                </div>
+              )}
+
+              {/* Country + Goals grid */}
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                {Object.keys(waitlistStats.countryCounts).length > 0 && (
+                  <div className="rounded-2xl border border-border/80 bg-card p-5">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Top countries</p>
+                    <div className="mt-3 space-y-1.5">
+                      {Object.entries(waitlistStats.countryCounts)
+                        .sort((a, b) => b[1] - a[1])
+                        .slice(0, 8)
+                        .map(([code, count]) => (
+                          <div key={code} className="flex items-center justify-between text-xs">
+                            <span className="font-medium">{code}</span>
+                            <span className="tabular-nums text-muted-foreground">{count}</span>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                )}
+                {Object.keys(waitlistStats.goalCounts).length > 0 && (
+                  <div className="rounded-2xl border border-border/80 bg-card p-5">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Primary goals</p>
+                    <div className="mt-3 space-y-1.5">
+                      {Object.entries(waitlistStats.goalCounts)
+                        .sort((a, b) => b[1] - a[1])
+                        .slice(0, 8)
+                        .map(([goal, count]) => (
+                          <div key={goal} className="flex items-center justify-between text-xs">
+                            <span className="max-w-[200px] truncate font-medium">{goal}</span>
+                            <span className="shrink-0 tabular-nums text-muted-foreground">{count}</span>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                )}
+                {Object.keys(waitlistStats.educationLevelCounts).length > 0 && (
+                  <div className="rounded-2xl border border-border/80 bg-card p-5">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Student education levels</p>
+                    <div className="mt-3 space-y-1.5">
+                      {Object.entries(waitlistStats.educationLevelCounts)
+                        .sort((a, b) => b[1] - a[1])
+                        .slice(0, 8)
+                        .map(([level, count]) => (
+                          <div key={level} className="flex items-center justify-between text-xs">
+                            <span className="max-w-[200px] truncate font-medium">{level}</span>
+                            <span className="shrink-0 tabular-nums text-muted-foreground">{count}</span>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                )}
+                {Object.keys(waitlistStats.referralCounts).length > 0 && (
+                  <div className="rounded-2xl border border-border/80 bg-card p-5">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Referral sources</p>
+                    <div className="mt-3 space-y-1.5">
+                      {Object.entries(waitlistStats.referralCounts)
+                        .sort((a, b) => b[1] - a[1])
+                        .slice(0, 8)
+                        .map(([source, count]) => (
+                          <div key={source} className="flex items-center justify-between text-xs">
+                            <span className="font-medium">{source}</span>
+                            <span className="tabular-nums text-muted-foreground">{count}</span>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Recent signups table */}
               {waitlistStats.recent.length === 0 ? (
                 <div className="mt-5 flex flex-col items-center rounded-2xl border border-dashed border-border px-6 py-12 text-center">
                   <Inbox className="size-7 text-muted-foreground" />
                   <p className="mt-4 text-sm font-semibold">No signups yet</p>
-                  <p className="mt-1 max-w-sm text-xs text-muted-foreground">
-                    The first waitlist email that comes in will show up here.
-                  </p>
+                  <p className="mt-1 max-w-sm text-xs text-muted-foreground">The first waitlist email will appear here.</p>
                 </div>
               ) : (
                 <div className="mt-5 overflow-hidden rounded-2xl border border-border/80 bg-card">
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-[520px] text-left">
+                    <table className="w-full min-w-[680px] text-left">
                       <thead>
                         <tr className="border-b border-border/70 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-                          <th className="px-5 py-3 font-medium">Email</th>
-                          <th className="px-5 py-3 font-medium">Source</th>
-                          <th className="px-5 py-3 font-medium">Joined</th>
+                          <th className="px-4 py-3 font-medium">Name</th>
+                          <th className="px-4 py-3 font-medium">Email</th>
+                          <th className="px-4 py-3 font-medium">Role</th>
+                          <th className="px-4 py-3 font-medium">Country</th>
+                          <th className="px-4 py-3 font-medium">Status</th>
+                          <th className="px-4 py-3 font-medium">Joined</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border/60">
                         {waitlistStats.recent.map((entry) => (
-                          <tr
-                            key={entry.email + entry.createdAt}
-                            className="text-sm transition-colors hover:bg-muted/40"
-                          >
-                            <td className="px-5 py-3 font-semibold tracking-tight">
-                              {entry.email}
-                            </td>
-                            <td className="px-5 py-3">
-                              {entry.source ? (
-                                <span className="rounded-full border border-border/80 px-2.5 py-0.5 text-[11px] font-medium capitalize text-muted-foreground">
-                                  {entry.source.replace(/-/g, " ")}
+                          <tr key={entry.email + entry.createdAt} className="text-sm transition-colors hover:bg-muted/40">
+                            <td className="px-4 py-2.5 font-semibold tracking-tight">{entry.firstName || '—'}</td>
+                            <td className="px-4 py-2.5 text-xs tabular-nums">{entry.email}</td>
+                            <td className="px-4 py-2.5">
+                              {entry.role ? (
+                                <span className="rounded-full border border-border/80 px-2 py-0.5 text-[11px] font-medium capitalize">
+                                  {entry.role.replace(/_/g, ' ')}
                                 </span>
-                              ) : (
-                                <span className="text-xs text-muted-foreground">
-                                  —
-                                </span>
-                              )}
+                              ) : <span className="text-xs text-muted-foreground">—</span>}
                             </td>
-                            <td className="px-5 py-3 text-xs tabular-nums text-muted-foreground">
-                              {new Date(entry.createdAt).toLocaleString("en-US", {
-                                month: "short",
-                                day: "numeric",
-                                year: "numeric",
-                                hour: "numeric",
-                                minute: "2-digit",
-                              })}
+                            <td className="px-4 py-2.5 text-xs font-medium tabular-nums">{entry.countryCode || '—'}</td>
+                            <td className="px-4 py-2.5">
+                              <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                                entry.welcomeEmailStatus === 'sent' ? 'bg-emerald-500/10 text-emerald-600' :
+                                entry.welcomeEmailStatus === 'failed' ? 'bg-red-500/10 text-red-600' :
+                                'bg-muted text-muted-foreground'
+                              }`}>                                    {entry.welcomeEmailStatus ?? (entry.verified ? 'verified' : 'pending')}
+                              </span>
+                            </td>
+                            <td className="px-4 py-2.5 text-xs tabular-nums text-muted-foreground">
+                              {new Date(entry.createdAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
                             </td>
                           </tr>
                         ))}

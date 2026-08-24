@@ -514,8 +514,8 @@ const schema = defineSchema(
       .index("by_season", ["seasonId"])
       .index("by_school", ["schoolId"]),
 
-    // Public pre-launch waitlist — email capture with OTP verification.
-    // Only inserted by waitlist.requestWaitlistOtp — the client never fakes it.
+    // Public pre-launch waitlist — gamified onboarding with email OTP verification.
+    // Only inserted by waitlist.submitWaitlistOnboarding or legacy requestWaitlistOtp.
     waitlist: defineTable({
       email: v.string(),
       source: v.optional(v.string()),
@@ -524,9 +524,61 @@ const schema = defineSchema(
       otpCode: v.optional(v.string()),
       otpExpiry: v.optional(v.number()),
       otpSentAt: v.optional(v.number()),
-      otpAttempts: v.optional(v.number()), // server-side attempt counter for rate limiting
+      otpAttempts: v.optional(v.number()),
       createdAt: v.number(),
-    }).index("by_email", ["email"]),
+      updatedAt: v.optional(v.number()),
+      // --- Onboarding answers (set once per record, preserved across retries) ---
+      firstName: v.optional(v.string()),
+      role: v.optional(v.union(
+        v.literal("student"), v.literal("parent"), v.literal("teacher"),
+        v.literal("school_admin"), v.literal("counsellor"), v.literal("other"),
+      )),
+      countryCode: v.optional(v.string()),
+      city: v.optional(v.string()),
+      // Student-specific
+      educationLevel: v.optional(v.string()),
+      classOrYear: v.optional(v.string()),
+      ageRange: v.optional(v.string()),
+      studyInterests: v.optional(v.array(v.string())),
+      primaryGoal: v.optional(v.string()),
+      targetCountries: v.optional(v.array(v.string())),
+      biggestChallenge: v.optional(v.string()),
+      // Parent-specific
+      childEducationLevel: v.optional(v.string()),
+      // Teacher-specific
+      subjectsTaught: v.optional(v.array(v.string())),
+      educationLevelsTaught: v.optional(v.array(v.string())),
+      institutionName: v.optional(v.string()),
+      // School admin-specific
+      institutionRole: v.optional(v.string()),
+      institutionType: v.optional(v.string()),
+      studentCountRange: v.optional(v.string()),
+      foundingSchoolInterest: v.optional(v.string()),
+      // Counsellor-specific
+      counsellingArea: v.optional(v.string()),
+      partnershipInterest: v.optional(v.string()),
+      // Referral
+      referralSource: v.optional(v.string()),
+      // Consent
+      marketingConsent: v.optional(v.boolean()),
+      marketingConsentAt: v.optional(v.number()),
+      consentPolicyVersion: v.optional(v.string()),
+      // Welcome email tracking
+      verificationStatus: v.optional(v.union(
+        v.literal("pending"), v.literal("verified"), v.literal("failed"),
+      )),
+      verifiedAt: v.optional(v.number()),
+      welcomeEmailStatus: v.optional(v.union(
+        v.literal("pending"), v.literal("sent"), v.literal("failed"),
+      )),
+      welcomeEmailSentAt: v.optional(v.number()),
+      welcomeEmailMessageId: v.optional(v.string()),
+      // Unsubscribe token for marketing emails
+      unsubscribeToken: v.optional(v.string()),
+    })
+      .index("by_email", ["email"])
+      .index("by_role", ["role"])
+      .index("by_verified", ["verified"]),
 
     // School waitlist applications — public form for schools to apply.
     // Only insertable via schoolWaitlist.apply; status changes are admin-only.
