@@ -4,15 +4,14 @@
  * requestWaitlistOtp and resendWaitlistOtp are actions (fetch requires action runtime).
  * verifyWaitlistOtp is a mutation (no fetch needed).
  *
- * The scheduler approach was unreliable — actions called via ctx.scheduler.runAfter
- * may silently fail without error propagation. Using a direct action is more reliable.
+ * Email sending is inlined to avoid importing from auth/emailOtp.ts
+ * which exports Convex Auth providers that fail in action runtime.
  */
 
 import { v } from "convex/values";
 import { query, action, mutation } from "./_generated/server";
 import { api } from "./_generated/api";
 import { isAdminUser } from "../lib/admin";
-import { sendZorbiVerificationEmail } from "./auth/emailOtp";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -24,6 +23,51 @@ function looksLikeSchool(email: string, source?: string | null): boolean {
     /(^|\.)ac(\.[a-z]{2})$/i.test(domain) ||
     /(^|\.)school(\.[a-z]{2})?$/i.test(domain)
   );
+}
+
+/* ------------------------------------------------------------------ */
+/* Inlined email sending (Resend) — avoids cross-module import issues  */
+/* ------------------------------------------------------------------ */
+
+function otpHtml(code: string): string {
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"/></head><body style="margin:0;padding:0;background:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+<div style="max-width:480px;margin:40px auto;padding:32px;background:#fff;border-radius:16px;box-shadow:0 4px 24px rgba(0,0,0,0.06);">
+  <h2 style="margin:0 0 8px;font-size:20px;color:#1e293b;">Zorbi AI</h2>
+  <p style="margin:0 0 24px;font-size:14px;color:#64748b;">Your verification code</p>
+  <div style="text-align:center;padding:20px 0;">
+    <span style="display:inline-block;font-size:32px;font-weight:700;letter-spacing:8px;color:#4f46e5;font-family:monospace;">${code}</span>
+  </div>
+  <p style="margin:16px 0 0;font-size:13px;color:#94a3b8;text-align:center;">This code expires in 15 minutes. Do not share it with anyone.</p>
+</div>
+</body></html>`;
+}
+
+async function sendOtpEmail(email: string, code: string): Promise<void> {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    throw new Error("Email service not configured");
+  }
+
+  const resp = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: "Zorbi AI <onboarding@resend.dev>",
+      to: [email],
+      subject: `Your Zorbi verification code: ${code}`,
+      html: otpHtml(code),
+      text: `Your Zorbi verification code is: ${code}. It expires in 15 minutes.`,
+    }),
+  });
+
+  if (!resp.ok) {
+    const body = await resp.text().catch(() => "");
+    console.error(`[waitlist] Resend HTTP ${resp.status}: ${body.slice(0, 200)}`);
+    throw new Error("Email delivery failed");
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -70,7 +114,6 @@ export const _insertWaitlistPending = mutation({
 
 /**
  * Step 1: Request OTP — ACTION (uses fetch for Resend).
- * Stores OTP via runMutation, sends email directly.
  */
 export const requestWaitlistOtp = action({
   args: { email: v.string(), source: v.optional(v.string()) },
@@ -80,8 +123,11 @@ export const requestWaitlistOtp = action({
       throw new Error("Please enter a valid email address.");
     }
 
+    console.log(`[waitlist] requestWaitlistOtp called for: ${normalized}`);
+
     const existing = await ctx.runMutation(api.waitlist._findWaitlistByEmail, { email: normalized });
     if (existing && existing.verified) {
+      console.log(`[waitlist] Already registered: ${normalized}`);
       return { status: "already_registered" as const };
     }
 
@@ -93,18 +139,17 @@ export const requestWaitlistOtp = action({
       await ctx.runMutation(api.waitlist._insertWaitlistPending, { email: normalized, source, otpCode: code });
     }
 
-    // Try to send email — but don't fail the whole flow if it can't be delivered.
-    // Resend free tier only allows sending to the account owner's email.
+    console.log(`[waitlist] OTP stored for ${normalized}, attempting email send...`);
+
+    // Try to send email — don't fail the whole flow if delivery fails.
     let emailSent = false;
     try {
-      await sendZorbiVerificationEmail(normalized, code);
+      await sendOtpEmail(normalized, code);
       emailSent = true;
-      console.log(`[waitlist] OTP sent to ${normalized}`);
+      console.log(`[waitlist] OTP email sent to ${normalized}`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       console.warn(`[waitlist] Email send failed for ${normalized}: ${msg}`);
-      // Still return success — the OTP is stored and the user can try the code
-      // even if the email didn't arrive (useful during development).
     }
     return emailSent ? { status: "otp_sent" as const } : { status: "otp_sent" as const, emailFailed: true as const };
   },
@@ -152,7 +197,7 @@ export const resendWaitlistOtp = action({
 
     let emailSent = false;
     try {
-      await sendZorbiVerificationEmail(normalized, code);
+      await sendOtpEmail(normalized, code);
       emailSent = true;
     } catch (err) {
       console.warn(`[waitlist] Resend failed for ${normalized}:`, err instanceof Error ? err.message : err);
