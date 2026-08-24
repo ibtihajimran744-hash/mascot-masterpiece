@@ -524,6 +524,7 @@ const schema = defineSchema(
       otpCode: v.optional(v.string()),
       otpExpiry: v.optional(v.number()),
       otpSentAt: v.optional(v.number()),
+      otpAttempts: v.optional(v.number()), // server-side attempt counter for rate limiting
       createdAt: v.number(),
     }).index("by_email", ["email"]),
 

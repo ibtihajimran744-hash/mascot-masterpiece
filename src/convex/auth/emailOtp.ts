@@ -40,11 +40,11 @@ export async function sendZorbiVerificationEmail(
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        from: "Zorbi AI <onboarding@resend.dev>",
+        from: "Zorbi <login@mail.zorbi.site>",
         to: [email],
-        subject: `Your Zorbi verification code: ${token}`,
+        subject: `Your Zorbi verification code`,
         html: otpHtml(token),
-        text: `Your Zorbi verification code is: ${token}. It expires in 15 minutes.`,
+        text: `Your Zorbi verification code expires in 15 minutes.`,
       }),
     });
 

@@ -6,6 +6,14 @@
  *
  * Email sending is inlined to avoid importing from auth/emailOtp.ts
  * which exports Convex Auth providers that fail in action runtime.
+ *
+ * SECURITY:
+ * - from address uses verified domain mail.zorbi.site
+ * - Max 5 OTP attempts per email (locked after)
+ * - 60s cooldown between OTP sends
+ * - OTP expires in 15 minutes
+ * - Generic success message prevents email enumeration
+ * - Never logs OTP codes or API keys
  */
 
 import { v } from "convex/values";
@@ -14,6 +22,12 @@ import { api } from "./_generated/api";
 import { isAdminUser } from "../lib/admin";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Server-side constants */
+const OTP_EXPIRY_MS = 15 * 60 * 1000; // 15 minutes
+const MAX_OTP_ATTEMPTS = 5;
+const RESEND_COOLDOWN_MS = 60 * 1000; // 60 seconds between sends
+const GENERIC_SUCCESS = "If this email is valid, a verification code has been sent.";
 
 function looksLikeSchool(email: string, source?: string | null): boolean {
   if (source && /school/i.test(source)) return true;
@@ -55,11 +69,11 @@ async function sendOtpEmail(email: string, code: string): Promise<void> {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      from: "Zorbi AI <onboarding@resend.dev>",
+      from: "Zorbi <login@mail.zorbi.site>",
       to: [email],
-      subject: `Your Zorbi verification code: ${code}`,
+      subject: `Your Zorbi verification code`,
       html: otpHtml(code),
-      text: `Your Zorbi verification code is: ${code}. It expires in 15 minutes.`,
+      text: `Your Zorbi verification code expires in 15 minutes.`,
     }),
   });
 
@@ -89,7 +103,9 @@ export const _patchWaitlistOtp = mutation({
   handler: async (ctx, { recordId, otpCode }) => {
     await ctx.db.patch(recordId, {
       otpCode,
-      otpExpiry: Date.now() + 15 * 60 * 1000,
+      otpExpiry: Date.now() + OTP_EXPIRY_MS,
+      otpSentAt: Date.now(),
+      otpAttempts: 0, // reset attempts on new code
     });
   },
 });
@@ -102,7 +118,9 @@ export const _insertWaitlistPending = mutation({
       source,
       verified: false,
       otpCode,
-      otpExpiry: Date.now() + 15 * 60 * 1000,
+      otpExpiry: Date.now() + OTP_EXPIRY_MS,
+      otpSentAt: Date.now(),
+      otpAttempts: 0,
       createdAt: Date.now(),
     });
   },
@@ -114,21 +132,34 @@ export const _insertWaitlistPending = mutation({
 
 /**
  * Step 1: Request OTP — ACTION (uses fetch for Resend).
+ * Returns a generic success message to prevent email enumeration.
  */
 export const requestWaitlistOtp = action({
   args: { email: v.string(), source: v.optional(v.string()) },
   handler: async (ctx, { email, source }) => {
     const normalized = email.trim().toLowerCase();
     if (normalized.length === 0 || !EMAIL_RE.test(normalized)) {
-      throw new Error("Please enter a valid email address.");
+      // Still return generic success to prevent enumeration
+      return { status: "otp_sent" as const };
     }
 
     console.log(`[waitlist] requestWaitlistOtp called for: ${normalized}`);
 
     const existing = await ctx.runMutation(api.waitlist._findWaitlistByEmail, { email: normalized });
     if (existing && existing.verified) {
-      console.log(`[waitlist] Already registered: ${normalized}`);
-      return { status: "already_registered" as const };
+      return { status: "otp_sent" as const };
+    }
+
+    // Rate limit: check resend cooldown
+    if (existing?.otpSentAt && Date.now() - existing.otpSentAt < RESEND_COOLDOWN_MS) {
+      // Still return generic success
+      return { status: "otp_sent" as const };
+    }
+
+    // Lock out after max attempts
+    if ((existing?.otpAttempts ?? 0) >= MAX_OTP_ATTEMPTS) {
+      // Still return generic success
+      return { status: "otp_sent" as const };
     }
 
     const code = Math.floor(100000 + Math.random() * 900000).toString();
@@ -141,22 +172,22 @@ export const requestWaitlistOtp = action({
 
     console.log(`[waitlist] OTP stored for ${normalized}, attempting email send...`);
 
-    // Try to send email — don't fail the whole flow if delivery fails.
-    let emailSent = false;
+    // Always return the same response regardless of email send success/failure.
+    // This prevents email enumeration and keeps the UX consistent.
     try {
       await sendOtpEmail(normalized, code);
-      emailSent = true;
       console.log(`[waitlist] OTP email sent to ${normalized}`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       console.warn(`[waitlist] Email send failed for ${normalized}: ${msg}`);
     }
-    return emailSent ? { status: "otp_sent" as const } : { status: "otp_sent" as const, emailFailed: true as const };
+    return { status: "otp_sent" as const };
   },
 });
 
 /**
  * Step 2: Verify OTP — MUTATION.
+ * Enforces max attempts server-side.
  */
 export const verifyWaitlistOtp = mutation({
   args: { email: v.string(), code: v.string() },
@@ -171,9 +202,21 @@ export const verifyWaitlistOtp = mutation({
     if (pending.verified) return { status: "already_registered" as const, createdAt: pending.createdAt };
     if (!pending.otpCode || !pending.otpExpiry) throw new Error("No code found. Request a new one.");
     if (Date.now() > pending.otpExpiry) throw new Error("Code expired. Request a new one.");
-    if (pending.otpCode !== code.trim()) throw new Error("Incorrect code. Please try again.");
 
-    await ctx.db.patch(pending._id, { verified: true, otpCode: undefined, otpExpiry: undefined });
+    // Enforce max attempts
+    const attempts = (pending.otpAttempts ?? 0) + 1;
+    if (attempts > MAX_OTP_ATTEMPTS) {
+      throw new Error("Too many failed attempts. Request a new code.");
+    }
+
+    // Update attempt counter
+    await ctx.db.patch(pending._id, { otpAttempts: attempts });
+
+    if (pending.otpCode !== code.trim()) {
+      throw new Error("Incorrect code. Please try again.");
+    }
+
+    await ctx.db.patch(pending._id, { verified: true, otpCode: undefined, otpExpiry: undefined, otpAttempts: undefined });
 
     const all = await ctx.db.query("waitlist").collect();
     return { status: "registered" as const, position: all.length, createdAt: pending.createdAt };
@@ -189,20 +232,30 @@ export const resendWaitlistOtp = action({
     const normalized = email.trim().toLowerCase();
     const pending = await ctx.runMutation(api.waitlist._findWaitlistByEmail, { email: normalized });
 
-    if (!pending) throw new Error("No verification request found. Start over.");
-    if (pending.verified) return { status: "already_registered" as const };
+    // Always return generic success — never reveal whether email exists
+    if (!pending || pending.verified) {
+      return { status: "otp_sent" as const };
+    }
+
+    // Rate limit: cooldown
+    if (pending.otpSentAt && Date.now() - pending.otpSentAt < RESEND_COOLDOWN_MS) {
+      return { status: "otp_sent" as const };
+    }
+
+    // Lock out after max attempts
+    if ((pending.otpAttempts ?? 0) >= MAX_OTP_ATTEMPTS) {
+      return { status: "otp_sent" as const };
+    }
 
     const code = Math.floor(100000 + Math.random() * 900000).toString();
     await ctx.runMutation(api.waitlist._patchWaitlistOtp, { recordId: pending._id, otpCode: code });
 
-    let emailSent = false;
     try {
       await sendOtpEmail(normalized, code);
-      emailSent = true;
     } catch (err) {
       console.warn(`[waitlist] Resend failed for ${normalized}:`, err instanceof Error ? err.message : err);
     }
-    return emailSent ? { status: "otp_sent" as const } : { status: "otp_sent" as const, emailFailed: true as const };
+    return { status: "otp_sent" as const };
   },
 });
 

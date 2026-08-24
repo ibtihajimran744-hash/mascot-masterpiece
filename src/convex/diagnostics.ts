@@ -1,5 +1,6 @@
 /**
  * Diagnostics — test email sending from actions.
+ * Uses the same from: address as production emailOtp.ts and waitlist.ts.
  */
 import { v } from "convex/values";
 import { action, query } from "./_generated/server";
@@ -9,17 +10,14 @@ export const emailProvider = query({
   args: {},
   handler: async () => {
     const hasResend = !!process.env.RESEND_API_KEY;
-    const hasFreebuff = !!process.env.FREEBUFF_EMAIL_API_KEY;
     return {
       resendApiKey: hasResend,
-      freebuffApiKey: hasFreebuff,
-      anyProvider: hasResend || hasFreebuff,
       resendKeyLength: process.env.RESEND_API_KEY?.length ?? 0,
     };
   },
 });
 
-/** Send a test email using the SAME from address as the production waitlist. */
+/** Send a test email using the SAME from address as production. */
 export const testSendEmail = action({
   args: { to: v.string() },
   handler: async (_ctx, { to }) => {
@@ -29,7 +27,6 @@ export const testSendEmail = action({
     }
 
     console.log(`[diag] Sending test email to: ${to}`);
-    console.log(`[diag] Using from: Zorbi AI <noreply@zorb.site>`);
 
     try {
       const resp = await fetch("https://api.resend.com/emails", {
@@ -39,7 +36,7 @@ export const testSendEmail = action({
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          from: "Zorbi AI <onboarding@resend.dev>",
+          from: "Zorbi <login@mail.zorbi.site>",
           to: [to],
           subject: "Zorbi test — OTP email verification",
           html: "<p>If you see this, Resend is working with your verified domain. 🎉</p>",
@@ -48,7 +45,7 @@ export const testSendEmail = action({
       });
 
       const body = await resp.text();
-      console.log(`[diag] Resend response: ${resp.status} ${body.slice(0, 300)}`);
+      console.log(`[diag] Resend response: ${resp.status}`);
       return { ok: resp.ok, status: resp.status, body: body.slice(0, 500) };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -65,7 +62,7 @@ export const testWaitlistFlow = action({
     const apiKey = process.env.RESEND_API_KEY;
     if (!apiKey) return { ok: false, error: "No RESEND_API_KEY" };
 
-    const code = "123456"; // test code
+    const code = "123456"; // test code — not a real OTP
     const resp = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
@@ -73,9 +70,9 @@ export const testWaitlistFlow = action({
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        from: "Zorbi AI <onboarding@resend.dev>",
+        from: "Zorbi <login@mail.zorbi.site>",
         to: [email],
-        subject: `Your Zorbi verification code: ${code}`,
+        subject: `Your Zorbi verification code`,
         html: `<p>Your code is <strong>${code}</strong></p>`,
         text: `Your code is ${code}`,
       }),
