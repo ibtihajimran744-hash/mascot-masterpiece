@@ -2,6 +2,7 @@
  * Development-only seed and cleanup system for manually testing the School Network.
  *
  * SECURITY:
+ *   - All functions are internalMutation/internalQuery (not callable from the frontend)
  *   - Every function checks process.env.ALLOW_TEST_SEED === "true"
  *   - If the env var is missing or anything else, the mutation throws immediately
  *   - These functions must NEVER exist in production
@@ -15,8 +16,7 @@
  */
 
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
-import { api } from "./_generated/api";
+import { internalMutation, internalQuery } from "./_generated/server";
 
 const TEST_MARKER = "zorbi-test-seed";
 const TEST_SCHOOL_A = "test-alpha-academy";
@@ -54,7 +54,7 @@ function assertTestSeedEnabled() {
  *   - 1 school challenge (future dates, status: scheduled)
  *   - Joining codes for both schools
  */
-export const seedSchoolNetwork = mutation({
+export const seedSchoolNetwork = internalMutation({
   args: {
     adminAEmail: v.string(),
     adminBEmail: v.string(),
@@ -459,7 +459,7 @@ export const seedSchoolNetwork = mutation({
  *   - Never deletes records that weren't created by the seed
  *   - Removes the seed marker last
  */
-export const cleanupSchoolNetwork = mutation({
+export const cleanupSchoolNetwork = internalMutation({
   args: {},
   handler: async (ctx) => {
     assertTestSeedEnabled();
@@ -710,7 +710,7 @@ export const cleanupSchoolNetwork = mutation({
 // STATUS — Read-only query to inspect current seed state
 // ============================================================================
 
-export const testSeedStatus = query({
+export const testSeedStatus = internalQuery({
   args: {},
   handler: async (ctx) => {
     const marker = await ctx.db
