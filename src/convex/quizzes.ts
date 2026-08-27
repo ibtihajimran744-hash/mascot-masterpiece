@@ -26,6 +26,7 @@ import {
   QUIZ_DAILY_XP_CAP,
 } from "../lib/academics";
 import { awardXp } from "./lib/auth";
+import { api, internal } from "./_generated/api";
 
 const questionValidator = v.object({
   question: v.string(),
@@ -620,6 +621,21 @@ export const submitQuiz = mutation({
     );
     // Update streak (XP/level handled by awardXp).
     await ctx.db.patch(user._id, { streak });
+
+    // Challenge scoring: automatically count eligible quiz XP toward active school challenges.
+    if (xpAwarded > 0 && quiz.schoolId) {
+      try {
+        await ctx.runMutation(internal.schoolNetwork._recordChallengeScore, {
+          schoolId: quiz.schoolId,
+          studentUserId: user._id,
+          sourceType: "quiz",
+          sourceId: `quiz:${quizId}:${user._id}`,
+          verifiedPoints: xpAwarded,
+        });
+      } catch {
+        // Challenge scoring failure must not block quiz completion.
+      }
+    }
 
     // Achievements (idempotent).
     const completedCount = myAttempts.filter((a) => a.status === "completed").length + 1;

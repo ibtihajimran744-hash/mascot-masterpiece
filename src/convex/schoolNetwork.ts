@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { query, mutation, action } from "./_generated/server";
+import { query, mutation, internalMutation, action } from "./_generated/server";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import {
@@ -11,6 +11,60 @@ import {
   validateSlug,
   awardXp,
 } from "./lib/auth";
+
+
+/* ======================================================================
+   Notification Delivery — Idempotent server-side tracking
+   ====================================================================== */
+
+async function recordNotificationDelivery(
+  ctx: any,
+  eventType: string,
+  recipientEmail: string,
+  idempotencyKey: string,
+): Promise<Id<"schoolNotificationDelivery"> | null> {
+  // Check idempotency: skip if already recorded
+  const existing = await ctx.db
+    .query("schoolNotificationDelivery")
+    .withIndex("by_idempotency", (q) => q.eq("idempotencyKey", idempotencyKey))
+    .first();
+  if (existing) return null;
+
+  const recordId = await ctx.db.insert("schoolNotificationDelivery", {
+    eventType,
+    recipientEmail,
+    idempotencyKey,
+    status: "pending",
+    attempts: 0,
+    createdAt: Date.now(),
+  });
+  return recordId;
+}
+
+async function markNotificationSent(
+  ctx: any,
+  recordId: Id<"schoolNotificationDelivery">,
+  providerMessageId: string,
+) {
+  await ctx.db.patch(recordId, {
+    status: "sent",
+    providerMessageId,
+    attempts: 1,
+    sentAt: Date.now(),
+  });
+}
+
+async function markNotificationFailed(
+  ctx: any,
+  recordId: Id<"schoolNotificationDelivery">,
+  error: string,
+) {
+  await ctx.db.patch(recordId, {
+    status: "failed",
+    lastError: error.slice(0, 500),
+    attempts: 1,
+  });
+}
 
 /* ======================================================================
    School Network Profile
@@ -794,7 +848,7 @@ export const schoolOverview = query({
  *  - schoolId is resolved from the student's school membership, not from client
  *  - Idempotent: same sourceType+sourceId cannot count twice
  */
-export const _recordChallengeScore = mutation({
+export const _recordChallengeScore = internalMutation({
   args: {
     schoolId: v.id("schoolProfiles"),
     studentUserId: v.id("users"),
@@ -1253,6 +1307,62 @@ export const adminAuditLog = query({
 
     logs.sort((a, b) => b.createdAt - a.createdAt);
     return logs.slice(0, 200);
+  },
+});
+
+
+/* ======================================================================
+   Notification Retry & Platform Admin View
+   ====================================================================== */
+
+/** Platform admin: list notification delivery records. */
+export const listNotificationDeliveries = query({
+  args: {
+    status: v.optional(v.union(v.literal("pending"), v.literal("sent"), v.literal("failed"))),
+  },
+  handler: async (ctx, args) => {
+    await requirePlatformAdmin(ctx);
+    let records = await ctx.db.query("schoolNotificationDelivery").collect();
+    if (args.status) {
+      records = records.filter((r) => r.status === args.status);
+    }
+    records.sort((a, b) => b.createdAt - a.createdAt);
+    return records.slice(0, 100);
+  },
+});
+
+/** Platform admin: retry a failed notification delivery. */
+export const retryNotificationDelivery = mutation({
+  args: { recordId: v.id("schoolNotificationDelivery") },
+  handler: async (ctx, args) => {
+    await requirePlatformAdmin(ctx);
+    const record = await ctx.db.get(args.recordId);
+    if (!record) throw new Error("Record not found.");
+    if (record.status === "sent") throw new Error("Already sent.");
+    if (record.attempts >= 3) throw new Error("Max retries reached.");
+
+    await ctx.db.patch(args.recordId, {
+      status: "pending",
+      attempts: record.attempts + 1,
+    });
+
+    return { ok: true, eventType: record.eventType, recipient: record.recipientEmail };
+  },
+});
+
+/** Platform admin: add internal note to a lead. */
+export const updateLeadNotes = mutation({
+  args: {
+    leadId: v.id("zorbiLeads"),
+    notes: v.string(),
+  },
+  handler: async (ctx, args) => {
+    await requirePlatformAdmin(ctx);
+    // Notes are stored in message field as internal notes for now
+    await ctx.db.patch(args.leadId, {
+      message: sanitizeString(args.notes, 1000),
+    });
+    return { ok: true };
   },
 });
 

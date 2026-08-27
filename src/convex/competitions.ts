@@ -30,6 +30,7 @@ import {
 import { ROLES } from "./schema";
 import { isAdminUser } from "../lib/admin";
 import { awardXp, timingSafeEqual } from "./lib/auth";
+import { api, internal } from "./_generated/api";
 
 const questionValidator = v.object({
   question: v.string(),
@@ -547,6 +548,31 @@ export const submit = mutation({
     });
     // Update streak (XP/level handled by awardXp).
     await ctx.db.patch(userId, { streak });
+
+    // Challenge scoring: count competition XP toward active school challenges.
+    if (xpAwarded > 0) {
+      // Resolve student's school membership for challenge scoring
+      const memberships = await ctx.db
+        .query("schoolMemberships")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .collect();
+      const activeMembership = memberships.find(
+        (m) => m.status === "active" && m.role === "student",
+      );
+      if (activeMembership) {
+        try {
+          await ctx.runMutation(internal.schoolNetwork._recordChallengeScore, {
+            schoolId: activeMembership.schoolId,
+            studentUserId: userId,
+            sourceType: "competition",
+            sourceId: `competition:${competitionId}:${userId}`,
+            verifiedPoints: xpAwarded,
+          });
+        } catch {
+          // Challenge scoring failure must not block competition completion.
+        }
+      }
+    }
 
     // Achievements (idempotent per key).
     const totalCompleted =
