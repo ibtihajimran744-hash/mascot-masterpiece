@@ -26,7 +26,7 @@ async function recordNotificationDelivery(
   // Check idempotency: skip if already recorded
   const existing = await ctx.db
     .query("schoolNotificationDelivery")
-    .withIndex("by_idempotency", (q) => q.eq("idempotencyKey", idempotencyKey))
+    .withIndex("by_idempotency", (q: any) => q.eq("idempotencyKey", idempotencyKey))
     .first();
   if (existing) return null;
 

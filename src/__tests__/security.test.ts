@@ -311,9 +311,77 @@ beforeAll(async () => {
       ],
       xpCompletion: 10,
       xpHighScore: 5,
-      xpPerfect: 5,
-      createdBy: teacherBUserId,
+      xpPerfect: 5,      createdBy: teacherBUserId,
       createdAt: now,
+    });
+
+    // --- School network profiles ---
+    await ctx.db.insert("schoolNetworkProfile", {
+      schoolId: schoolAId,
+      description: "Test school A",
+      challengesCompleted: 0,
+      challengesWon: 0,
+      totalChallengePoints: 0,
+      participatingStudents: 0,
+      showActiveChallenges: false,
+      referralCode: "SCHOOL-A-REF",
+      memberSince: now,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await ctx.db.insert("schoolNetworkProfile", {
+      schoolId: schoolBId,
+      description: "Test school B",
+      challengesCompleted: 0,
+      challengesWon: 0,
+      totalChallengePoints: 0,
+      participatingStudents: 0,
+      showActiveChallenges: false,
+      referralCode: "SCHOOL-B-REF",
+      memberSince: now,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    // --- School memberships (required for requireSchoolAdminMembership) ---
+    await ctx.db.insert("schoolMemberships", {
+      schoolId: schoolAId,
+      userId: adminAUserId,
+      role: "admin",
+      status: "active",
+      joinedAt: now,
+    });
+    await ctx.db.insert("schoolMemberships", {
+      schoolId: schoolBId,
+      userId: adminBUserId,
+      role: "admin",
+      status: "active",
+      joinedAt: now,
+    });
+    await ctx.db.insert("schoolMemberships", {
+      schoolId: schoolAId,
+      userId: studentA1UserId,
+      role: "student",
+      status: "active",
+      classId: classA1Id,
+      joinedAt: now,
+    });
+    await ctx.db.insert("schoolMemberships", {
+      schoolId: schoolAId,
+      userId: studentA2UserId,
+      role: "student",
+      status: "active",
+      classId: classA2Id,
+      joinedAt: now,
+    });
+    await ctx.db.insert("schoolMemberships", {
+      schoolId: schoolBId,
+      userId: studentB1UserId,
+      role: "student",
+      status: "active",
+      classId: classB1Id,
+      joinedAt: now,
     });
 
     return {
@@ -924,5 +992,233 @@ describe("Cross-school manipulation — real backend rejection", () => {
       });
     expect(detail).toBeDefined();
     expect(detail.score).toBeDefined();
+  });
+});
+
+// ============================================================================
+// SECTION 8: School Network — challenges, profiles, leads, tenant isolation
+// ============================================================================
+
+describe("School Network — public profiles", () => {
+  it("Public school profiles are visible to anyone", async () => {
+    const schools = await t.query(api.schoolNetwork.listPublicSchools, {});
+    expect(schools.length).toBeGreaterThanOrEqual(2);
+    const slugs = schools.map((s: any) => s.slug);
+    expect(slugs).toContain("school-a-test");
+    expect(slugs).toContain("school-b-test");
+  });
+
+  it("Public profile returns correct school data", async () => {
+    const profile = await t.query(api.schoolNetwork.getPublicSchoolProfile, {
+      slug: "school-a-test",
+    });
+    expect(profile).toBeDefined();
+    expect(profile!.name).toBe("School Alpha");
+    expect(profile!.country).toBe("Testland");
+    // Must NOT expose internal IDs or student data
+    expect(profile).not.toHaveProperty("adminUserId");
+  });
+
+  it("Non-existent slug returns null", async () => {
+    const profile = await t.query(api.schoolNetwork.getPublicSchoolProfile, {
+      slug: "does-not-exist",
+    });
+    expect(profile).toBeNull();
+  });
+});
+
+describe("School Network — challenge creation", () => {
+  it("School admin can create a challenge to another school", async () => {
+    const result = await asUser(f.adminAUserId, "adminA@schoola.com")
+      .mutation(api.schoolNetwork.createChallenge, {
+        opponentSchoolId: f.schoolBId,
+        title: "Math Showdown",
+        description: "Let the best school win",
+        startAt: Date.now() + 86_400_000,
+        endAt: Date.now() + 2 * 86_400_000,
+        visibility: "private",
+      });
+    expect(result).toBeDefined();
+    expect(result.challengeId).toBeDefined();
+  });
+
+  it("Student cannot create a challenge", async () => {
+    await expect(
+      asUser(f.studentA1UserId, "studentA1@schoola.com")
+        .mutation(api.schoolNetwork.createChallenge, {
+          opponentSchoolId: f.schoolBId,
+          title: "Unauthorized Challenge",
+          startAt: Date.now() + 60_000,
+          endAt: Date.now() + 86_400_000,
+          visibility: "private",
+        }),
+    ).rejects.toThrow();
+  });
+
+  it("Teacher cannot create a challenge", async () => {
+    await expect(
+      asUser(f.teacherAUserId, "teacherA@schoola.com")
+        .mutation(api.schoolNetwork.createChallenge, {
+          opponentSchoolId: f.schoolBId,
+          title: "Teacher Challenge",
+          startAt: Date.now() + 60_000,
+          endAt: Date.now() + 86_400_000,
+          visibility: "private",
+        }),
+    ).rejects.toThrow();
+  });
+
+  it("Unauthenticated caller cannot create a challenge", async () => {
+    await expect(
+      t.mutation(api.schoolNetwork.createChallenge, {
+        opponentSchoolId: f.schoolBId,
+        title: "Anonymous Challenge",
+        startAt: Date.now() + 60_000,
+        endAt: Date.now() + 86_400_000,
+        visibility: "private",
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("School admin cannot challenge their own school", async () => {
+    await expect(
+      asUser(f.adminAUserId, "adminA@schoola.com")
+        .mutation(api.schoolNetwork.createChallenge, {
+          opponentSchoolId: f.schoolAId,
+          title: "Self Challenge",
+          startAt: Date.now() + 86_400_000,
+          endAt: Date.now() + 2 * 86_400_000,
+          visibility: "private",
+        }),
+    ).rejects.toThrow();
+  });
+});
+
+describe("School Network — challenge accept/decline and tenant isolation", () => {
+  it("Opponent school admin can see and accept a challenge", async () => {
+    // Get challenges where School B is the opponent (status=sent)
+    const bChallenges = await asUser(f.adminBUserId, "adminB@schoolb.com")
+      .query(api.schoolNetwork.listSchoolChallenges, {
+        schoolId: f.schoolBId,
+        tab: "invitations",
+      });
+    expect(bChallenges.length).toBeGreaterThanOrEqual(1);
+    const challenge = bChallenges[0];
+    // Response uses resolved names, not raw IDs
+    expect(challenge.challengerSchoolName).toBe("School Alpha");
+    expect(challenge.opponentSchoolName).toBe("School Beta");
+    expect(challenge.status).toBe("sent");
+
+    // Accept it
+    const result = await asUser(f.adminBUserId, "adminB@schoolb.com")
+      .mutation(api.schoolNetwork.acceptChallenge, {
+        challengeId: challenge._id,
+      });
+    expect(result).toBeDefined();
+    expect(result.ok).toBe(true);
+  });
+
+  it("Challenger admin cannot accept their own challenge", async () => {
+    // Create a second challenge for this test
+    const created = await asUser(f.adminAUserId, "adminA@schoola.com")
+      .mutation(api.schoolNetwork.createChallenge, {
+        opponentSchoolId: f.schoolBId,
+        title: "Cannot Accept Own",
+        startAt: Date.now() + 86_400_000,
+        endAt: Date.now() + 2 * 86_400_000,
+        visibility: "private",
+      });
+
+    // Admin A (challenger) cannot accept their own challenge
+    await expect(
+      asUser(f.adminAUserId, "adminA@schoola.com")
+        .mutation(api.schoolNetwork.acceptChallenge, {
+          challengeId: created.challengeId,
+        }),
+    ).rejects.toThrow();
+  });
+
+  it("School A admin cannot read School B private data through cross-school queries", async () => {
+    // When querying School A's active challenges, all should involve School A
+    const aChallenges = await asUser(f.adminAUserId, "adminA@schoola.com")
+      .query(api.schoolNetwork.listSchoolChallenges, {
+        schoolId: f.schoolAId,
+        tab: "active",
+      });
+    for (const c of aChallenges) {
+      // Enriched response uses school names, not raw IDs
+      const involvesA = c.challengerSchoolName === "School Alpha" || c.opponentSchoolName === "School Alpha";
+      expect(involvesA).toBe(true);
+    }
+  });
+});
+
+describe("School Network — lead submission", () => {
+  it("Anyone can submit a lead for a school", async () => {
+    const result = await t.mutation(api.schoolNetwork.submitLead, {
+      name: "Interested Teacher",
+      role: "teacher",
+      schoolName: "New Test School",
+      city: "Testville",
+      country: "Testland",
+      email: "teacher@newschool.com",
+      consentToContact: true,
+    });
+    expect(result).toBeDefined();
+    expect(result.ok).toBe(true);
+  });
+
+  it("Lead submission validates required fields", async () => {
+    await expect(
+      t.mutation(api.schoolNetwork.submitLead, {
+        name: "",
+        role: "student",
+        schoolName: "X",
+        city: "Y",
+        country: "Y",
+        email: "bad",
+        consentToContact: true,
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("Lead submission rejects missing consent", async () => {
+    await expect(
+      t.mutation(api.schoolNetwork.submitLead, {
+        name: "No Consent",
+        role: "student",
+        schoolName: "X",
+        city: "Y",
+        country: "Y",
+        email: "valid@test.com",
+        consentToContact: false,
+      }),
+    ).rejects.toThrow();
+  });
+});
+
+describe("School Network — school admin authorization", () => {
+  it("Platform admin sees all schools in authorized list", async () => {
+    // adminAUserId has platform_admin role — sees all schools
+    const schools = await asUser(f.adminAUserId, "adminA@schoola.com")
+      .query(api.schoolNetwork.myAuthorizedSchools, {});
+    expect(schools.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("School admin without platform_admin role sees only their own school", async () => {
+    // adminBUserId has onboardingRole=school_admin but NOT platform_admin
+    const schools = await asUser(f.adminBUserId, "adminB@schoolb.com")
+      .query(api.schoolNetwork.myAuthorizedSchools, {});
+    const ids = schools.map((s: any) => s._id);
+    expect(ids).toContain(f.schoolBId);
+    // Must NOT contain School A
+    expect(ids).not.toContain(f.schoolAId);
+  });
+
+  it("Student gets empty authorized schools list", async () => {
+    const schools = await asUser(f.studentA1UserId, "studentA1@schoola.com")
+      .query(api.schoolNetwork.myAuthorizedSchools, {});
+    // Student should not appear as admin of any school
+    expect(schools).toEqual([]);
   });
 });
