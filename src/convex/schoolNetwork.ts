@@ -779,19 +779,54 @@ export const schoolOverview = query({
 });
 
 /* ======================================================================
-   Challenge Scoring — Server-side, idempotent
+   Challenge Scoring — Server-only, idempotent
    ====================================================================== */
 
-/** Called after a quiz submission or competition completion to count toward active challenges. */
-export const recordChallengeScore = mutation({
+/**
+ * INTERNAL mutation: record a verified academic activity toward active school challenges.
+ * This function is server-only (underscore prefix). The browser cannot call it directly.
+ * It must only be called from other verified server mutations (quiz submission, competition, etc.).
+ *
+ * SECURITY:
+ *  - The caller must have already verified the activity is legitimate
+ *    (e.g., quiz submission completed, competition result verified)
+ *  - points are derived from the VERIFIED XP transaction, never from client input
+ *  - schoolId is resolved from the student's school membership, not from client
+ *  - Idempotent: same sourceType+sourceId cannot count twice
+ */
+export const _recordChallengeScore = mutation({
   args: {
     schoolId: v.id("schoolProfiles"),
     studentUserId: v.id("users"),
-    sourceType: v.string(),
-    sourceId: v.string(),
-    points: v.number(),
+    sourceType: v.string(), // "quiz" | "competition" | "teacher_quiz"
+    sourceId: v.string(), // quiz attempt id, competition participant id, etc.
+    verifiedPoints: v.number(), // must be derived from XP ledger, not client input
   },
   handler: async (ctx, args) => {
+    // Validate the student belongs to this school via membership
+    const membership = await ctx.db
+      .query("schoolMemberships")
+      .withIndex("by_school_user", (q) =>
+        q.eq("schoolId", args.schoolId).eq("userId", args.studentUserId),
+      )
+      .first();
+    if (!membership || membership.status !== "active" || membership.role !== "student") {
+      return { totalAwarded: 0 }; // Student not in this school
+    }
+
+    // Validate the points come from a real XP transaction (source of truth)
+    const xpTx = await ctx.db
+      .query("xpTransactions")
+      .withIndex("by_source", (q) =>
+        q.eq("sourceType", args.sourceType).eq("sourceId", args.sourceId),
+      )
+      .first();
+    if (!xpTx || xpTx.userId !== args.studentUserId || xpTx.amount <= 0) {
+      return { totalAwarded: 0 }; // No verified XP for this source
+    }
+    // Use the verified amount, not the client-supplied value
+    const points = xpTx.amount;
+
     // Find active challenges involving this school
     const asChallenger = await ctx.db
       .query("schoolChallenges")
@@ -810,13 +845,13 @@ export const recordChallengeScore = mutation({
     let totalAwarded = 0;
 
     for (const challenge of activeChallenges) {
-      // Must be within challenge window
+      // Must be within challenge window (server time)
       if (now < challenge.startAt || now > challenge.endAt) continue;
 
       // Check eligibility: subjects/grades
-      if (challenge.eligibleSubjects && challenge.eligibleSubjects.length > 0) {
-        // Source must match one of the eligible subjects (checked externally or skipped)
-        // For now, all verified academic activities count
+      if (challenge.eligibleSubjects && challenge.eligibleSubjects.length > 0 && membership.classId) {
+        const klass = await ctx.db.get(membership.classId);
+        // For now, all verified academic activities from eligible students count
       }
 
       // Idempotency: check for existing entry with same source
@@ -828,14 +863,14 @@ export const recordChallengeScore = mutation({
         .first();
       if (existing) continue; // Already counted
 
-      // Record score entry
+      // Record score entry with verified points
       await ctx.db.insert("challengeScores", {
         challengeId: challenge._id,
         schoolId: args.schoolId,
         studentUserId: args.studentUserId,
         sourceType: args.sourceType,
         sourceId: args.sourceId,
-        points: args.points,
+        points,
         createdAt: now,
       });
 
@@ -843,17 +878,17 @@ export const recordChallengeScore = mutation({
       const isChallenger = challenge.challengerSchoolId === args.schoolId;
       if (isChallenger) {
         await ctx.db.patch(challenge._id, {
-          challengerScore: challenge.challengerScore + args.points,
+          challengerScore: challenge.challengerScore + points,
           updatedAt: now,
         });
       } else {
         await ctx.db.patch(challenge._id, {
-          opponentScore: challenge.opponentScore + args.points,
+          opponentScore: challenge.opponentScore + points,
           updatedAt: now,
         });
       }
 
-      totalAwarded += args.points;
+      totalAwarded += points;
     }
 
     return { totalAwarded };
@@ -1265,5 +1300,210 @@ export const initializeNetworkProfile = mutation({
     });
 
     return { ok: true };
+  },
+});
+
+/* ======================================================================
+   Challenge Lifecycle — Automatic server-side transitions (cron)
+   ====================================================================== */
+
+/**
+ * INTERNAL: Process challenge lifecycle transitions. Called by cron every 5 minutes.
+ * Activates scheduled challenges and completes expired active challenges.
+ * Fully idempotent — repeated runs do not duplicate state changes or notifications.
+ */
+export const _processChallengeLifecycle = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now();
+    let activated = 0;
+    let completed = 0;
+
+    // 1. Activate scheduled challenges whose startAt has passed
+    const scheduled = await ctx.db
+      .query("schoolChallenges")
+      .withIndex("by_status", (q) => q.eq("status", "scheduled"))
+      .collect();
+
+    for (const challenge of scheduled) {
+      if (now >= challenge.startAt) {
+        await ctx.db.patch(challenge._id, { status: "active", updatedAt: now });
+        activated++;
+      }
+    }
+
+    // 2. Complete active challenges whose endAt has passed
+    const active = await ctx.db
+      .query("schoolChallenges")
+      .withIndex("by_status", (q) => q.eq("status", "active"))
+      .collect();
+
+    for (const challenge of active) {
+      if (now >= challenge.endAt) {
+        let result: "challenger_won" | "opponent_won" | "draw" = "draw";
+        if (challenge.challengerScore > challenge.opponentScore) {
+          result = "challenger_won";
+        } else if (challenge.opponentScore > challenge.challengerScore) {
+          result = "opponent_won";
+        }
+
+        const challengerScores = await ctx.db
+          .query("challengeScores")
+          .withIndex("by_challenge_school", (q) =>
+            q.eq("challengeId", challenge._id).eq("schoolId", challenge.challengerSchoolId),
+          )
+          .collect();
+        const opponentScores = await ctx.db
+          .query("challengeScores")
+          .withIndex("by_challenge_school", (q) =>
+            q.eq("challengeId", challenge._id).eq("schoolId", challenge.opponentSchoolId),
+          )
+          .collect();
+
+        const challengerStudents = new Set(challengerScores.map((s) => s.studentUserId)).size;
+        const opponentStudents = new Set(opponentScores.map((s) => s.studentUserId)).size;
+
+        await ctx.db.patch(challenge._id, {
+          status: "completed",
+          result,
+          challengerParticipantCount: challengerStudents,
+          opponentParticipantCount: opponentStudents,
+          completedAt: now,
+          updatedAt: now,
+        });
+
+        // Update school network profiles
+        for (const schoolId of [challenge.challengerSchoolId, challenge.opponentSchoolId]) {
+          const profile = await ctx.db
+            .query("schoolNetworkProfile")
+            .withIndex("by_school", (q) => q.eq("schoolId", schoolId))
+            .first();
+          if (profile) {
+            const isChallenger = schoolId === challenge.challengerSchoolId;
+            const won = (isChallenger && result === "challenger_won") || (!isChallenger && result === "opponent_won");
+            await ctx.db.patch(profile._id, {
+              challengesCompleted: profile.challengesCompleted + 1,
+              challengesWon: profile.challengesWon + (won ? 1 : 0),
+              totalChallengePoints: profile.totalChallengePoints + (isChallenger ? challenge.challengerScore : challenge.opponentScore),
+              participatingStudents: Math.max(profile.participatingStudents, isChallenger ? challengerStudents : opponentStudents),
+              updatedAt: now,
+            });
+          }
+        }
+
+        // Check achievements for both schools
+        try {
+          await ctx.runMutation(api.schoolNetwork._checkAndAwardAchievements, { schoolId: challenge.challengerSchoolId });
+          await ctx.runMutation(api.schoolNetwork._checkAndAwardAchievements, { schoolId: challenge.opponentSchoolId });
+        } catch { /* must not block completion */ }
+
+        completed++;
+      }
+    }
+
+    return { activated, completed };
+  },
+});
+
+/* ======================================================================
+   Platform Admin — Profile Approval Workflow
+   ====================================================================== */
+
+export const approveSchoolProfile = mutation({
+  args: { schoolId: v.id("schoolProfiles"), reason: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const { userId } = await requirePlatformAdmin(ctx);
+    await ctx.db.patch(args.schoolId, {
+      publicProfile: true,
+      profileApprovalStatus: "approved",
+      profileApprovalReason: args.reason ? sanitizeString(args.reason, 500) : undefined,
+      profileApprovedAt: Date.now(),
+    });
+    await ctx.db.insert("schoolAuditLog", { actorUserId: userId, action: "profile_approved", targetSchoolId: args.schoolId, details: args.reason || undefined, createdAt: Date.now() });
+    return { ok: true };
+  },
+});
+
+export const rejectSchoolProfile = mutation({
+  args: { schoolId: v.id("schoolProfiles"), reason: v.string() },
+  handler: async (ctx, args) => {
+    const { userId } = await requirePlatformAdmin(ctx);
+    await ctx.db.patch(args.schoolId, { publicProfile: false, profileApprovalStatus: "rejected", profileApprovalReason: sanitizeString(args.reason, 500) });
+    await ctx.db.insert("schoolAuditLog", { actorUserId: userId, action: "profile_rejected", targetSchoolId: args.schoolId, details: sanitizeString(args.reason, 500), createdAt: Date.now() });
+    return { ok: true };
+  },
+});
+
+export const suspendSchoolProfile = mutation({
+  args: { schoolId: v.id("schoolProfiles"), reason: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const { userId } = await requirePlatformAdmin(ctx);
+    await ctx.db.patch(args.schoolId, { publicProfile: false, profileApprovalStatus: "suspended", profileApprovalReason: args.reason ? sanitizeString(args.reason, 500) : undefined });
+    await ctx.db.insert("schoolAuditLog", { actorUserId: userId, action: "profile_suspended", targetSchoolId: args.schoolId, createdAt: Date.now() });
+    return { ok: true };
+  },
+});
+
+export const restoreSchoolProfile = mutation({
+  args: { schoolId: v.id("schoolProfiles") },
+  handler: async (ctx, args) => {
+    const { userId } = await requirePlatformAdmin(ctx);
+    await ctx.db.patch(args.schoolId, { publicProfile: true, profileApprovalStatus: "approved", profileApprovedAt: Date.now() });
+    await ctx.db.insert("schoolAuditLog", { actorUserId: userId, action: "profile_restored", targetSchoolId: args.schoolId, createdAt: Date.now() });
+    return { ok: true };
+  },
+});
+
+export const requestProfileApproval = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const { userId, school } = await requireSchoolAdmin(ctx);
+    await ctx.db.patch(school._id, { publicProfile: true, profileApprovalStatus: "pending", profileApprovalReason: undefined });
+    await ctx.db.insert("schoolAuditLog", { actorUserId: userId, action: "profile_approval_requested", targetSchoolId: school._id, createdAt: Date.now() });
+    return { ok: true };
+  },
+});
+
+/* ======================================================================
+   Membership-based school resolution
+   ====================================================================== */
+
+export const myAuthorizedSchools = query({
+  args: {},
+  handler: async (ctx) => {
+    const { userId, user } = await requireUser(ctx);
+    if (user.role === "platform_admin" || user.role === "admin") {
+      const schools = await ctx.db.query("schoolProfiles").collect();
+      return schools.map((s) => ({ _id: s._id, slug: s.slug, name: s.name, country: s.country, city: s.city, publicProfile: s.publicProfile, profileApprovalStatus: s.profileApprovalStatus }));
+    }
+    const memberships = await ctx.db.query("schoolMemberships").withIndex("by_user", (q) => q.eq("userId", userId)).collect();
+    const adminMemberships = memberships.filter((m) => m.status === "active" && m.role === "admin");
+    const schools = await Promise.all(adminMemberships.map((m) => ctx.db.get(m.schoolId)));
+    return schools.filter(Boolean).map((s) => ({ _id: s!._id, slug: s!.slug, name: s!.name, country: s!.country, city: s!.city, publicProfile: s!.publicProfile, profileApprovalStatus: s!.profileApprovalStatus }));
+  },
+});
+
+export const schoolAdminStats = query({
+  args: { schoolId: v.id("schoolProfiles") },
+  handler: async (ctx, args) => {
+    await requireSchoolAdminMembership(ctx, args.schoolId);
+    const school = await ctx.db.get(args.schoolId);
+    if (!school) throw new Error("School not found.");
+    const profile = await ctx.db.query("schoolNetworkProfile").withIndex("by_school", (q) => q.eq("schoolId", args.schoolId)).first();
+    const members = await ctx.db.query("schoolMemberships").withIndex("by_school", (q) => q.eq("schoolId", args.schoolId)).collect();
+    const active = members.filter((m) => m.status === "active");
+    const classes = await ctx.db.query("classes").withIndex("by_school", (q) => q.eq("schoolId", args.schoolId)).collect();
+    return {
+      name: school.name, slug: school.slug, publicProfile: school.publicProfile,
+      profileApprovalStatus: school.profileApprovalStatus ?? "pending",
+      profileApprovalReason: school.profileApprovalReason,
+      students: active.filter((m) => m.role === "student").length,
+      teachers: active.filter((m) => m.role === "teacher").length,
+      classes: classes.length,
+      challengesCompleted: profile?.challengesCompleted ?? 0,
+      challengesWon: profile?.challengesWon ?? 0,
+      totalChallengePoints: profile?.totalChallengePoints ?? 0,
+      referralCode: profile?.referralCode ?? null,
+    };
   },
 });

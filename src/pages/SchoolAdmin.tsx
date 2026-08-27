@@ -42,22 +42,21 @@ export default function SchoolAdmin() {
   const { user } = useAuth();
   const [tab, setTab] = useState("overview");
 
-  // List all schools (platform admins see all; school admins see via their membership)
-  const schools = useQuery(
-    api.schoolNetwork.adminListSchools,
-    user?.role === "platform_admin" || user?.role === "admin"
-      ? {}
-      : "skip",
-  );
+  // Resolve schools via membership — no "first school" fallback
+  const authorizedSchools = useQuery(api.schoolNetwork.myAuthorizedSchools);
+  const [selectedSchoolId, setSelectedSchoolId] = useState<string | null>(null);
 
-  // School admins find their school via the adminListSchools query
-  // which checks membership internally
   const mySchool = useMemo(() => {
-    if (!schools) return null;
-    return schools[0] ?? null;
-  }, [schools]);
+    if (!authorizedSchools || authorizedSchools.length === 0) return null;
+    // If a school is selected, use it; otherwise auto-select if only one
+    if (selectedSchoolId) {
+      return authorizedSchools.find((s) => s._id === selectedSchoolId) ?? null;
+    }
+    if (authorizedSchools.length === 1) return authorizedSchools[0];
+    return null; // Multiple schools — show picker
+  }, [authorizedSchools, selectedSchoolId]);
 
-  const schoolId = mySchool?._id;
+  const schoolId = mySchool?._id as any;
 
   const overview = useQuery(
     api.schoolNetwork.schoolOverview,
@@ -94,9 +93,58 @@ export default function SchoolAdmin() {
     );
   }
 
+  // Show school picker if multiple schools and none selected
+  if (authorizedSchools && authorizedSchools.length > 1 && !mySchool) {
+    return (
+      <PageShell>
+        <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8">
+          <div className="text-center">
+            <h1 className="text-2xl font-bold tracking-tight">Select a School</h1>
+            <p className="mt-2 text-sm text-muted-foreground">You manage multiple schools. Choose one to continue.</p>
+            <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 max-w-3xl mx-auto">
+              {authorizedSchools.map((school) => (
+                <button
+                  key={school._id}
+                  type="button"
+                  onClick={() => setSelectedSchoolId(school._id)}
+                  className="rounded-2xl border border-border/80 bg-card p-6 text-left transition-all hover:border-foreground/20 cursor-pointer"
+                >
+                  <p className="font-semibold">{school.name}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{school.city ? `${school.city}, ` : ""}{school.country}</p>
+                  {school.profileApprovalStatus && (
+                    <span className={`mt-2 inline-block rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                      school.profileApprovalStatus === "approved" ? "bg-emerald-500/10 text-emerald-600" :
+                      school.profileApprovalStatus === "pending" ? "bg-amber-500/10 text-amber-600" :
+                      "bg-red-500/10 text-red-600"
+                    }`}>{school.profileApprovalStatus}</span>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </PageShell>
+    );
+  }
+
   return (
     <PageShell>
       <div className="mx-auto max-w-6xl px-5 py-8 sm:px-8">
+        {/* School selector for multi-school admins */}
+        {authorizedSchools && authorizedSchools.length > 1 && (
+          <div className="mb-6 flex items-center gap-3">
+            <label className="text-sm text-muted-foreground">School:</label>
+            <select
+              value={selectedSchoolId ?? ""}
+              onChange={(e) => setSelectedSchoolId(e.target.value)}
+              className="rounded-lg border border-border bg-card px-3 py-1.5 text-sm"
+            >
+              {authorizedSchools.map((s) => (
+                <option key={s._id} value={s._id}>{s.name}</option>
+              ))}
+            </select>
+          </div>
+        )}
         {/* Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -109,7 +157,7 @@ export default function SchoolAdmin() {
           </div>
           {mySchool && (
             <div className="flex items-center gap-2">
-              {mySchool.hasNetworkProfile && (
+              {mySchool.profileApprovalStatus && (
                 <a
                   href={`/schools/${mySchool.slug}`}
                   target="_blank"

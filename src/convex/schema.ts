@@ -271,6 +271,15 @@ const schema = defineSchema(
       publicProfile: v.boolean(), // whether the profile is publicly visible
       publicBlurb: v.optional(v.string()),
       createdAt: v.number(),
+      // --- School Network profile approval ---
+      profileApprovalStatus: v.optional(v.union(
+        v.literal("pending"), // school enabled public but Zorbi hasn't approved
+        v.literal("approved"), // Zorbi approved the public profile
+        v.literal("rejected"), // Zorbi rejected the profile
+        v.literal("suspended"), // Zorbi suspended the profile
+      )),
+      profileApprovalReason: v.optional(v.string()),
+      profileApprovedAt: v.optional(v.number()),
     })
       .index("by_slug", ["slug"])
       .index("by_admin", ["adminUserId"]),
@@ -726,6 +735,25 @@ const schema = defineSchema(
     // =====================================================================
     // School Network — Challenges, Achievements, Referrals, Leads
     // =====================================================================
+
+    // Notification delivery records — persistent, idempotent tracking.
+    schoolNotificationDelivery: defineTable({
+      eventType: v.string(), // "challenge_invitation" | "challenge_accepted" | etc.
+      recipientEmail: v.string(),
+      idempotencyKey: v.string(), // unique per event+recipient
+      status: v.union(
+        v.literal("pending"),
+        v.literal("sent"),
+        v.literal("failed"),
+      ),
+      providerMessageId: v.optional(v.string()),
+      attempts: v.number(),
+      lastError: v.optional(v.string()),
+      createdAt: v.number(),
+      sentAt: v.optional(v.number()),
+    })
+      .index("by_idempotency", ["idempotencyKey"])
+      .index("by_recipient", ["recipientEmail"]),
 
     // Extended public profile fields on schoolProfiles. Safe to read
     // publicly; sensitive fields stay server-only.
