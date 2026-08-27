@@ -722,6 +722,148 @@ const schema = defineSchema(
       .index("by_slug", ["slug"])
       .index("by_published", ["published"])
       .index("by_updated", ["updatedAt"]),
+
+    // =====================================================================
+    // School Network — Challenges, Achievements, Referrals, Leads
+    // =====================================================================
+
+    // Extended public profile fields on schoolProfiles. Safe to read
+    // publicly; sensitive fields stay server-only.
+    // (schoolProfiles already has: slug, name, country, city, board, type,
+    //  adminUserId, publicProfile, publicBlurb, createdAt)
+    // Additional fields added inline:
+    schoolNetworkProfile: defineTable({
+      schoolId: v.id("schoolProfiles"),
+      description: v.optional(v.string()),
+      logoUrl: v.optional(v.string()),
+      website: v.optional(v.string()),
+      memberSince: v.number(),
+      challengesCompleted: v.number(),
+      challengesWon: v.number(),
+      totalChallengePoints: v.number(),
+      participatingStudents: v.number(),
+      showActiveChallenges: v.boolean(),
+      referralCode: v.string(),
+      createdAt: v.number(),
+      updatedAt: v.number(),
+    })
+      .index("by_school", ["schoolId"])
+      .index("by_referral", ["referralCode"]),
+
+    // School challenges — one school challenges another.
+    schoolChallenges: defineTable({
+      challengerSchoolId: v.id("schoolProfiles"),
+      opponentSchoolId: v.id("schoolProfiles"),
+      title: v.string(),
+      description: v.optional(v.string()),
+      startAt: v.number(),
+      endAt: v.number(),
+      eligibleSubjects: v.optional(v.array(v.string())),
+      eligibleGrades: v.optional(v.array(v.string())),
+      visibility: v.union(v.literal("public"), v.literal("private")),
+      scoringMode: v.union(v.literal("verified_xp")),
+      participationLimit: v.optional(v.number()),
+      status: v.union(
+        v.literal("draft"),
+        v.literal("sent"),
+        v.literal("accepted"),
+        v.literal("declined"),
+        v.literal("scheduled"),
+        v.literal("active"),
+        v.literal("completed"),
+        v.literal("cancelled"),
+      ),
+      result: v.optional(v.union(
+        v.literal("challenger_won"),
+        v.literal("opponent_won"),
+        v.literal("draw"),
+      )),
+      challengerScore: v.number(),
+      opponentScore: v.number(),
+      challengerParticipantCount: v.number(),
+      opponentParticipantCount: v.number(),
+      createdBy: v.id("users"),
+      acceptedBy: v.optional(v.id("users")),
+      completedAt: v.optional(v.number()),
+      createdAt: v.number(),
+      updatedAt: v.number(),
+    })
+      .index("by_challenger", ["challengerSchoolId"])
+      .index("by_opponent", ["opponentSchoolId"])
+      .index("by_status", ["status"])
+      .index("by_start", ["startAt"]),
+
+    // Challenge score ledger — one entry per verified XP contribution.
+    challengeScores: defineTable({
+      challengeId: v.id("schoolChallenges"),
+      schoolId: v.id("schoolProfiles"),
+      studentUserId: v.id("users"),
+      sourceType: v.string(), // "quiz" | "competition" | "teacher_quiz"
+      sourceId: v.string(), // quiz attempt id, competition id, etc.
+      points: v.number(),
+      createdAt: v.number(),
+    })
+      .index("by_challenge", ["challengeId"])
+      .index("by_challenge_school", ["challengeId", "schoolId"])
+      .index("by_source", ["sourceType", "sourceId"]),
+
+    // School achievements — server-awarded, idempotent.
+    schoolAchievements: defineTable({
+      schoolId: v.id("schoolProfiles"),
+      key: v.string(), // e.g. "first_challenge_won", "cross_border"
+      label: v.string(),
+      description: v.optional(v.string()),
+      earnedAt: v.number(),
+    })
+      .index("by_school", ["schoolId"])
+      .index("by_school_key", ["schoolId", "key"]),
+
+    // School referral events — track visits, applications, qualifications.
+    schoolReferralEvents: defineTable({
+      referralCode: v.string(),
+      kind: v.union(
+        v.literal("visit"),
+        v.literal("application"),
+        v.literal("qualified"),
+      ),
+      referredSchoolId: v.optional(v.id("schoolProfiles")),
+      applicantEmail: v.optional(v.string()),
+      createdAt: v.number(),
+    })
+      .index("by_referral", ["referralCode"])
+      .index("by_school", ["referredSchoolId"]),
+
+    // "Bring Zorbi to My School" leads — public interest form.
+    zorbiLeads: defineTable({
+      name: v.string(),
+      role: v.string(),
+      schoolName: v.string(),
+      city: v.string(),
+      country: v.string(),
+      email: v.string(),
+      message: v.optional(v.string()),
+      consentToContact: v.boolean(),
+      status: v.union(
+        v.literal("new"),
+        v.literal("reviewed"),
+        v.literal("contacted"),
+        v.literal("converted"),
+      ),
+      createdAt: v.number(),
+    })
+      .index("by_status", ["status"])
+      .index("by_email", ["email"]),
+
+    // Audit trail for sensitive school-network actions.
+    schoolAuditLog: defineTable({
+      actorUserId: v.id("users"),
+      action: v.string(), // e.g. "challenge_sent", "profile_updated"
+      targetSchoolId: v.optional(v.id("schoolProfiles")),
+      details: v.optional(v.string()),
+      createdAt: v.number(),
+    })
+      .index("by_actor", ["actorUserId"])
+      .index("by_target", ["targetSchoolId"]),
   },
   {
     schemaValidation: false,

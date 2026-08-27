@@ -2,39 +2,42 @@ import { motion } from "framer-motion";
 import {
   ArrowRight,
   Award,
-  Bell,
   Building2,
   CalendarDays,
-  Flame,
-  GraduationCap,
+  ExternalLink,
+  Globe,
   MapPin,
-  Medal,
-  Megaphone,
-  Sparkles,
+  Shield,
+  Share2,
   Trophy,
   Users,
-  Zap,
 } from "lucide-react";
 import { Link, useParams } from "react-router";
+import { useQuery, useMutation } from "convex/react";
+import { api } from "../convex/_generated/api";
 import { PageShell } from "@/components/PageShell";
 import { SchoolMonogram } from "@/components/SchoolMonogram";
 import { Button } from "@/components/ui/button";
 import { WaitlistButton } from "@/components/WaitlistButton";
-import { SCHOOLS } from "@/lib/data";
-import { fadeUp, staggerContainer } from "@/lib/motion";
-
-const statusStyles: Record<string, string> = {
-  Live: "bg-emerald-500/10 text-emerald-600",
-  Upcoming: "bg-[#7ea2ff]/10 text-[#5b7fd4]",
-  Finished: "bg-muted text-muted-foreground",
-};
+import { toast } from "sonner";
 
 export default function SchoolProfile() {
   const { slug } = useParams<{ slug: string }>();
-  const schoolIndex = SCHOOLS.findIndex((school) => school.slug === slug);
-  const school = schoolIndex >= 0 ? SCHOOLS[schoolIndex] : undefined;
+  const profile = useQuery(api.schoolNetwork.getPublicSchoolProfile, {
+    slug: slug ?? "",
+  });
 
-  if (!school) {
+  if (profile === undefined) {
+    return (
+      <PageShell>
+        <div className="mx-auto flex max-w-6xl flex-col items-center px-5 py-32 text-center sm:px-8">
+          <div className="size-8 animate-spin rounded-full border-2 border-muted border-t-foreground" />
+        </div>
+      </PageShell>
+    );
+  }
+
+  if (!profile) {
     return (
       <PageShell>
         <div className="mx-auto flex max-w-6xl flex-col items-center px-5 py-32 text-center sm:px-8">
@@ -43,8 +46,8 @@ export default function SchoolProfile() {
             School not found
           </h1>
           <p className="mt-3 max-w-md text-sm leading-6 text-muted-foreground">
-            This school profile doesn't exist or has been removed. Browse the
-            directory to find schools learning with Zorbi.
+            This school profile doesn't exist, hasn't been verified, or isn't
+            publicly visible yet.
           </p>
           <Link to="/schools" className="mt-8">
             <Button className="cursor-pointer px-7">
@@ -57,57 +60,77 @@ export default function SchoolProfile() {
     );
   }
 
+  const handleShare = async () => {
+    const url = `https://zorbi.site/schools/${profile.slug}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: profile.name, url });
+      } catch {
+        // User cancelled
+      }
+    } else {
+      await navigator.clipboard.writeText(url);
+      toast.success("Link copied to clipboard");
+    }
+  };
+
   const stats = [
-    { icon: Users, label: "Students", value: school.students.toLocaleString() },
-    { icon: GraduationCap, label: "Teachers", value: school.teachers.toLocaleString() },
-    { icon: Zap, label: "Total XP", value: school.xp.toLocaleString() },
-    { icon: Flame, label: "Avg. streak", value: `${school.avgStreak} days` },
+    { label: "Challenge Points", value: profile.totalChallengePoints.toLocaleString() },
+    { label: "Challenges Won", value: profile.challengesWon.toString() },
+    { label: "Challenges Completed", value: profile.challengesCompleted.toString() },
+    { label: "Students", value: profile.participatingStudents.toString() },
   ];
 
   return (
     <PageShell>
-      {/* Cover */}
+      {/* Header */}
       <section className="relative">
         <div
           aria-hidden
-          className="h-44 w-full sm:h-56"
-          style={{
-            background: `linear-gradient(120deg, ${school.gallery[0]}, ${school.gallery[3]})`,
-          }}
+          className="h-44 w-full bg-gradient-to-r from-[#6c3aef]/5 to-[#6c3aef]/10 sm:h-56"
         />
         <div className="mx-auto max-w-6xl px-5 sm:px-8">
           <div className="relative -mt-12 flex flex-col gap-5 sm:-mt-14 sm:flex-row sm:items-end sm:justify-between">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
               <SchoolMonogram
-                name={school.name}
-                index={schoolIndex}
+                name={profile.name}
+                index={0}
                 className="size-24 rounded-2xl border-4 border-background text-2xl shadow-lg"
               />
               <div className="pb-1">
-                <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-                  {school.name}
-                </h1>
+                <div className="flex items-center gap-2">
+                  <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+                    {profile.name}
+                  </h1>
+                  <Shield className="size-5 text-[#6c3aef]" />
+                </div>
                 <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
                   <span className="flex items-center gap-1.5">
                     <MapPin className="size-3.5" />
-                    {school.city}, {school.country}
+                    {profile.city ? `${profile.city}, ` : ""}
+                    {profile.country}
                   </span>
-                  <span>{school.board}</span>
-                  <span>{school.type} school</span>
-                  <span>Joined {school.joinedYear}</span>
+                  {profile.board && <span>{profile.board}</span>}
+                  {profile.type && <span>{profile.type}</span>}
+                  <span className="flex items-center gap-1.5">
+                    <CalendarDays className="size-3.5" />
+                    Member since {new Date(profile.memberSince).getFullYear()}
+                  </span>
                 </p>
               </div>
             </div>
             <div className="flex gap-2 pb-1">
+              <Button
+                variant="outline"
+                className="cursor-pointer px-5"
+                onClick={handleShare}
+              >
+                <Share2 className="mr-1.5 size-3.5" />
+                Share
+              </Button>
               <Link to="/contact">
-                <Button variant="outline" className="cursor-pointer px-5">
-                  Connect with school
-                </Button>
-              </Link>
-              <Link to="/leaderboards">
                 <Button className="cursor-pointer px-5">
-                  View leaderboard
-                  <ArrowRight className="ml-2 size-4" />
+                  Challenge this school
                 </Button>
               </Link>
             </div>
@@ -115,257 +138,166 @@ export default function SchoolProfile() {
         </div>
       </section>
 
-      {/* Stats + ranks */}
       <section className="mx-auto max-w-6xl px-5 py-14 sm:px-8">
-        <motion.div
-          variants={staggerContainer}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: "-60px" }}
-          className="grid gap-5 lg:grid-cols-[1fr_auto]"
-        >
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {stats.map((stat) => (
-              <motion.div
-                key={stat.label}
-                variants={fadeUp}
-                className="rounded-2xl border border-border/80 bg-card p-6"
-              >
-                <stat.icon className="size-5 text-muted-foreground" />
-                <p className="mt-4 text-2xl font-bold tracking-tight">
-                  {stat.value}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {stat.label}
-                </p>
-              </motion.div>
-            ))}
-          </div>
-
-          <motion.div
-            variants={fadeUp}
-            className="grid grid-cols-2 gap-4"
-          >
-            <div className="rounded-2xl border border-border/80 bg-card p-6 text-center">
-              <Trophy className="mx-auto size-5 text-[#c9a227]" />
-              <p className="mt-3 text-2xl font-bold tracking-tight">
-                #{school.nationalRank}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                National rank
-              </p>
+        {/* Stats */}
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {stats.map((stat) => (
+            <div
+              key={stat.label}
+              className="rounded-2xl border border-border/80 bg-card p-6"
+            >
+              <p className="text-2xl font-bold tracking-tight">{stat.value}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{stat.label}</p>
             </div>
-            <div className="rounded-2xl border border-border/80 bg-card p-6 text-center">
-              <Medal className="mx-auto size-5 text-[#9aa5b5]" />
-              <p className="mt-3 text-2xl font-bold tracking-tight">
-                #{school.cityRank}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {school.city} rank
-              </p>
-            </div>
-          </motion.div>
-        </motion.div>
+          ))}
+        </div>
 
         <div className="mt-10 grid gap-6 lg:grid-cols-3">
           {/* Achievements */}
-          <motion.div
-            variants={staggerContainer}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, margin: "-60px" }}
-            className="rounded-2xl border border-border/80 bg-card p-7"
-          >
-            <motion.h2 variants={fadeUp} className="flex items-center gap-2 text-base font-semibold tracking-tight">
-              <Award className="size-4 text-[#7ea2ff]" />
+          <div className="rounded-2xl border border-border/80 bg-card p-7">
+            <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight">
+              <Award className="size-4 text-[#6c3aef]" />
               Achievements
-            </motion.h2>
-            <ul className="mt-5 space-y-3">
-              {school.achievements.map((achievement) => (
-                <motion.li
-                  key={achievement}
-                  variants={fadeUp}
-                  className="flex items-start gap-3 rounded-xl border border-border/70 bg-muted/30 px-4 py-3 text-sm"
-                >
-                  <Sparkles className="mt-0.5 size-4 shrink-0 text-[#7ea2ff]" />
-                  {achievement}
-                </motion.li>
-              ))}
-            </ul>
-          </motion.div>
-
-          {/* Competitions + announcements */}
-          <motion.div
-            variants={staggerContainer}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, margin: "-60px" }}
-            className="flex flex-col gap-6"
-          >
-            <motion.div
-              variants={fadeUp}
-              className="rounded-2xl border border-border/80 bg-card p-7"
-            >
-              <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight">
-                <CalendarDays className="size-4 text-[#7ea2ff]" />
-                Competitions
-              </h2>
+            </h2>
+            {profile.achievements.length > 0 ? (
               <ul className="mt-5 space-y-3">
-                {school.competitions.map((competition) => (
+                {profile.achievements.map((achievement) => (
                   <li
-                    key={competition.name}
-                    className="flex items-center justify-between gap-3 text-sm"
+                    key={achievement.label}
+                    className="flex items-start gap-3 rounded-xl border border-border/70 bg-muted/30 px-4 py-3 text-sm"
                   >
-                    <span className="font-medium">{competition.name}</span>
+                    <Award className="mt-0.5 size-4 shrink-0 text-[#6c3aef]" />
+                    <div>
+                      <span className="font-medium">{achievement.label}</span>
+                      {achievement.description && (
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {achievement.description}
+                        </p>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-5 text-sm text-muted-foreground">
+                No achievements yet.
+              </p>
+            )}
+          </div>
+
+          {/* Recent Results */}
+          <div className="rounded-2xl border border-border/80 bg-card p-7 lg:col-span-2">
+            <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight">
+              <Trophy className="size-4 text-[#6c3aef]" />
+              Recent Challenge Results
+            </h2>
+            {profile.recentResults.length > 0 ? (
+              <ul className="mt-5 space-y-3">
+                {profile.recentResults.map((result) => (
+                  <li
+                    key={result._id}
+                    className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/30 px-4 py-3"
+                  >
+                    <div>
+                      <p className="text-sm font-medium">{result.title}</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {result.completedAt
+                          ? new Date(result.completedAt).toLocaleDateString()
+                          : "Recently"}
+                      </p>
+                    </div>
                     <span
-                      className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium ${
-                        statusStyles[competition.status]
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${
+                        result.result === "draw"
+                          ? "bg-muted text-muted-foreground"
+                          : "bg-[#6c3aef]/10 text-[#6c3aef]"
                       }`}
                     >
-                      {competition.status}
+                      {result.result === "challenger_won" || result.result === "opponent_won"
+                        ? "Completed"
+                        : result.result === "draw"
+                          ? "Draw"
+                          : "Completed"}
                     </span>
                   </li>
                 ))}
               </ul>
-              <Link
-                to="/competitions"
-                className="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-foreground"
-              >
-                All competitions
-                <ArrowRight className="size-3.5 transition-transform duration-300 group-hover:translate-x-0.5" />
-              </Link>
-            </motion.div>
-
-            <motion.div
-              variants={fadeUp}
-              className="rounded-2xl border border-border/80 bg-card p-7"
-            >
-              <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight">
-                <Megaphone className="size-4 text-[#7ea2ff]" />
-                Announcements
-              </h2>
-              <ul className="mt-5 space-y-3">
-                {school.announcements.map((announcement) => (
-                  <li
-                    key={announcement}
-                    className="flex items-start gap-3 text-sm leading-6 text-muted-foreground"
-                  >
-                    <Bell className="mt-1 size-3.5 shrink-0" />
-                    {announcement}
-                  </li>
-                ))}
-              </ul>
-            </motion.div>
-          </motion.div>
-
-          {/* Featured students */}
-          <motion.div
-            variants={staggerContainer}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, margin: "-60px" }}
-            className="rounded-2xl border border-border/80 bg-card p-7"
-          >
-            <motion.h2 variants={fadeUp} className="text-base font-semibold tracking-tight">
-              Featured students
-            </motion.h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              The school's top contributors this month
-            </p>
-            <ul className="mt-5 space-y-3">
-              {school.featuredStudents.map((student) => (
-                <motion.li
-                  key={student.name}
-                  variants={fadeUp}
-                  className="flex items-center gap-3 rounded-xl border border-border/70 bg-muted/30 px-4 py-3"
-                >
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#e3eaf7] to-[#c9d8f0] text-[11px] font-bold">
-                    {student.name
-                      .split(" ")
-                      .map((part) => part[0])
-                      .slice(0, 2)
-                      .join("")
-                      .toUpperCase()}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold tracking-tight">
-                      {student.name}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      Level {student.level}
-                    </p>
-                  </div>
-                  <span className="text-xs font-medium tabular-nums text-muted-foreground">
-                    {student.xp.toLocaleString()} XP
-                  </span>
-                </motion.li>
-              ))}
-            </ul>
-          </motion.div>
-        </div>
-
-        {/* About + gallery */}
-        <div className="mt-10 grid gap-6 lg:grid-cols-3">
-          <motion.div
-            variants={fadeUp}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, margin: "-60px" }}
-            className="lg:col-span-2"
-          >
-            <div className="rounded-2xl border border-border/80 bg-card p-7">
-              <h2 className="text-base font-semibold tracking-tight">
-                About {school.name}
-              </h2>
-              <p className="mt-4 text-sm leading-7 text-muted-foreground">
-                {school.description}
+            ) : (
+              <p className="mt-5 text-sm text-muted-foreground">
+                No completed challenges yet.
               </p>
-            </div>
-          </motion.div>
-          <motion.div
-            variants={fadeUp}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, margin: "-60px" }}
-            className="rounded-2xl border border-border/80 bg-card p-7"
-          >
-            <h2 className="text-base font-semibold tracking-tight">School gallery</h2>
-            <div className="mt-4 grid grid-cols-3 gap-2">
-              {school.gallery.map((color, index) => (
-                <div
-                  key={`${color}-${index}`}
-                  className="aspect-square rounded-lg transition-transform duration-300 hover:scale-[1.03]"
-                  style={{ background: color }}
-                  aria-hidden
-                />
-              ))}
-            </div>
-          </motion.div>
+            )}
+          </div>
         </div>
+
+        {/* Active Challenge */}
+        {profile.activeChallenge && (
+          <div className="mt-10 rounded-2xl border border-[#6c3aef]/20 bg-[#6c3aef]/5 p-7">
+            <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight">
+              <Trophy className="size-4 text-[#6c3aef]" />
+              Active Challenge
+            </h2>
+            <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-lg font-semibold">{profile.activeChallenge.title}</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {profile.activeChallenge.challengerScore} - {profile.activeChallenge.opponentScore}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-xs text-muted-foreground">
+                  Ends {new Date(profile.activeChallenge.endAt).toLocaleDateString()}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* About */}
+        {profile.description && (
+          <div className="mt-10 rounded-2xl border border-border/80 bg-card p-7">
+            <h2 className="text-base font-semibold tracking-tight">
+              About {profile.name}
+            </h2>
+            <p className="mt-4 text-sm leading-7 text-muted-foreground">
+              {profile.description}
+            </p>
+          </div>
+        )}
+
+        {/* Website */}
+        {profile.website && (
+          <div className="mt-6">
+            <a
+              href={profile.website}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-[#6c3aef] hover:underline"
+            >
+              <Globe className="size-3.5" />
+              {profile.website}
+              <ExternalLink className="size-3" />
+            </a>
+          </div>
+        )}
 
         {/* CTA */}
-        <motion.div
-          variants={fadeUp}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: "-60px" }}
-          className="mt-10 flex flex-col items-center gap-5 rounded-2xl border border-border/80 bg-card p-10 text-center"
-        >
+        <div className="mt-10 flex flex-col items-center gap-5 rounded-2xl border border-border/80 bg-card p-10 text-center">
           <h2 className="max-w-xl text-balance text-2xl font-bold tracking-tight">
-            Is {school.name} your school? Take the lead.
+            Is {profile.name} your school?
           </h2>
           <p className="max-w-md text-sm leading-6 text-muted-foreground">
-            Every student profile is owned by the student. Join the waitlist,
-            and when Zorbi launches you'll earn XP and represent your school
-            on the national board.
+            Bring Zorbi to your institution and join the School Network.
+            Challenge other schools, track engagement, and build your academic
+            reputation.
           </p>
           <WaitlistButton
-            label="Join your school"
+            label="Bring Zorbi to your school"
             showArrow
             source="school-profile"
             className="cursor-pointer px-7"
           />
-        </motion.div>
+        </div>
       </section>
     </PageShell>
   );
