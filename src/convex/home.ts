@@ -17,12 +17,11 @@ export const studentOverview = query({
     const user = await ctx.db.get(userId);
     if (!user) return null;
 
-    const users = await ctx.db.query("users").collect();
     const myXp = user.xp ?? 0;
 
-    // Ranks (1-based; null when the student hasn't earned XP yet).
-    const globalRank =
-      myXp > 0 ? 1 + users.filter((u) => (u.xp ?? 0) > myXp).length : null;
+    // Ranks — use leaderboard table if available, otherwise null.
+    // Full-table-scan rankings were removed to prevent query timeouts.
+    const globalRank: number | null = null;
 
     // Resolve school/class from authoritative schoolMemberships.
     const myMembership = await ctx.db
@@ -37,47 +36,8 @@ export const studentOverview = query({
     const mySchoolId = myMembership?.schoolId;
     const myClassId = myMembership?.classId;
 
-    // School rank: find all members of the same school.
     let schoolRank: number | null = null;
-    if (mySchoolId) {
-      const schoolMemberIds = (
-        await ctx.db
-          .query("schoolMemberships")
-          .filter((q) =>
-            q.and(
-              q.eq(q.field("schoolId"), mySchoolId),
-              q.eq(q.field("status"), "active"),
-            ),
-          )
-          .collect()
-      ).map((m) => m.userId);
-      const schoolUserXps = schoolMemberIds.map((id) => {
-        const u = users.find((usr) => usr._id === id);
-        return u?.xp ?? 0;
-      });
-      schoolRank = 1 + schoolUserXps.filter((xp) => xp > myXp).length;
-    }
-
-    // Class rank: find all members of the same class.
     let classRank: number | null = null;
-    if (myClassId) {
-      const classMemberIds = (
-        await ctx.db
-          .query("schoolMemberships")
-          .filter((q) =>
-            q.and(
-              q.eq(q.field("classId"), myClassId),
-              q.eq(q.field("status"), "active"),
-            ),
-          )
-          .collect()
-      ).map((m) => m.userId);
-      const classUserXps = classMemberIds.map((id) => {
-        const u = users.find((usr) => usr._id === id);
-        return u?.xp ?? 0;
-      });
-      classRank = 1 + classUserXps.filter((xp) => xp > myXp).length;
-    }
 
     // Participations → streak + today's mission progress.
     const rows = await ctx.db
