@@ -558,6 +558,7 @@ const schema = defineSchema(
       subjectsTaught: v.optional(v.array(v.string())),
       educationLevelsTaught: v.optional(v.array(v.string())),
       institutionName: v.optional(v.string()),
+      institutionWebsite: v.optional(v.string()),
       // School admin-specific
       institutionRole: v.optional(v.string()),
       institutionType: v.optional(v.string()),

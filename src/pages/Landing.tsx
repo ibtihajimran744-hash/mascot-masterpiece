@@ -18,7 +18,6 @@ import { PageShell } from "@/components/PageShell";
 import { SectionHeading } from "@/components/PageHero";
 import { Button } from "@/components/ui/button";
 import { WaitlistButton } from "@/components/WaitlistButton";
-import { WaitlistForm } from "@/components/WaitlistForm";
 import { SCHOOLS, TESTIMONIALS } from "@/lib/data";
 import { fadeUp, staggerContainer } from "@/lib/motion";
 
@@ -154,19 +153,29 @@ export default function Landing() {
             transition={{ delay: 0.24 }}
             className="mt-9"
           >
-            <WaitlistForm
-              source="landing-hero"
-              showCount
-              className="mx-auto w-full max-w-xl"
-            />
-            <div className="mt-4 flex items-center justify-center">
-              <Link
-                to="/features"
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-              >
-                Explore features
-                <ArrowRight className="size-3.5" />
-              </Link>
+            <div className="flex flex-col items-center gap-3">
+              <WaitlistButton
+                source="landing-hero"
+                size="lg"
+                className="h-12 cursor-pointer px-10 text-base font-semibold"
+                showArrow
+              />
+              <div className="flex items-center gap-3">
+                <Link
+                  to="/features"
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  Explore features
+                  <ArrowRight className="size-3.5" />
+                </Link>
+                <span className="text-muted-foreground/40">|</span>
+                <Link
+                  to="/schools"
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  For schools
+                </Link>
+              </div>
             </div>
           </motion.div>
 
@@ -802,19 +811,19 @@ export default function Landing() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.7, delay: 0.26 }}
-            className="mt-9"
+            className="mt-9 flex flex-col items-center gap-4"
           >
-            <WaitlistForm
+            <WaitlistButton
               source="landing-final"
-              className="mx-auto w-full max-w-xl"
+              size="lg"
+              className="h-12 cursor-pointer px-10 text-base font-semibold"
+              showArrow
             />
-            <div className="mt-4 flex justify-center">
-              <Link to="/pricing">
-                <Button size="lg" variant="outline" className="cursor-pointer px-7">
-                  See pricing
-                </Button>
-              </Link>
-            </div>
+            <Link to="/pricing">
+              <Button size="lg" variant="outline" className="cursor-pointer px-7">
+                See pricing
+              </Button>
+            </Link>
           </motion.div>
         </div>
       </section>
