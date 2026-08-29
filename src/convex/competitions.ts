@@ -124,13 +124,20 @@ export const listPublished = query({
     const visible = all.filter(
       (c) => c.status !== "draft" && c.status !== "cancelled",
     );
-    const withCounts = await Promise.all(
-      visible.map(async (c) => ({
-        ...c,
-        status: effectiveStatus(c.status, c.startAt, c.endAt, now),
-        participantCount: (await participantRows(ctx, c._id)).length,
-      })),
-    );
+    // Batch participant counts to avoid N+1 queries.
+    const participantCounts = new Map<string, number>();
+    const allParticipants = await ctx.db
+      .query("competitionParticipants")
+      .collect();
+    for (const p of allParticipants) {
+      const key = p.competitionId.toString();
+      participantCounts.set(key, (participantCounts.get(key) ?? 0) + 1);
+    }
+    const withCounts = visible.map((c) => ({
+      ...c,
+      status: effectiveStatus(c.status, c.startAt, c.endAt, now),
+      participantCount: participantCounts.get(c._id.toString()) ?? 0,
+    }));
     return withCounts.sort((a, b) => a.startAt - b.startAt);
   },
 });

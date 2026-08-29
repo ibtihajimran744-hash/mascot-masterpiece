@@ -45,6 +45,8 @@ interface Answers {
   onboardingRole?: RoleId;
   schoolSlug?: string;
   schoolName?: string;
+  pendingSchoolName?: string;
+  pendingSchoolWebsite?: string;
   className?: string;
   subjects: string[];
   primarySubjects: string[];
@@ -968,6 +970,7 @@ function SchoolStep({
   const navigate = useNavigate();
   const myAffiliate = useQuery(api.affiliates.myAffiliate);
   const joinAffiliate = useMutation(api.affiliates.joinAffiliate);
+  const submitPendingSchool = useMutation(api.schoolNetwork.submitPendingSchool);
 
   const [query, setQuery] = useState("");
   const [showNotOnZorbi, setShowNotOnZorbi] = useState(false);
@@ -1027,72 +1030,27 @@ function SchoolStep({
       >
         <div className="rounded-2xl border border-border/80 bg-card p-6">
           <p className="text-base font-semibold tracking-tight">
-            Looks like your school hasn't joined Zorbi yet.
+            Your school isn't on Zorbi yet
           </p>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            That's where you come in. Bring Zorbi to your school — if they join
-            through your referral, you earn 30% of qualifying school payments
-            and get Zorbi access through your school for free.
+            Enter your school details below. Our team will review and verify your school — once approved, your school gets a public profile on Zorbi.
           </p>
-
-          {affiliate ? (
-            <div className="mt-5 rounded-xl border border-[#5b7fd4]/30 bg-[#5b7fd4]/5 p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[#4a6fd6]">
-                Your referral link
-              </p>
-              <div className="mt-2 flex items-center gap-2">
-                <code className="flex-1 truncate rounded-lg border border-border/80 bg-background px-3 py-2 text-sm">
-                  zorbi.site/join?ref={affiliate.code}
-                </code>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="shrink-0 cursor-pointer"
-                  onClick={copyLink}
-                  aria-label="Copy referral link"
-                >
-                  {copied ? (
-                    <Check className="size-4 text-emerald-600" />
-                  ) : (
-                    <Copy className="size-4" />
-                  )}
-                </Button>
-              </div>
-              <p className="mt-3 text-xs leading-5 text-muted-foreground">
-                Share it with your school administration. Attribution and
-                commissions are tracked securely on our servers — nothing to
-                set up manually.
-              </p>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="mt-2 cursor-pointer"
-                onClick={() => navigate("/affiliate/dashboard")}
-              >
-                View affiliate dashboard
-                <ArrowRight className="ml-1.5 size-3.5" />
-              </Button>
-            </div>
-          ) : (
-            <div className="mt-5">
-              <Button
-                className="cursor-pointer"
-                disabled={joining}
-                onClick={handleJoinAffiliate}
-              >
-                {joining ? (
-                  <Loader2 className="mr-2 size-4 animate-spin" />
-                ) : (
-                  <Rocket className="mr-2 size-4" />
-                )}
-                Become an Affiliate
-              </Button>
-              <p className="mt-3 text-xs leading-5 text-muted-foreground">
-                Free to join. You'll get a unique referral link instantly — no
-                need to decide anything else right now.
-              </p>
-            </div>
-          )}
+          <div className="mt-5 space-y-3">
+            <Input
+              value={answers.pendingSchoolName || ""}
+              onChange={(e) => persist({ pendingSchoolName: e.target.value })}
+              placeholder="School name"
+              className="h-11 bg-background"
+              aria-label="School name"
+            />
+            <Input
+              value={answers.pendingSchoolWebsite || ""}
+              onChange={(e) => persist({ pendingSchoolWebsite: e.target.value })}
+              placeholder="School website (optional)"
+              className="h-11 bg-background"
+              aria-label="School website"
+            />
+          </div>
         </div>
 
         <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
@@ -1108,9 +1066,17 @@ function SchoolStep({
           </Button>
           <Button
             className="cursor-pointer px-8"
-            disabled={saving}
-            onClick={() => {
-              void clearSchool().then(() => persist({}, 3));
+            disabled={!answers.pendingSchoolName?.trim() || saving}
+            onClick={async () => {
+              try {
+                await submitPendingSchool({
+                  schoolName: answers.pendingSchoolName!,
+                  schoolWebsite: answers.pendingSchoolWebsite || undefined,
+                });
+                await persist({ schoolName: answers.pendingSchoolName }, 3);
+              } catch (err) {
+                toast.error(err instanceof Error ? err.message : "Couldn't submit school details.");
+              }
             }}
           >
             {saving ? (
@@ -1118,7 +1084,7 @@ function SchoolStep({
             ) : (
               <ArrowRight className="mr-2 size-4" />
             )}
-            Continue for now
+            Submit & Continue
           </Button>
         </div>
       </motion.div>

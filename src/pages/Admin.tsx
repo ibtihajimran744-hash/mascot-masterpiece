@@ -147,6 +147,8 @@ export default function Admin() {
   const seed = useMutation(api.competitions.seedCompetitions);
   const upsert = useMutation(api.competitions.adminUpsert);
   const remove = useMutation(api.competitions.adminDelete);
+  const pendingSchools = useQuery(api.schoolNetwork.listPendingSchools);
+  const verifySchool = useMutation(api.schoolNetwork.verifySchool);
 
   const [editing, setEditing] = useState<{ id?: string; draft: CompetitionDraft } | null>(null);
   const [participantsOf, setParticipantsOf] = useState<string | null>(null);
@@ -591,6 +593,52 @@ export default function Admin() {
             </>
           )}
         </section>
+
+        {/* Pending School Verifications */}
+        {pendingSchools && pendingSchools.length > 0 && (
+          <section className="rounded-2xl border border-border/80 bg-card p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-semibold tracking-tight">Pending School Verifications</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  School administrators who submitted their school for verification
+                </p>
+              </div>
+              <span className="rounded-full bg-yellow-500/10 px-3 py-1 text-xs font-semibold text-yellow-600">
+                {pendingSchools.length} pending
+              </span>
+            </div>
+            <div className="mt-4 grid gap-3">
+              {pendingSchools.map((ps) => (
+                <div key={ps._id} className="flex items-center justify-between rounded-xl border border-border/80 bg-background p-4">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold tracking-tight">{ps.pendingSchoolName}</p>
+                    {ps.pendingSchoolWebsite && (
+                      <p className="mt-0.5 text-xs text-muted-foreground">{ps.pendingSchoolWebsite}</p>
+                    )}
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      Submitted by {ps.name ?? ps.email ?? "Unknown"}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    className="shrink-0 cursor-pointer"
+                    onClick={async () => {
+                      try {
+                        await verifySchool({ userId: ps._id });
+                        toast.success(`Verified ${ps.pendingSchoolName}`);
+                      } catch (err) {
+                        toast.error(err instanceof Error ? err.message : "Verification failed.");
+                      }
+                    }}
+                  >
+                    Verify School
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* List */}
         {rows.length === 0 ? (

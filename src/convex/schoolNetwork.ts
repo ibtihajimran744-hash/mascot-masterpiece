@@ -1516,6 +1516,135 @@ export const _processChallengeLifecycle = mutation({
 });
 
 /* ======================================================================
+   Pending School Submission & Verification
+   ====================================================================== */
+
+/**
+ * School admin: submit their school name and website for platform admin verification.
+ * This stores the data on the user record and optionally on a pending schools list.
+ */
+export const submitPendingSchool = mutation({
+  args: {
+    schoolName: v.string(),
+    schoolWebsite: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const { userId, user } = await requireUser(ctx);
+    const name = sanitizeString(args.schoolName, 200);
+    if (name.length < 2) throw new Error("Please enter your school name.");
+    const website = args.schoolWebsite ? sanitizeString(args.schoolWebsite, 200) : undefined;
+    await ctx.db.patch(userId, {
+      pendingSchoolName: name,
+      pendingSchoolWebsite: website,
+    });
+    return { ok: true };
+  },
+});
+
+/**
+ * Platform admin: list all users who have submitted a pending school.
+ */
+export const listPendingSchools = query({
+  args: {},
+  handler: async (ctx) => {
+    await requirePlatformAdmin(ctx);
+    const users = await ctx.db
+      .query("users")
+      .filter((q) => q.neq(q.field("pendingSchoolName"), undefined))
+      .collect();
+    return users.map((u) => ({
+      _id: u._id,
+      name: u.name,
+      email: u.email,
+      pendingSchoolName: u.pendingSchoolName,
+      pendingSchoolWebsite: u.pendingSchoolWebsite,
+    }));
+  },
+});
+
+/**
+ * Platform admin: verify a pending school — creates the schoolProfiles record,
+ * schoolNetworkProfile, school membership, and clears the pending fields.
+ */
+export const verifySchool = mutation({
+  args: {
+    userId: v.id("users"),
+  },
+  handler: async (ctx, args) => {
+    const { userId: adminId } = await requirePlatformAdmin(ctx);
+    const targetUser = await ctx.db.get(args.userId);
+    if (!targetUser) throw new Error("User not found.");
+    if (!targetUser.pendingSchoolName) throw new Error("This user has no pending school submission.");
+
+    const schoolName = targetUser.pendingSchoolName;
+    const slug = schoolName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") + "-" + Math.random().toString(36).slice(2, 6);
+
+    // Check slug uniqueness
+    const existing = await ctx.db
+      .query("schoolProfiles")
+      .withIndex("by_slug", (q) => q.eq("slug", slug))
+      .first();
+    if (existing) throw new Error("Slug collision — try again.");
+
+    const schoolId = await ctx.db.insert("schoolProfiles", {
+      name: schoolName,
+      slug,
+      country: "",
+      adminUserId: args.userId,
+      publicProfile: false,
+      createdAt: Date.now(),
+    });
+
+    // Create network profile
+    const referralCode = `ZS-${slug.slice(0, 8).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+    await ctx.db.insert("schoolNetworkProfile", {
+      schoolId,
+      description: "",
+      memberSince: Date.now(),
+      challengesCompleted: 0,
+      challengesWon: 0,
+      totalChallengePoints: 0,
+      participatingStudents: 0,
+      showActiveChallenges: true,
+      referralCode,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    });
+
+    // Create school membership for the admin
+    await ctx.db.insert("schoolMemberships", {
+      schoolId,
+      userId: args.userId,
+      role: "admin",
+      status: "active",
+      joinedAt: Date.now(),
+    });
+
+    // Update user: clear pending, set school
+    await ctx.db.patch(args.userId, {
+      pendingSchoolName: undefined,
+      pendingSchoolWebsite: undefined,
+      schoolSlug: slug,
+      schoolName,
+    });
+
+    // Audit log
+    await ctx.db.insert("schoolAuditLog", {
+      actorUserId: adminId,
+      action: "school_verified",
+      targetSchoolId: schoolId,
+      details: `Verified school "${schoolName}" submitted by user ${targetUser.name ?? targetUser.email ?? args.userId}`,
+      createdAt: Date.now(),
+    });
+
+    return { ok: true, schoolId, slug };
+  },
+});
+
+/* ======================================================================
    Platform Admin — Profile Approval Workflow
    ====================================================================== */
 

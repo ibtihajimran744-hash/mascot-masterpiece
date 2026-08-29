@@ -52,6 +52,9 @@ const schema = defineSchema(
       ),
       schoolSlug: v.optional(v.string()), // slug from src/lib/data.ts SCHOOLS
       schoolName: v.optional(v.string()), // display snapshot of the school
+      schoolWebsite: v.optional(v.string()), // school website submitted by school admin
+      pendingSchoolName: v.optional(v.string()), // school name awaiting platform admin verification
+      pendingSchoolWebsite: v.optional(v.string()), // school website awaiting verification
       className: v.optional(v.string()), // e.g. "Grade 12", "College · Year 2"
       subjects: v.optional(v.array(v.string())), // all subjects the student studies
       primarySubjects: v.optional(v.array(v.string())), // main focus subjects (≤3)
