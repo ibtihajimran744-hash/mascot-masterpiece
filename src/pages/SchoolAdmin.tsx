@@ -93,6 +93,23 @@ export default function SchoolAdmin() {
     );
   }
 
+  // No schools assigned yet — show a clear empty state instead of infinite loading
+  if (authorizedSchools !== undefined && authorizedSchools.length === 0) {
+    return (
+      <PageShell>
+        <div className="mx-auto max-w-6xl px-5 py-32 text-center">
+          <h1 className="text-2xl font-bold tracking-tight">No School Assigned</h1>
+          <p className="mt-3 max-w-md mx-auto text-sm leading-6 text-muted-foreground">
+            Your account does not have a school assigned yet. A platform administrator needs to verify your school first.
+          </p>
+          <p className="mt-4 text-xs text-muted-foreground">
+            If you believe this is an error, contact the Zorbi team.
+          </p>
+        </div>
+      </PageShell>
+    );
+  }
+
   // Show school picker if multiple schools and none selected
   if (authorizedSchools && authorizedSchools.length > 1 && !mySchool) {
     return (

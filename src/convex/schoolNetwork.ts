@@ -1746,3 +1746,97 @@ export const schoolAdminStats = query({
     };
   },
 });
+
+/**
+ * Platform-admin-only: directly create and approve a school profile.
+ */
+export const createSchoolDirect = mutation({
+  args: {
+    name: v.string(),
+    slug: v.string(),
+    country: v.string(),
+    city: v.optional(v.string()),
+    website: v.optional(v.string()),
+    description: v.optional(v.string()),
+    assignAdminUserId: v.optional(v.id("users")),
+  },
+  handler: async (ctx, args) => {
+    await requirePlatformAdmin(ctx);
+
+    const cleanSlug = args.slug
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    if (!cleanSlug) throw new Error("Slug must contain at least one alphanumeric character.");
+    if (cleanSlug.length > 80) throw new Error("Slug too long.");
+
+    const existing = await ctx.db
+      .query("schoolProfiles")
+      .withIndex("by_slug", (q) => q.eq("slug", cleanSlug))
+      .first();
+    if (existing) throw new Error(`Slug "${cleanSlug}" is already taken.`);
+
+    const schoolId = await ctx.db.insert("schoolProfiles", {
+      name: args.name.trim(),
+      slug: cleanSlug,
+      country: args.country.trim(),
+      city: args.city?.trim() || undefined,
+      adminUserId: args.assignAdminUserId,
+      publicProfile: true,
+      profileApprovalStatus: "approved",
+      profileApprovedAt: Date.now(),
+      createdAt: Date.now(),
+    });
+
+    const referralCode = `ZS-${cleanSlug.slice(0, 8).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+    await ctx.db.insert("schoolNetworkProfile", {
+      schoolId,
+      description: args.description?.trim() || "",
+      website: args.website?.trim() || undefined,
+      memberSince: Date.now(),
+      challengesCompleted: 0,
+      challengesWon: 0,
+      totalChallengePoints: 0,
+      participatingStudents: 0,
+      showActiveChallenges: true,
+      referralCode,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    });
+
+    if (args.assignAdminUserId) {
+      const targetUser = await ctx.db.get(args.assignAdminUserId);
+      if (targetUser) {
+        const existingMembership = await ctx.db
+          .query("schoolMemberships")
+          .filter((q) =>
+            q.and(
+              q.eq(q.field("userId"), args.assignAdminUserId!),
+              q.eq(q.field("schoolId"), schoolId),
+            ),
+          )
+          .first();
+
+        if (!existingMembership) {
+          await ctx.db.insert("schoolMemberships", {
+            schoolId,
+            userId: args.assignAdminUserId!,
+            role: "admin",
+            status: "active",
+            joinedAt: Date.now(),
+          });
+        }
+
+        await ctx.db.patch(args.assignAdminUserId!, {
+          schoolSlug: cleanSlug,
+          schoolName: args.name.trim(),
+          pendingSchoolName: undefined,
+          pendingSchoolWebsite: undefined,
+        });
+      }
+    }
+
+    return { ok: true, schoolId, slug: cleanSlug };
+  },
+});
