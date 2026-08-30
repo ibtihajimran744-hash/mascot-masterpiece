@@ -1533,68 +1533,47 @@ export const submitPendingSchool = mutation({
     const name = sanitizeString(args.schoolName, 200);
     if (name.length < 2) throw new Error("Please enter your school name.");
     const website = args.schoolWebsite ? sanitizeString(args.schoolWebsite, 200) : undefined;
-    await ctx.db.patch(userId, {
-      pendingSchoolName: name,
-      pendingSchoolWebsite: website,
-    });
-    return { ok: true };
-  },
-});
 
-/**
- * Platform admin: list all users who have submitted a pending school.
- */
-export const listPendingSchools = query({
-  args: {},
-  handler: async (ctx) => {
-    await requirePlatformAdmin(ctx);
-    const users = await ctx.db
-      .query("users")
-      .filter((q) => q.neq(q.field("pendingSchoolName"), undefined))
-      .collect();
-    return users.map((u) => ({
-      _id: u._id,
-      name: u.name,
-      email: u.email,
-      pendingSchoolName: u.pendingSchoolName,
-      pendingSchoolWebsite: u.pendingSchoolWebsite,
-    }));
-  },
-});
-
-/**
- * Platform admin: verify a pending school — creates the schoolProfiles record,
- * schoolNetworkProfile, school membership, and clears the pending fields.
- */
-export const verifySchool = mutation({
-  args: {
-    userId: v.id("users"),
-  },
-  handler: async (ctx, args) => {
-    const { userId: adminId } = await requirePlatformAdmin(ctx);
-    const targetUser = await ctx.db.get(args.userId);
-    if (!targetUser) throw new Error("User not found.");
-    if (!targetUser.pendingSchoolName) throw new Error("This user has no pending school submission.");
-
-    const schoolName = targetUser.pendingSchoolName;
-    const slug = schoolName
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "") + "-" + Math.random().toString(36).slice(2, 6);
-
-    // Check slug uniqueness
-    const existing = await ctx.db
-      .query("schoolProfiles")
-      .withIndex("by_slug", (q) => q.eq("slug", slug))
+    // Check if user already has a school profile
+    const existingMembership = await ctx.db
+      .query("schoolMemberships")
+      .filter((q) => q.eq(q.field("userId"), userId))
       .first();
-    if (existing) throw new Error("Slug collision — try again.");
+    if (existingMembership) {
+      // Already has a school — just update the pending fields
+      await ctx.db.patch(userId, {
+        pendingSchoolName: name,
+        pendingSchoolWebsite: website,
+      });
+      return { ok: true, alreadyHasSchool: true };
+    }
 
+    // Generate a unique slug
+    const baseSlug = name
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    let slug = baseSlug;
+    let suffix = 0;
+    while (true) {
+      const existing = await ctx.db
+        .query("schoolProfiles")
+        .withIndex("by_slug", (q) => q.eq("slug", slug))
+        .first();
+      if (!existing) break;
+      suffix += 1;
+      slug = `${baseSlug}-${suffix}`;
+    }
+
+    // Create school profile (pending approval)
     const schoolId = await ctx.db.insert("schoolProfiles", {
-      name: schoolName,
+      name,
       slug,
-      country: "",
-      adminUserId: args.userId,
-      publicProfile: false,
+      country: "", // will be filled during admin verification
+      adminUserId: userId,
+      publicProfile: false, // not public until approved
+      profileApprovalStatus: "pending",
       createdAt: Date.now(),
     });
 
@@ -1603,6 +1582,7 @@ export const verifySchool = mutation({
     await ctx.db.insert("schoolNetworkProfile", {
       schoolId,
       description: "",
+      website: website || undefined,
       memberSince: Date.now(),
       challengesCompleted: 0,
       challengesWon: 0,
@@ -1614,33 +1594,96 @@ export const verifySchool = mutation({
       updatedAt: Date.now(),
     });
 
-    // Create school membership for the admin
+    // Create admin membership
     await ctx.db.insert("schoolMemberships", {
       schoolId,
-      userId: args.userId,
+      userId,
       role: "admin",
       status: "active",
       joinedAt: Date.now(),
     });
 
-    // Update user: clear pending, set school
-    await ctx.db.patch(args.userId, {
-      pendingSchoolName: undefined,
-      pendingSchoolWebsite: undefined,
+    // Update user record
+    await ctx.db.patch(userId, {
       schoolSlug: slug,
-      schoolName,
+      schoolName: name,
+      pendingSchoolName: name,
+      pendingSchoolWebsite: website,
     });
+
+    return { ok: true, schoolId, slug };
+  },
+});
+
+/**
+ * Platform admin: list all users who have submitted a pending school.
+ */
+export const listPendingSchools = query({
+  args: {},
+  handler: async (ctx) => {
+    await requirePlatformAdmin(ctx);
+    const pending = await ctx.db
+      .query("schoolProfiles")
+      .filter((q) => q.eq(q.field("profileApprovalStatus"), "pending"))
+      .collect();
+    return Promise.all(
+      pending.map(async (school) => {
+        const networkProfile = await ctx.db
+          .query("schoolNetworkProfile")
+          .withIndex("by_school", (q) => q.eq("schoolId", school._id))
+          .first();
+        const adminUser = school.adminUserId ? await ctx.db.get(school.adminUserId) : null;
+        return {
+          _id: school._id,
+          schoolName: school.name,
+          slug: school.slug,
+          website: networkProfile?.website,
+          submittedBy: adminUser ? { name: adminUser.name, email: adminUser.email } : null,
+          createdAt: school.createdAt,
+        };
+      }),
+    );
+  },
+});
+
+/**
+ * Platform admin: verify a pending school — approves the existing schoolProfiles
+ * record, makes it public, and clears the pending fields on the admin user.
+ */
+export const verifySchool = mutation({
+  args: {
+    schoolId: v.id("schoolProfiles"),
+  },
+  handler: async (ctx, args) => {
+    const { userId: adminId } = await requirePlatformAdmin(ctx);
+    const school = await ctx.db.get(args.schoolId);
+    if (!school) throw new Error("School not found.");
+
+    // Approve the school profile
+    await ctx.db.patch(args.schoolId, {
+      publicProfile: true,
+      profileApprovalStatus: "approved",
+      profileApprovedAt: Date.now(),
+    });
+
+    // Clear pending fields on the admin user
+    if (school.adminUserId) {
+      await ctx.db.patch(school.adminUserId, {
+        pendingSchoolName: undefined,
+        pendingSchoolWebsite: undefined,
+      });
+    }
 
     // Audit log
     await ctx.db.insert("schoolAuditLog", {
       actorUserId: adminId,
       action: "school_verified",
-      targetSchoolId: schoolId,
-      details: `Verified school "${schoolName}" submitted by user ${targetUser.name ?? targetUser.email ?? args.userId}`,
+      targetSchoolId: args.schoolId,
+      details: `Verified school "${school.name}"`,
       createdAt: Date.now(),
     });
 
-    return { ok: true, schoolId, slug };
+    return { ok: true, slug: school.slug };
   },
 });
 
