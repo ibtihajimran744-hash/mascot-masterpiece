@@ -14,6 +14,8 @@ export default function Admin() {
   const bootstrap = useMutation(api.competitions.bootstrapFirstAdmin);
   const pendingSchools = useQuery(api.schoolNetwork.listPendingSchools);
   const verifySchool = useMutation(api.schoolNetwork.verifySchool);
+  const foundingApps = useQuery(api.foundingSchools.adminListApplications, {});
+  const adminUpdateApp = useMutation(api.foundingSchools.adminUpdateApplication);
   const upsert = useMutation(api.competitions.adminUpsert);
   const remove = useMutation(api.competitions.adminDelete);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -94,6 +96,91 @@ export default function Admin() {
               <StatCard label="All Time" value={waitlistStats.totalAll} />
               <StatCard label="Pending" value={waitlistStats.pending} />
               <StatCard label="This Week" value={waitlistStats.thisWeek} />
+            </div>
+          </section>
+        )}
+
+        {/* Founding School Applications */}
+        {foundingApps && foundingApps.length > 0 && (
+          <section className="rounded-2xl border border-[#6c3aef]/30 bg-card p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-semibold tracking-tight">Founding School Applications</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Schools applying to become Founding Partners
+                </p>
+              </div>
+              <span className="rounded-full bg-[#6c3aef]/10 px-3 py-1 text-xs font-semibold text-[#6c3aef]">
+                {foundingApps.length} applications
+              </span>
+            </div>
+            <div className="mt-4 grid gap-3">
+              {foundingApps.map((app) => (
+                <div key={app._id} className="rounded-xl border border-border/80 bg-background p-4">
+                  <div className="flex items-start justify-between">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold tracking-tight">{app.schoolName}</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {app.institutionType} | {app.city}, {app.country}
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {app.adminFullName} ({app.adminPosition}) - {app.officialEmail}
+                      </p>
+                      <div className="mt-2 flex items-center gap-2">
+                        <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium capitalize">
+                          {app.status.replace(/_/g, " ")}
+                        </span>
+                        {app.paymentStatus && (
+                          <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium capitalize">
+                            Payment: {app.paymentStatus}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 gap-2">
+                      {app.status !== "approved" && app.status !== "rejected" && (
+                        <>
+                          <Button
+                            size="sm"
+                            className="cursor-pointer"
+                            onClick={async () => {
+                              try {
+                                await adminUpdateApp({
+                                  applicationId: app._id,
+                                  status: "approved",
+                                });
+                                toast.success(`Approved ${app.schoolName}`);
+                              } catch (err) {
+                                toast.error(err instanceof Error ? err.message : "Failed.");
+                              }
+                            }}
+                          >
+                            Approve
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            className="cursor-pointer"
+                            onClick={async () => {
+                              try {
+                                await adminUpdateApp({
+                                  applicationId: app._id,
+                                  status: "rejected",
+                                });
+                                toast.success(`Rejected ${app.schoolName}`);
+                              } catch (err) {
+                                toast.error(err instanceof Error ? err.message : "Failed.");
+                              }
+                            }}
+                          >
+                            Reject
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
           </section>
         )}

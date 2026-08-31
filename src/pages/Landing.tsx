@@ -170,10 +170,10 @@ export default function Landing() {
                 </Link>
                 <span className="text-muted-foreground/40">|</span>
                 <Link
-                  to="/schools"
+                  to="/founding-schools"
                   className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
                 >
-                  For schools
+                  Founding Schools
                 </Link>
               </div>
             </div>
@@ -533,18 +533,18 @@ export default function Landing() {
               ))}
             </motion.div>
             <motion.div variants={fadeUp} className="mt-9 flex flex-col gap-3 sm:flex-row">
-              <Link to="/schools">
+              <Link to="/founding-schools">
                 <Button className="cursor-pointer px-7">
-                  Explore schools
+                  Become a Founding School
                   <ArrowRight className="ml-2 size-4" />
                 </Button>
               </Link>
-              <Link to="/pricing">
+              <Link to="/schools">
                 <Button
                   variant="outline"
                   className="cursor-pointer px-7"
                 >
-                  School plans
+                  Explore schools
                 </Button>
               </Link>
             </motion.div>

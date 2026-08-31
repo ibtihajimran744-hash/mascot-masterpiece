@@ -886,6 +886,81 @@ const schema = defineSchema(
       .index("by_status", ["status"])
       .index("by_email", ["email"]),
 
+    // =====================================================================
+    // Founding School Partner Program
+    // =====================================================================
+
+    foundingApplications: defineTable({
+      userId: v.id("users"),
+      schoolName: v.string(),
+      institutionType: v.string(),
+      country: v.string(),
+      city: v.string(),
+      website: v.optional(v.string()),
+      adminFullName: v.string(),
+      adminPosition: v.string(),
+      officialEmail: v.string(),
+      phone: v.optional(v.string()),
+      studentCount: v.optional(v.number()),
+      teacherCount: v.optional(v.number()),
+      educationLevels: v.optional(v.array(v.string())),
+      reasonForJoining: v.optional(v.string()),
+      description: v.optional(v.string()),
+      logoUrl: v.optional(v.string()),
+      preferredSlug: v.optional(v.string()),
+      agreedToTerms: v.boolean(),
+      consentToContact: v.boolean(),
+      status: v.union(
+        v.literal("draft"),
+        v.literal("submitted"),
+        v.literal("payment_pending"),
+        v.literal("payment_under_review"),
+        v.literal("under_review"),
+        v.literal("additional_info_required"),
+        v.literal("approved"),
+        v.literal("rejected"),
+        v.literal("suspended"),
+      ),
+      schoolProfileId: v.optional(v.id("schoolProfiles")),
+      reviewNotes: v.optional(v.string()),
+      createdAt: v.number(),
+      updatedAt: v.number(),
+    })
+      .index("by_user", ["userId"])
+      .index("by_status", ["status"])
+      .index("by_email", ["officialEmail"]),
+
+    foundingPayments: defineTable({
+      applicationId: v.id("foundingApplications"),
+      userId: v.id("users"),
+      paymentMethod: v.union(
+        v.literal("jazzcash"),
+        v.literal("easypaisa"),
+        v.literal("bank_transfer"),
+        v.literal("raast"),
+      ),
+      senderName: v.string(),
+      senderAccount: v.optional(v.string()),
+      amount: v.number(),
+      transactionId: v.string(),
+      paymentDate: v.number(),
+      receiptStorageId: v.optional(v.id("_storage")),
+      note: v.optional(v.string()),
+      status: v.union(
+        v.literal("submitted"),
+        v.literal("approved"),
+        v.literal("rejected"),
+        v.literal("refunded"),
+      ),
+      reviewedBy: v.optional(v.id("users")),
+      reviewedAt: v.optional(v.number()),
+      reviewNotes: v.optional(v.string()),
+      createdAt: v.number(),
+    })
+      .index("by_application", ["applicationId"])
+      .index("by_user", ["userId"])
+      .index("by_transaction", ["transactionId"]),
+
     // Audit trail for sensitive school-network actions.
     schoolAuditLog: defineTable({
       actorUserId: v.id("users"),
