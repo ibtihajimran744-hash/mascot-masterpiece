@@ -137,7 +137,12 @@ export default function PartnerPortal() {
 
 function OverviewTab({ schoolId }: { schoolId: string }) {
   const overview = useQuery(api.foundingSchools.partnerOverview, { schoolId: schoolId as any });
-  if (!overview) return <LoadingSpinner />;
+  if (overview === undefined) return <LoadingSpinner />;
+  if (overview === null) return (
+    <div className="rounded-2xl border border-border/80 bg-card p-6 text-center">
+      <p className="text-sm text-muted-foreground">Could not load overview data.</p>
+    </div>
+  );
 
   const launchDate = new Date("2026-11-01");
 
@@ -221,7 +226,12 @@ function OverviewTab({ schoolId }: { schoolId: string }) {
 
 function ChallengesTab({ schoolId }: { schoolId: string }) {
   const challenges = useQuery(api.foundingSchools.partnerChallenges, { schoolId: schoolId as any });
-  if (!challenges) return <LoadingSpinner />;
+  if (challenges === undefined) return <LoadingSpinner />;
+  if (challenges === null) return (
+    <div className="rounded-2xl border border-border/80 bg-card p-6 text-center">
+      <p className="text-sm text-muted-foreground">Could not load challenges.</p>
+    </div>
+  );
 
   if (challenges.length === 0) {
     return (
@@ -319,7 +329,12 @@ function ProfileTab({ schoolId, schoolSlug }: { schoolId: string; schoolSlug: st
 
 function ReferralsTab({ schoolId }: { schoolId: string }) {
   const referrals = useQuery(api.foundingSchools.partnerReferrals, { schoolId: schoolId as any });
-  if (!referrals) return <LoadingSpinner />;
+  if (referrals === undefined) return <LoadingSpinner />;
+  if (referrals === null) return (
+    <div className="rounded-2xl border border-border/80 bg-card p-6 text-center">
+      <p className="text-sm text-muted-foreground">Could not load referral data.</p>
+    </div>
+  );
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
@@ -355,7 +370,12 @@ function ReferralsTab({ schoolId }: { schoolId: string }) {
 
 function BillingTab({ schoolId }: { schoolId: string }) {
   const overview = useQuery(api.foundingSchools.partnerOverview, { schoolId: schoolId as any });
-  if (!overview) return <LoadingSpinner />;
+  if (overview === undefined) return <LoadingSpinner />;
+  if (overview === null) return (
+    <div className="rounded-2xl border border-border/80 bg-card p-6 text-center">
+      <p className="text-sm text-muted-foreground">Could not load billing data.</p>
+    </div>
+  );
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">

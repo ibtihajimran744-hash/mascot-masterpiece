@@ -445,7 +445,11 @@ export const adminReviewPayment = mutation({
 export const partnerOverview = query({
   args: { schoolId: v.id("schoolProfiles") },
   handler: async (ctx, args) => {
-    await requireSchoolAdminMembership(ctx, args.schoolId);
+    try {
+      await requireSchoolAdminMembership(ctx, args.schoolId);
+    } catch {
+      return null;
+    }
 
     const school = await ctx.db.get(args.schoolId);
     if (!school) throw new Error("School not found.");
@@ -533,7 +537,11 @@ export const partnerOverview = query({
 export const partnerChallenges = query({
   args: { schoolId: v.id("schoolProfiles") },
   handler: async (ctx, args) => {
-    await requireSchoolAdminMembership(ctx, args.schoolId);
+    try {
+      await requireSchoolAdminMembership(ctx, args.schoolId);
+    } catch {
+      return null;
+    }
 
     const asChallenger = await ctx.db
       .query("schoolChallenges")
@@ -574,7 +582,11 @@ export const partnerChallenges = query({
 export const partnerReferrals = query({
   args: { schoolId: v.id("schoolProfiles") },
   handler: async (ctx, args) => {
-    await requireSchoolAdminMembership(ctx, args.schoolId);
+    try {
+      await requireSchoolAdminMembership(ctx, args.schoolId);
+    } catch {
+      return null;
+    }
 
     const profile = await ctx.db
       .query("schoolNetworkProfile")
