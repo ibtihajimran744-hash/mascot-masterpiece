@@ -101,20 +101,22 @@ export default function CampusPartners() {
     }
   });
 
+  const isFormValid = form.fullName.trim() && form.country.trim() && form.city.trim() && form.phone.trim() && form.currentRole && form.affiliation.trim() && form.whyPartner.trim() && form.outreachPlan.trim() && form.outreachMethods.length > 0 && form.agreedToTerms && form.agreedNoSpam && form.ageConfirmation;
+
   const handleSubmit = async () => {
-    if (!form.fullName.trim() || !form.country.trim() || !form.currentRole || !form.agreedToTerms || !form.agreedNoSpam || !form.ageConfirmation) return;
+    if (!isFormValid) return;
     setSubmitting(true);
     try {
       await submitApp({
         fullName: form.fullName,
         country: form.country,
-        city: form.city || undefined,
-        phone: form.phone || undefined,
+        city: form.city,
+        phone: form.phone,
         currentRole: form.currentRole as "student" | "graduate" | "teacher" | "counsellor" | "professional" | "other",
-        affiliation: form.affiliation || undefined,
-        whyPartner: form.whyPartner || undefined,
-        outreachPlan: form.outreachPlan || undefined,
-        outreachMethods: form.outreachMethods.length > 0 ? form.outreachMethods : undefined,
+        affiliation: form.affiliation,
+        whyPartner: form.whyPartner,
+        outreachPlan: form.outreachPlan,
+        outreachMethods: form.outreachMethods,
         agreedToTerms: true,
         agreedNoSpam: true,
         ageConfirmation: true,
@@ -217,14 +219,14 @@ export default function CampusPartners() {
                 <Input value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value })} />
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-medium">City</label>
-                <Input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} placeholder="Optional" />
+                <label className="mb-1.5 block text-sm font-medium">City *</label>
+                <Input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })}  />
               </div>
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-medium">Phone</label>
-              <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="Optional" />
+              <label className="mb-1.5 block text-sm font-medium">Phone *</label>
+              <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })}  />
             </div>
 
             <div>
@@ -248,22 +250,22 @@ export default function CampusPartners() {
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-medium">School or organisation</label>
-              <Input value={form.affiliation} onChange={(e) => setForm({ ...form, affiliation: e.target.value })} placeholder="Optional" />
+              <label className="mb-1.5 block text-sm font-medium">School or organisation *</label>
+              <Input value={form.affiliation} onChange={(e) => setForm({ ...form, affiliation: e.target.value })}  />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-medium">Why do you want to become a Campus Partner?</label>
+              <label className="mb-1.5 block text-sm font-medium">Why do you want to become a Campus Partner? *</label>
               <textarea
                 className="w-full rounded-lg border border-border/80 bg-background px-3 py-2.5 text-sm outline-none focus:border-[#5b7fd4] min-h-[80px]"
                 value={form.whyPartner}
                 onChange={(e) => setForm({ ...form, whyPartner: e.target.value })}
-                placeholder="Optional"
+                
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-medium">How would you introduce Zorbi?</label>
+              <label className="mb-1.5 block text-sm font-medium">How would you introduce Zorbi? *</label>
               <div className="flex flex-wrap gap-2">
                 {OUTREACH.map((m) => (
                   <button
@@ -320,7 +322,7 @@ export default function CampusPartners() {
             <Button
               className="w-full"
               size="lg"
-              disabled={!form.fullName.trim() || !form.country.trim() || !form.currentRole || !form.agreedToTerms || !form.agreedNoSpam || !form.ageConfirmation || submitting}
+              disabled={!isFormValid || submitting}
               onClick={handleSubmit}
             >
               {submitting ? "Submitting..." : "Submit Application"}

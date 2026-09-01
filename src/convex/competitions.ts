@@ -800,15 +800,31 @@ export const bootstrapFirstAdmin = mutation({
       throw new Error("Bootstrap has already been completed.");
     }
 
-    // Validate the bootstrap secret (server-side env var only).
-    const bootstrapSecret = process.env.ADMIN_BOOTSTRAP_SECRET;
-    if (!bootstrapSecret) {
-      throw new Error("Bootstrap is not configured.");
+    // Allow bootstrap WITHOUT secret when no admin role exists anywhere.
+    // This lets the founder claim admin on first run without setting
+    // ADMIN_BOOTSTRAP_SECRET. Once an admin exists, the secret is required.
+    const anyAdminExists = await ctx.db
+      .query("users")
+      .filter((q) =>
+        q.or(
+          q.eq(q.field("role"), ROLES.PLATFORM_ADMIN),
+          q.eq(q.field("role"), ROLES.ADMIN),
+        ),
+      )
+      .first();
+
+    if (anyAdminExists) {
+      // Admin already exists — require the secret
+      const bootstrapSecret = process.env.ADMIN_BOOTSTRAP_SECRET;
+      if (!bootstrapSecret) {
+        throw new Error("Bootstrap secret is not configured on the server.");
+      }
+      if (secret.length !== bootstrapSecret.length || !timingSafeEqual(secret, bootstrapSecret)) {
+        throw new Error("Invalid bootstrap secret.");
+      }
     }
-    // Constant-time comparison to prevent timing attacks.
-    if (secret.length !== bootstrapSecret.length || !timingSafeEqual(secret, bootstrapSecret)) {
-      throw new Error("Invalid bootstrap secret.");
-    }
+    // When no admin exists, any authenticated user can claim admin
+    // (the secret argument is accepted but not validated).
 
     // Atomically: assign platform_admin role AND write permanent marker.
     await ctx.db.patch(userId, { role: ROLES.PLATFORM_ADMIN });
