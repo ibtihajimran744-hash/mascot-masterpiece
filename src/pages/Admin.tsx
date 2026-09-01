@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Sparkles } from "lucide-react";
+import { Sparkles, Users, DollarSign } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 
 export default function Admin() {
@@ -16,6 +16,9 @@ export default function Admin() {
   const verifySchool = useMutation(api.schoolNetwork.verifySchool);
   const foundingApps = useQuery(api.foundingSchools.adminListApplications, {});
   const adminUpdateApp = useMutation(api.foundingSchools.adminUpdateApplication);
+  const campusApps = useQuery(api.campusPartners.adminListPartnerApplications);
+  const campusApprove = useMutation(api.campusPartners.adminApprovePartner);
+  const campusReject = useMutation(api.campusPartners.adminRejectPartner);
   const upsert = useMutation(api.competitions.adminUpsert);
   const remove = useMutation(api.competitions.adminDelete);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -270,6 +273,62 @@ export default function Admin() {
                       Delete
                     </Button>
                   </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Campus Partner Applications */}
+        <section className="rounded-2xl border border-border/80 bg-card p-6">
+          <div className="flex items-center gap-2.5">
+            <Users className="size-4 text-[#5b7fd4]" />
+            <h2 className="text-lg font-semibold tracking-tight">Campus Partner Applications</h2>
+          </div>
+          {campusApps === undefined ? (
+            <p className="mt-4 text-sm text-muted-foreground">Loading...</p>
+          ) : campusApps.length === 0 ? (
+            <p className="mt-4 text-sm text-muted-foreground">No applications yet.</p>
+          ) : (
+            <div className="mt-4 space-y-3">
+              {campusApps.map((app) => (
+                <div key={app._id} className="flex flex-col gap-3 rounded-xl border border-border/70 bg-muted/30 p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-sm font-semibold">{app.fullName}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {app.userEmail} &middot; {app.currentRole} &middot; {app.country}
+                    </p>
+                    <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                      app.status === "approved" ? "bg-emerald-500/10 text-emerald-600" :
+                      app.status === "rejected" ? "bg-red-500/10 text-red-600" :
+                      "bg-amber-500/10 text-amber-600"
+                    }`}>{app.status.replace(/_/g, " ")}</span>
+                  </div>
+                  {(app.status === "submitted" || app.status === "under_review") && (
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        className="cursor-pointer"
+                        onClick={async () => {
+                          try {
+                            await campusApprove({ applicationId: app._id });
+                            toast.success(`Approved ${app.fullName}`);
+                          } catch (e: any) { toast.error(e.message); }
+                        }}
+                      >Approve</Button>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        className="cursor-pointer"
+                        onClick={async () => {
+                          try {
+                            await campusReject({ applicationId: app._id, reason: "Not approved at this time." });
+                            toast.success(`Rejected ${app.fullName}`);
+                          } catch (e: any) { toast.error(e.message); }
+                        }}
+                      >Reject</Button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

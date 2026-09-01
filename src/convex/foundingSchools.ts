@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { query, mutation } from "./_generated/server";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import {
   requireUser,
@@ -432,6 +432,16 @@ export const adminReviewPayment = mutation({
       details: `Payment ${payment.transactionId}: ${args.status}`,
       createdAt: now,
     });
+
+    // If payment approved, create Campus Partner commission entry
+    if (args.status === "approved" && app) {
+      ctx.scheduler.runAfter(0, internal.campusPartners.createCommissionEntry, {
+        schoolApplicationId: payment.applicationId,
+        schoolPaymentId: payment._id,
+        schoolName: app.schoolName,
+        paymentAmount: payment.amount,
+      });
+    }
 
     return { ok: true };
   },

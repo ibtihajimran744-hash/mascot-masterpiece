@@ -971,6 +971,197 @@ const schema = defineSchema(
     })
       .index("by_actor", ["actorUserId"])
       .index("by_target", ["targetSchoolId"]),
+
+    // =====================================================================
+    // Zorbi Campus Partner Program
+    // =====================================================================
+
+    // Partner application — one per authenticated user.
+    campusPartnerApplications: defineTable({
+      userId: v.id("users"),
+      fullName: v.string(),
+      country: v.string(),
+      city: v.optional(v.string()),
+      phone: v.optional(v.string()),
+      currentRole: v.union(
+        v.literal("student"), v.literal("graduate"), v.literal("teacher"),
+        v.literal("counsellor"), v.literal("professional"), v.literal("other"),
+      ),
+      affiliation: v.optional(v.string()),
+      whyPartner: v.optional(v.string()),
+      outreachPlan: v.optional(v.string()),
+      outreachMethods: v.optional(v.array(v.string())),
+      agreedToTerms: v.boolean(),
+      agreedNoSpam: v.boolean(),
+      ageConfirmation: v.boolean(),
+      guardianConsentRequired: v.optional(v.boolean()),
+      guardianConsentStatus: v.optional(v.union(
+        v.literal("pending"), v.literal("approved"), v.literal("denied"),
+      )),
+      status: v.union(
+        v.literal("draft"), v.literal("submitted"), v.literal("under_review"),
+        v.literal("additional_info_required"), v.literal("approved"),
+        v.literal("rejected"), v.literal("suspended"),
+      ),
+      reviewNotes: v.optional(v.string()),
+      createdAt: v.number(),
+      updatedAt: v.number(),
+    })
+      .index("by_user", ["userId"])
+      .index("by_status", ["status"]),
+
+    // Approved partner profile — created when application is approved.
+    campusPartnerProfiles: defineTable({
+      userId: v.id("users"),
+      applicationId: v.id("campusPartnerApplications"),
+      partnerCode: v.string(), // unique, non-sequential referral code
+      referralLink: v.string(), // full https://zorbi.site/founding-schools?ref=CODE
+      status: v.union(v.literal("active"), v.literal("suspended")),
+      payoutMethod: v.optional(v.union(
+        v.literal("jazzcash"), v.literal("easypaisa"), v.literal("bank_transfer"),
+      )),
+      payoutAccountTitle: v.optional(v.string()),
+      payoutAccountNumber: v.optional(v.string()),
+      payoutBankName: v.optional(v.string()),
+      payoutIban: v.optional(v.string()),
+      createdAt: v.number(),
+      updatedAt: v.number(),
+    })
+      .index("by_user", ["userId"])
+      .index("by_code", ["partnerCode"]),
+
+    // Referral visit tracking — rate-limited, privacy-conscious.
+    campusReferralVisits: defineTable({
+      partnerUserId: v.id("users"),
+      partnerCode: v.string(),
+      visitorFingerprint: v.optional(v.string()), // basic hash, not fingerprinting
+      createdAt: v.number(),
+    })
+      .index("by_partner", ["partnerUserId"])
+      .index("by_code", ["partnerCode"]),
+
+    // Locked referral attribution — created when school application is submitted.
+    campusReferralAttributions: defineTable({
+      partnerUserId: v.id("users"),
+      partnerCode: v.string(),
+      schoolApplicationId: v.id("foundingApplications"),
+      schoolName: v.string(),
+      lockedAt: v.number(),
+      status: v.union(
+        v.literal("active"), v.literal("reversed"),
+      ),
+      reversedBy: v.optional(v.id("users")),
+      reversedAt: v.optional(v.number()),
+      reverseReason: v.optional(v.string()),
+    })
+      .index("by_partner", ["partnerUserId"])
+      .index("by_application", ["schoolApplicationId"])
+      .index("by_code", ["partnerCode"]),
+
+    // School introductions submitted by partners.
+    campusSchoolIntroductions: defineTable({
+      partnerUserId: v.id("users"),
+      partnerCode: v.string(),
+      schoolName: v.string(),
+      city: v.optional(v.string()),
+      country: v.optional(v.string()),
+      website: v.optional(v.string()),
+      contactName: v.optional(v.string()),
+      contactRole: v.optional(v.string()),
+      contactEmail: v.optional(v.string()),
+      contactPhone: v.optional(v.string()),
+      relationship: v.optional(v.string()),
+      notes: v.optional(v.string()),
+      status: v.union(
+        v.literal("new"), v.literal("reviewed"), v.literal("converted"),
+      ),
+      createdAt: v.number(),
+    })
+      .index("by_partner", ["partnerUserId"]),
+
+    // Commission ledger — append-only, server-only writes.
+    campusCommissionLedger: defineTable({
+      partnerUserId: v.id("users"),
+      partnerCode: v.string(),
+      schoolApplicationId: v.id("foundingApplications"),
+      schoolPaymentId: v.id("foundingPayments"),
+      schoolName: v.string(),
+      grossAmount: v.number(), // gross eligible payment in PKR
+      excludedAmount: v.number(), // amount excluded (taxes, refunds, etc)
+      netAmount: v.number(), // net eligible revenue
+      commissionRate: v.number(), // 0.30 = 30%
+      commissionAmount: v.number(), // netAmount * commissionRate
+      subscriptionMonth: v.number(), // 1 through 12
+      currency: v.literal("PKR"),
+      status: v.union(
+        v.literal("pending"), // within clearance period
+        v.literal("cleared"), // past clearance, eligible for payout
+        v.literal("paid"), // included in a paid payout
+        v.literal("reversed"), // payment refunded/reversed
+      ),
+      clearanceAt: v.optional(v.number()),
+      approvedAt: v.optional(v.number()),
+      paidAt: v.optional(v.number()),
+      payoutId: v.optional(v.id("campusPayouts")),
+      reversalReason: v.optional(v.string()),
+      idempotencyKey: v.string(), // unique per schoolPaymentId + subscriptionMonth
+      createdAt: v.number(),
+    })
+      .index("by_partner", ["partnerUserId"])
+      .index("by_application", ["schoolApplicationId"])
+      .index("by_payment", ["schoolPaymentId"])
+      .index("by_idempotency", ["idempotencyKey"])
+      .index("by_status", ["status"]),
+
+    // Payout accounts — partner payout configuration.
+    campusPayoutAccounts: defineTable({
+      partnerUserId: v.id("users"),
+      method: v.union(
+        v.literal("jazzcash"), v.literal("easypaisa"), v.literal("bank_transfer"),
+      ),
+      accountTitle: v.string(),
+      accountNumber: v.string(),
+      bankName: v.optional(v.string()),
+      iban: v.optional(v.string()),
+      isDefault: v.boolean(),
+      createdAt: v.number(),
+    }).index("by_partner", ["partnerUserId"]),
+
+    // Payout requests and history.
+    campusPayouts: defineTable({
+      partnerUserId: v.id("users"),
+      commissionEntryIds: v.array(v.id("campusCommissionLedger")),
+      amount: v.number(), // total PKR amount requested
+      method: v.union(
+        v.literal("jazzcash"), v.literal("easypaisa"), v.literal("bank_transfer"),
+      ),
+      accountTitle: v.string(),
+      accountNumber: v.string(),
+      bankName: v.optional(v.string()),
+      iban: v.optional(v.string()),
+      status: v.union(
+        v.literal("requested"), v.literal("under_review"),
+        v.literal("approved"), v.literal("paid"),
+        v.literal("rejected"), v.literal("reversed"),
+      ),
+      paymentReference: v.optional(v.string()),
+      reviewedBy: v.optional(v.id("users")),
+      reviewedAt: v.optional(v.number()),
+      reviewNotes: v.optional(v.string()),
+      paidAt: v.optional(v.number()),
+      createdAt: v.number(),
+    })
+      .index("by_partner", ["partnerUserId"])
+      .index("by_status", ["status"]),
+
+    // Partner audit trail.
+    campusAuditLog: defineTable({
+      actorUserId: v.id("users"),
+      action: v.string(),
+      targetPartnerUserId: v.optional(v.id("users")),
+      details: v.optional(v.string()),
+      createdAt: v.number(),
+    }).index("by_actor", ["actorUserId"]),
   },
   {
     schemaValidation: false,
