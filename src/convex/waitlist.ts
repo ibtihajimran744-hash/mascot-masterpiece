@@ -13,6 +13,7 @@ import { v } from "convex/values";
 import { query, action, mutation } from "./_generated/server";
 import { api } from "./_generated/api";
 import { isAdminUser } from "../lib/admin";
+import { requirePlatformAdmin } from "./lib/auth";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -71,10 +72,18 @@ function roleText(role: string): string {
   return map[role] ?? map.other;
 }
 
-function welcomeEmailHtml(firstName: string, role: string, unsubscribeUrl: string): string {
+function welcomeEmailHtml(
+  firstName: string,
+  role: string,
+  unsubscribeUrl: string,
+  foundingPartner = false,
+): string {
   const logoUrl = "https://zorbi.site/icon-512.png";
   const rt = roleText(role);
   const year = new Date().getFullYear();
+  const foundingPartnerCopy = foundingPartner
+    ? `<p style="margin:0 0 16px;font-size:15px;color:#374151;line-height:1.6;"><strong>Your Founding Partner status has also been confirmed.</strong> We'll contact you with the next steps for your institution.</p>`
+    : "";
   return `<!DOCTYPE html><html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/></head><body style="margin:0;padding:0;background:#f5f5f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
 <div style="max-width:600px;margin:0 auto;padding:40px 20px;">
   <div style="text-align:center;margin-bottom:32px;">
@@ -91,6 +100,7 @@ function welcomeEmailHtml(firstName: string, role: string, unsubscribeUrl: strin
     <p style="margin:0 0 16px;font-size:15px;color:#374151;line-height:1.6;">
       Your email has been verified and your place on the Zorbi waitlist is confirmed.
     </p>
+    ${foundingPartnerCopy}
     <p style="margin:0 0 16px;font-size:15px;color:#374151;line-height:1.6;">
       Zorbi is being built to help students stay consistent, discover valuable opportunities and take clearer steps toward their academic goals.
     </p>
@@ -129,10 +139,18 @@ function welcomeEmailHtml(firstName: string, role: string, unsubscribeUrl: strin
 </body></html>`;
 }
 
-function welcomeEmailPlainText(firstName: string, role: string): string {
+function welcomeEmailPlainText(
+  firstName: string,
+  role: string,
+  foundingPartner = false,
+): string {
+  const foundingPartnerCopy = foundingPartner
+    ? "\nYour Founding Partner status has also been confirmed. We'll contact you with the next steps for your institution.\n"
+    : "";
   return `Hi ${firstName},
 
 Your email has been verified and your place on the Zorbi waitlist is confirmed.
+${foundingPartnerCopy}
 
 Zorbi is being built to help students stay consistent, discover valuable opportunities and take clearer steps toward their academic goals.
 
@@ -184,9 +202,24 @@ async function sendResend(to: string, subject: string, html: string, text: strin
   return { ok: true, messageId: data.id };
 }
 
-async function sendWelcomeEmail(to: string, firstName: string, role: string, unsubscribeToken: string): Promise<{ ok: boolean; messageId?: string; error?: string }> {
+async function sendWelcomeEmail(
+  to: string,
+  firstName: string,
+  role: string,
+  unsubscribeToken: string,
+  foundingPartner = false,
+): Promise<{ ok: boolean; messageId?: string; error?: string }> {
   const url = `https://zorbi.site/unsubscribe?token=${unsubscribeToken}`;
-  return sendResend(to, "You're officially on the Zorbi waitlist", welcomeEmailHtml(firstName, role, url), welcomeEmailPlainText(firstName, role), "support@zorbi.site");
+  const subject = foundingPartner
+    ? "Your Zorbi waitlist and Founding Partner status are confirmed"
+    : "You're officially on the Zorbi waitlist";
+  return sendResend(
+    to,
+    subject,
+    welcomeEmailHtml(firstName, role, url, foundingPartner),
+    welcomeEmailPlainText(firstName, role, foundingPartner),
+    "support@zorbi.site",
+  );
 }
 
 async function sendOtpEmail(to: string, code: string): Promise<{ ok: boolean; messageId?: string; error?: string }> {
@@ -437,7 +470,13 @@ export const sendWaitlistWelcomeEmail = action({
     // Only send if pending (first attempt or retry after failure)
     if (record.welcomeEmailStatus !== "pending" && record.welcomeEmailStatus !== "failed") { return { ok: false }; }
 
-    const result = await sendWelcomeEmail(record.email, record.firstName ?? "there", record.role ?? "other", record.unsubscribeToken ?? "");
+    const result = await sendWelcomeEmail(
+      record.email,
+      record.firstName ?? "there",
+      record.role ?? "other",
+      record.unsubscribeToken ?? "",
+      record.foundingPartnerStatus === "approved",
+    );
     if (result.ok && result.messageId) {
       await ctx.runMutation(api.waitlist._patchWelcomeEmail, { recordId, status: "sent", messageId: result.messageId });
       console.log(`[waitlist] Welcome email sent to ${record.email.slice(0, 3)}*** — id: ${result.messageId}`);
@@ -467,7 +506,13 @@ export const adminRetryWelcomeEmail = action({
     if (!record.verified) throw new Error("Record is not verified.");
     if (record.welcomeEmailStatus === "sent" && record.welcomeEmailSentAt) throw new Error("Welcome email already sent.");
 
-    const result = await sendWelcomeEmail(record.email, record.firstName ?? "there", record.role ?? "other", record.unsubscribeToken ?? "");
+    const result = await sendWelcomeEmail(
+      record.email,
+      record.firstName ?? "there",
+      record.role ?? "other",
+      record.unsubscribeToken ?? "",
+      record.foundingPartnerStatus === "approved",
+    );
     if (result.ok && result.messageId) {
       await ctx.runMutation(api.waitlist._patchWelcomeEmail, { recordId, status: "sent", messageId: result.messageId });
       return { ok: true, messageId: result.messageId };
@@ -572,6 +617,213 @@ export const adminStats = query({
       schoolSignups: verified.filter((r) => looksLikeSchool(r.email, r.source)).length,
       registeredSchools: schools.length,
       recent,
+    };
+  },
+});
+
+/**
+ * Platform-admin list of waitlist records.
+ *
+ * This deliberately returns onboarding answers but never returns OTP hashes
+ * or unsubscribe tokens. The frontend guard is only a UX layer; this query
+ * performs the real authorization check on the server.
+ */
+export const adminListWaitlist = query({
+  args: {
+    status: v.optional(v.union(v.literal("pending"), v.literal("verified"))),
+    search: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    await requirePlatformAdmin(ctx);
+
+    const search = args.search?.trim().toLowerCase().slice(0, 100) ?? "";
+    const rows = await ctx.db.query("waitlist").collect();
+
+    return rows
+      .filter((row) => {
+        const verified = row.verified === true;
+        if (args.status === "pending" && verified) return false;
+        if (args.status === "verified" && !verified) return false;
+        if (!search) return true;
+
+        const haystack = [
+          row.email,
+          row.firstName,
+          row.role,
+          row.city,
+          row.countryCode,
+          row.educationLevel,
+          row.classOrYear,
+          row.institutionName,
+          row.institutionRole,
+          row.institutionType,
+          row.referralSource,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+
+        return haystack.includes(search);
+      })
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .slice(0, 250)
+      .map((row) => ({
+        _id: row._id,
+        email: row.email,
+        source: row.source ?? null,
+        firstName: row.firstName ?? null,
+        role: row.role ?? null,
+        countryCode: row.countryCode ?? null,
+        city: row.city ?? null,
+        educationLevel: row.educationLevel ?? null,
+        classOrYear: row.classOrYear ?? null,
+        ageRange: row.ageRange ?? null,
+        studyInterests: row.studyInterests ?? [],
+        primaryGoal: row.primaryGoal ?? null,
+        targetCountries: row.targetCountries ?? [],
+        biggestChallenge: row.biggestChallenge ?? null,
+        childEducationLevel: row.childEducationLevel ?? null,
+        subjectsTaught: row.subjectsTaught ?? [],
+        educationLevelsTaught: row.educationLevelsTaught ?? [],
+        institutionName: row.institutionName ?? null,
+        institutionWebsite: row.institutionWebsite ?? null,
+        institutionRole: row.institutionRole ?? null,
+        institutionType: row.institutionType ?? null,
+        studentCountRange: row.studentCountRange ?? null,
+        foundingSchoolInterest: row.foundingSchoolInterest ?? null,
+        foundingPartnerStatus: row.foundingPartnerStatus ?? "none",
+        counsellingArea: row.counsellingArea ?? null,
+        partnershipInterest: row.partnershipInterest ?? null,
+        referralSource: row.referralSource ?? null,
+        marketingConsent: row.marketingConsent ?? false,
+        verified,
+        verificationStatus: row.verificationStatus ?? (verified ? "verified" : "pending"),
+        verifiedAt: row.verifiedAt ?? null,
+        welcomeEmailStatus: row.welcomeEmailStatus ?? null,
+        welcomeEmailSentAt: row.welcomeEmailSentAt ?? null,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt ?? null,
+        adminReviewedAt: row.adminReviewedAt ?? null,
+        adminReviewNote: row.adminReviewNote ?? null,
+      }));
+  },
+});
+
+/**
+ * Verify a pending waitlist record and queue its confirmation email.
+ * A founding-partner approval is explicit and separate from email
+ * verification so ordinary students are not accidentally labelled partners.
+ */
+export const adminVerifyWaitlistEntry = mutation({
+  args: {
+    recordId: v.id("waitlist"),
+    foundingPartner: v.optional(v.boolean()),
+    note: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const { userId } = await requirePlatformAdmin(ctx);
+    const record = await ctx.db.get(args.recordId);
+    if (!record) throw new Error("Waitlist record not found.");
+
+    const approvingFoundingPartner = args.foundingPartner === true;
+    const institutionApplicant =
+      record.role === "school_admin" ||
+      record.foundingSchoolInterest === "yes_contact";
+
+    if (record.verified) {
+      // Email OTP verification may complete before an admin reviews an
+      // institution applicant. Allow the separate partner approval step and
+      // send the updated confirmation email once it is approved.
+      if (
+        approvingFoundingPartner &&
+        institutionApplicant &&
+        record.foundingPartnerStatus !== "approved"
+      ) {
+        const now = Date.now();
+        await ctx.db.patch(record._id, {
+          foundingPartnerStatus: "approved",
+          adminReviewedAt: now,
+          adminReviewedBy: userId,
+          adminReviewNote: args.note?.trim().slice(0, 500) || undefined,
+          welcomeEmailStatus: "pending",
+          welcomeEmailSentAt: undefined,
+          welcomeEmailMessageId: undefined,
+          updatedAt: now,
+        });
+
+        await ctx.db.insert("schoolAuditLog", {
+          actorUserId: userId,
+          action: "founding_partner_approved",
+          details: `Verified waitlist record ${record._id} for ${record.email.slice(0, 3)}***`,
+          createdAt: now,
+        });
+
+        ctx.scheduler.runAfter(0, api.waitlist.sendWaitlistWelcomeEmail, {
+          recordId: record._id,
+        });
+
+        return {
+          ok: true,
+          status: "verified" as const,
+          foundingPartnerStatus: "approved" as const,
+        };
+      }
+
+      return {
+        ok: true,
+        status: "already_verified" as const,
+        foundingPartnerStatus: record.foundingPartnerStatus ?? "none",
+      };
+    }
+
+    if (
+      approvingFoundingPartner &&
+      !institutionApplicant
+    ) {
+      throw new Error(
+        "Only an institution applicant who requested the founding-school program can be approved as a founding partner.",
+      );
+    }
+
+    const now = Date.now();
+    const foundingPartnerStatus = approvingFoundingPartner
+      ? "approved"
+      : record.foundingPartnerStatus ?? "none";
+
+    await ctx.db.patch(record._id, {
+      verified: true,
+      verificationStatus: "verified",
+      verifiedAt: now,
+      otpCode: undefined,
+      otpExpiry: undefined,
+      otpSentAt: undefined,
+      otpAttempts: undefined,
+      unsubscribeToken: record.unsubscribeToken ?? generateUnsubscribeToken(),
+      welcomeEmailStatus: "pending",
+      foundingPartnerStatus,
+      adminReviewedAt: now,
+      adminReviewedBy: userId,
+      adminReviewNote: args.note?.trim().slice(0, 500) || undefined,
+      updatedAt: now,
+    });
+
+    await ctx.db.insert("schoolAuditLog", {
+      actorUserId: userId,
+      action: approvingFoundingPartner
+        ? "waitlist_verified_and_founding_partner_approved"
+        : "waitlist_verified",
+      details: `Waitlist record ${record._id} for ${record.email.slice(0, 3)}***`,
+      createdAt: now,
+    });
+
+    ctx.scheduler.runAfter(0, api.waitlist.sendWaitlistWelcomeEmail, {
+      recordId: record._id,
+    });
+
+    return {
+      ok: true,
+      status: "verified" as const,
+      foundingPartnerStatus,
     };
   },
 });

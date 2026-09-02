@@ -30,7 +30,7 @@ const columns = [
       { label: "About", to: "/about" },
       { label: "Affiliate", to: "/affiliate" },
       { label: "Contact", to: "/contact" },
-      { label: "My learning", to: "/dashboard" },
+      { label: "My learning", to: "/app" },
     ],
   },
   {
@@ -118,7 +118,7 @@ export function SiteFooter() {
           <p>© {new Date().getFullYear()} Zorbi. All rights reserved.</p>
           <div className="flex items-center gap-4">
             <Link
-              to="/login"
+              to="/auth"
               className="transition-colors hover:text-foreground"
             >
               Sign in

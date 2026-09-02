@@ -32,7 +32,7 @@ function AuthButtons({ stacked = false }: { stacked?: boolean }) {
   const { isAuthenticated } = useAuth();
   if (isAuthenticated) {
     return (
-      <Link to="/dashboard" className={stacked ? "w-full" : ""}>
+      <Link to="/app" className={stacked ? "w-full" : ""}>
         <Button
           variant="outline"
           size="sm"
@@ -45,7 +45,7 @@ function AuthButtons({ stacked = false }: { stacked?: boolean }) {
   }
   return (
     <>
-      <Link to="/login" className={stacked ? "w-full" : ""}>
+      <Link to="/auth" className={stacked ? "w-full" : ""}>
         <Button
           variant="ghost"
           size="sm"

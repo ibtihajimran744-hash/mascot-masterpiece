@@ -1,13 +1,15 @@
 import { Button } from "@/components/ui/button";
 import {
-  ArrowRight,
   BadgeDollarSign,
+  Check,
+  Clock3,
   Copy,
   Link2,
   MousePointerClick,
   School,
   UserPlus,
   Users,
+  type LucideIcon,
 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -41,36 +43,102 @@ export interface AffiliateDataView {
   events: AffiliateEventView[];
 }
 
-function formatCents(cents: number): string {
-  return (cents / 100).toLocaleString("en-US", {
+/*
+ * Backend amounts must be stored in minor PKR units:
+ * PKR 5,000 = 500,000 paisa.
+ *
+ * The existing field names remain "Cents" so this component
+ * remains compatible with the current backend response.
+ */
+function formatPKR(amountMinor: number | undefined): string {
+  const safeAmount = Math.max(0, Number(amountMinor ?? 0));
+  const rupees = safeAmount / 100;
+
+  return new Intl.NumberFormat("en-PK", {
     style: "currency",
-    currency: "USD",
-    maximumFractionDigits: cents % 100 === 0 ? 0 : 2,
-  });
+    currency: "PKR",
+    currencyDisplay: "code",
+    maximumFractionDigits: 0,
+  }).format(rupees);
 }
 
-const EVENT_LABEL: Record<AffiliateEventView["kind"], string> = {
-  click: "Link click",
-  signup: "New signup",
-  conversion: "Qualifying purchase",
+function buildReferralUrl(link: string): string {
+  if (/^https?:\/\//i.test(link)) {
+    return link;
+  }
+
+  const origin =
+    typeof window !== "undefined" ? window.location.origin : "https://zorbi.site";
+
+  const normalizedPath = link.startsWith("/") ? link : `/${link}`;
+
+  try {
+    return new URL(normalizedPath, origin).toString();
+  } catch {
+    return `${origin}${normalizedPath}`;
+  }
+}
+
+const EVENT_META: Record<
+  AffiliateEventView["kind"],
+  { label: string; icon: LucideIcon }
+> = {
+  click: {
+    label: "Referral link click",
+    icon: MousePointerClick,
+  },
+  signup: {
+    label: "New signup",
+    icon: UserPlus,
+  },
+  conversion: {
+    label: "Qualifying purchase",
+    icon: BadgeDollarSign,
+  },
 };
 
-export function AffiliateStats({ data }: { data: AffiliateDataView }) {
+export function AffiliateStats({
+  data,
+}: {
+  data: AffiliateDataView;
+}) {
   const [copied, setCopied] = useState(false);
-  const referralUrl = `${window.location.origin}${data.link}`;
+
+  const referralUrl = buildReferralUrl(data.link);
+  const commissionRate = formatCommissionRate();
 
   const copyLink = async () => {
     try {
-      await navigator.clipboard.writeText(referralUrl);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(referralUrl);
+      } else {
+        const textArea = document.createElement("textarea");
+        textArea.value = referralUrl;
+        textArea.style.position = "fixed";
+        textArea.style.opacity = "0";
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+        document.execCommand("copy");
+        document.body.removeChild(textArea);
+      }
+
       setCopied(true);
-      toast.success("Referral link copied to clipboard.");
-      window.setTimeout(() => setCopied(false), 2500);
+      toast.success("Referral link copied.");
+
+      window.setTimeout(() => {
+        setCopied(false);
+      }, 2500);
     } catch {
-      toast.error("Could not copy the link — please copy it manually.");
+      toast.error("Could not copy the link. Please copy it manually.");
     }
   };
 
-  const statCards = [
+  const statCards: Array<{
+    icon: LucideIcon;
+    label: string;
+    value: string;
+  }> = [
     {
       icon: MousePointerClick,
       label: "Total clicks",
@@ -83,7 +151,7 @@ export function AffiliateStats({ data }: { data: AffiliateDataView }) {
     },
     {
       icon: Users,
-      label: "Converted users",
+      label: "Converted students",
       value: data.stats.convertedStudents.toLocaleString(),
     },
     {
@@ -93,59 +161,64 @@ export function AffiliateStats({ data }: { data: AffiliateDataView }) {
     },
     {
       icon: BadgeDollarSign,
-      label: "Total revenue generated",
-      value: formatCents(data.stats.revenueCents),
+      label: "Revenue generated",
+      value: formatPKR(data.stats.revenueCents),
     },
     {
       icon: BadgeDollarSign,
       label: "Commission earned",
-      value: formatCents(data.stats.commissionCents),
+      value: formatPKR(data.stats.commissionCents),
     },
     {
-      icon: BadgeDollarSign,
+      icon: Clock3,
       label: "Pending commission",
-      value: formatCents(data.stats.pendingCents),
+      value: formatPKR(data.stats.pendingCents),
     },
     {
-      icon: BadgeDollarSign,
+      icon: Check,
       label: "Paid commission",
-      value: formatCents(data.stats.paidCents),
+      value: formatPKR(data.stats.paidCents),
     },
   ];
 
   return (
     <div className="space-y-8">
-      {/* Referral link */}
-      <div className="rounded-2xl border border-border/80 bg-card p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <section className="rounded-2xl border border-border/80 bg-card p-6">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <p className="flex items-center gap-2 text-sm font-semibold tracking-tight">
               <Link2 className="size-4 text-[#5b7fd4]" />
-              Your unique referral link
+              Your referral link
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Share it anywhere — Zorbi tracks clicks, signups and commissions
-              automatically.
+
+            <p className="mt-1 max-w-xl text-sm leading-6 text-muted-foreground">
+              Share this link with students, parents, teachers, and school
+              decision-makers. Zorbi records referrals and qualifying
+              conversions automatically.
             </p>
           </div>
-          <span className="rounded-full border border-[#5b7fd4]/30 bg-[#5b7fd4]/10 px-3 py-1 text-[11px] font-semibold text-[#4a6fd6]">
-            Earn {formatCommissionRate()} per qualifying purchase
+
+          <span className="w-fit rounded-full border border-[#5b7fd4]/30 bg-[#5b7fd4]/10 px-3 py-1.5 text-xs font-semibold text-[#4a6fd6]">
+            {commissionRate} on qualifying purchases
           </span>
         </div>
-        <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-          <code className="flex-1 truncate rounded-xl border border-border/80 bg-muted/60 px-4 py-3 text-sm text-foreground">
+
+        <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+          <code className="min-w-0 flex-1 truncate rounded-xl border border-border/80 bg-muted/60 px-4 py-3 text-sm text-foreground">
             {referralUrl}
           </code>
+
           <Button
             type="button"
             variant="outline"
-            className="cursor-pointer"
+            className="cursor-pointer shrink-0"
             onClick={copyLink}
+            aria-label={copied ? "Referral link copied" : "Copy referral link"}
           >
             {copied ? (
               <>
-                <ArrowRight className="mr-2 size-4 rotate-0" />
-                Copied!
+                <Check className="mr-2 size-4" />
+                Copied
               </>
             ) : (
               <>
@@ -155,76 +228,100 @@ export function AffiliateStats({ data }: { data: AffiliateDataView }) {
             )}
           </Button>
         </div>
-      </div>
+      </section>
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {statCards.map((stat) => (
-          <div
-            key={stat.label}
-            className="rounded-2xl border border-border/80 bg-card p-5"
-          >
-            <stat.icon className="size-4 text-[#5b7fd4]" />
-            <p className="mt-3 text-xl font-bold tracking-tight">{stat.value}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{stat.label}</p>
-          </div>
-        ))}
-      </div>
+      <section
+        className="grid grid-cols-2 gap-4 lg:grid-cols-4"
+        aria-label="Affiliate statistics"
+      >
+        {statCards.map((stat) => {
+          const Icon = stat.icon;
 
-      {/* History */}
-      <div className="overflow-hidden rounded-2xl border border-border/80">
+          return (
+            <div
+              key={stat.label}
+              className="rounded-2xl border border-border/80 bg-card p-5"
+            >
+              <Icon className="size-4 text-[#5b7fd4]" />
+              <p className="mt-3 text-xl font-bold tracking-tight">
+                {stat.value}
+              </p>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                {stat.label}
+              </p>
+            </div>
+          );
+        })}
+      </section>
+
+      <section className="overflow-hidden rounded-2xl border border-border/80">
         <div className="border-b border-border/70 bg-card px-6 py-4">
-          <h3 className="text-sm font-semibold tracking-tight">
+          <h2 className="text-sm font-semibold tracking-tight">
             Referral history
-          </h3>
+          </h2>
         </div>
+
         {data.events.length === 0 ? (
-          <div className="bg-card px-6 py-12 text-center">
-            <p className="text-sm font-medium">No activity yet</p>
+          <div className="bg-card px-6 py-14 text-center">
+            <Link2 className="mx-auto size-5 text-muted-foreground" />
+
+            <p className="mt-4 text-sm font-medium">No referral activity yet</p>
+
             <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
-              Share your referral link to start earning. Clicks are recorded
-              the moment someone opens it.
+              Share your referral link with someone who can introduce Zorbi to
+              a school or join as a student.
             </p>
           </div>
         ) : (
           <ul className="divide-y divide-border/70 bg-card">
-            {data.events.slice(0, 50).map((event) => (
-              <li
-                key={event._creationTime + event.kind}
-                className="flex flex-col gap-2 px-6 py-4 text-sm sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-muted text-[11px] font-semibold text-muted-foreground">
-                    {event.kind === "click"
-                      ? "↗"
-                      : event.kind === "signup"
-                        ? "+"
-                        : "$"}
-                  </span>
-                  <div>
-                    <p className="font-medium tracking-tight">
-                      {EVENT_LABEL[event.kind]}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      ref:{event.refCode} ·{" "}
-                      {new Date(event._creationTime).toLocaleDateString("en-US", {
-                        month: "short",
-                        day: "numeric",
-                      })}
-                    </p>
+            {data.events.slice(0, 50).map((event) => {
+              const eventMeta = EVENT_META[event.kind];
+              const EventIcon = eventMeta.icon;
+              const eventDate = new Date(event._creationTime);
+
+              const dateLabel = Number.isNaN(eventDate.getTime())
+                ? "Recently"
+                : eventDate.toLocaleDateString("en-PK", {
+                    month: "short",
+                    day: "numeric",
+                    year: "numeric",
+                  });
+
+              return (
+                <li
+                  key={`${event._creationTime}-${event.kind}-${event.refCode}`}
+                  className="flex flex-col gap-3 px-6 py-4 text-sm sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-muted text-muted-foreground">
+                      <EventIcon className="size-4" />
+                    </span>
+
+                    <div className="min-w-0">
+                      <p className="truncate font-medium tracking-tight">
+                        {eventMeta.label}
+                      </p>
+
+                      <p className="truncate text-xs text-muted-foreground">
+                        Ref: {event.refCode} · {dateLabel}
+                      </p>
+                    </div>
                   </div>
-                </div>
-                <div className="flex items-center gap-3 text-xs sm:justify-end">
+
                   {event.kind === "conversion" && (
-                    <>
-                      <span className="rounded-full border border-border/80 px-2.5 py-0.5 font-medium text-muted-foreground">
-                        {event.customerKind === "school" ? "School" : "Student"}
+                    <div className="flex flex-wrap items-center gap-2 text-xs sm:justify-end">
+                      <span className="rounded-full border border-border/80 px-2.5 py-1 font-medium text-muted-foreground">
+                        {event.customerKind === "school"
+                          ? "School"
+                          : "Student"}
                       </span>
+
                       <span className="font-semibold text-foreground">
-                        +{formatCents(event.commissionCents ?? 0)}
+                        +{formatPKR(event.commissionCents)}
                       </span>
+
                       <span
-                        className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                        className={`rounded-full px-2.5 py-1 font-semibold ${
                           event.status === "paid"
                             ? "bg-emerald-500/10 text-emerald-600"
                             : "bg-amber-500/10 text-amber-600"
@@ -232,25 +329,24 @@ export function AffiliateStats({ data }: { data: AffiliateDataView }) {
                       >
                         {event.status === "paid" ? "Paid" : "Pending"}
                       </span>
-                    </>
+                    </div>
                   )}
-                </div>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
         )}
-      </div>
+      </section>
 
       <p className="text-xs leading-5 text-muted-foreground">
-        Commission is earned only on qualifying purchases made through your
-        referral link. Pending commissions become payable once payments
-        confirm. This is a referral program — not an investment, MLM or
-        multi-level scheme.{" "}
+        Commissions are paid only for verified qualifying purchases attributed
+        to your referral link. Earnings are not guaranteed, and this program
+        is not an investment, MLM, or multi-level scheme.{" "}
         <Link
           to="/pricing"
           className="font-medium text-foreground underline underline-offset-2 hover:opacity-70"
         >
-          Learn more
+          View pricing
         </Link>
       </p>
     </div>

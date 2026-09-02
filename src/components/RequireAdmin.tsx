@@ -1,5 +1,6 @@
+import { api } from "@/convex/_generated/api";
 import { useAuth } from "@/hooks/use-auth";
-import { isAdminUser } from "@/lib/admin";
+import { useQuery } from "convex/react";
 import { Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router";
@@ -19,6 +20,10 @@ import { Navigate, useLocation } from "react-router";
 export function RequireAdmin({ children }: { children: ReactNode }) {
   const { isLoading, isAuthenticated, user } = useAuth();
   const location = useLocation();
+  const adminStatus = useQuery(
+    api.competitions.isAdmin,
+    isAuthenticated ? {} : "skip",
+  );
 
   if (isLoading) {
     return (
@@ -31,14 +36,26 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
   if (!isAuthenticated) {
     return (
       <Navigate
-        to={`/login?returnTo=${encodeURIComponent(location.pathname)}`}
+        to={`/auth?returnTo=${encodeURIComponent(location.pathname)}`}
         replace
       />
     );
   }
 
-  // Check admin status server-side via the user document
-  if (!user || !isAdminUser(user)) {
+  // The first-admin bootstrap is intentionally shown by Admin.tsx when no
+  // platform admin exists yet. Do not redirect that first authenticated user
+  // before they can claim the one-time bootstrap flow.
+  if (adminStatus === undefined) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-background">
+        <Loader2 className="size-6 animate-spin text-muted-foreground" />
+      </main>
+    );
+  }
+
+  // Once an admin exists, non-admin users must never see the admin portal.
+  // The Convex functions enforce the same rule server-side.
+  if (!user || (!adminStatus.isAdmin && adminStatus.anyAdminExists)) {
     return <Navigate to="/" replace />;
   }
 
