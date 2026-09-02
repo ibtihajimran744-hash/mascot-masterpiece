@@ -113,9 +113,9 @@ export default function CampusPartners() {
         city: form.city,
         phone: form.phone,
         currentRole: form.currentRole as "student" | "graduate" | "teacher" | "counsellor" | "professional" | "other",
-        affiliation: form.affiliation,
+        schoolAffiliation: form.affiliation,
         whyPartner: form.whyPartner,
-        outreachPlan: form.outreachPlan,
+        
         outreachMethods: form.outreachMethods,
         agreedToTerms: true,
         agreedNoSpam: true,

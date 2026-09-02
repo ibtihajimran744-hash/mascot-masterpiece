@@ -90,13 +90,13 @@ export default function CampusPartnerDashboard() {
     try {
       await submitIntro({
         schoolName: introForm.schoolName,
-        city: introForm.city || undefined,
-        country: introForm.country || undefined,
+        city: introForm.city || "",
+        country: introForm.country || "",
         website: introForm.website || undefined,
         contactName: introForm.contactName || undefined,
         contactRole: introForm.contactRole || undefined,
-        contactEmail: introForm.contactEmail || undefined,
-        relationship: introForm.relationship || undefined,
+        contactEmailOrPhone: introForm.contactEmail || undefined,
+        relationship: introForm.relationship || "",
         notes: introForm.notes || undefined,
       });
       setIntroSuccess(true);
@@ -263,7 +263,7 @@ export default function CampusPartnerDashboard() {
                 {attributions.map((attr) => (
                   <div key={attr._id} className="flex items-center justify-between rounded-xl border border-border/80 bg-card px-4 py-3">
                     <div>
-                      <p className="text-sm font-medium">{attr.schoolName}</p>
+                      <p className="text-sm font-medium">Referred school</p>
                       <p className="text-xs text-muted-foreground">Applied {new Date(attr.lockedAt).toLocaleDateString()}</p>
                     </div>
                     <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_COLORS[attr.status] ?? "bg-muted text-muted-foreground"}`}>
@@ -293,9 +293,9 @@ export default function CampusPartnerDashboard() {
                 {commissions.map((c) => (
                   <div key={c._id} className="flex items-center justify-between rounded-lg border border-border/80 bg-card px-4 py-3">
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">{c.schoolName}</p>
+                      <p className="truncate text-sm font-medium">Referred school</p>
                       <p className="text-xs text-muted-foreground">
-                        Month {c.subscriptionMonth}/12 &middot; PKR {c.netAmount.toLocaleString()} &times; {(c.commissionRate * 100).toFixed(0)}%
+                        Month {c.subscriptionMonth}/12 &middot; PKR {c.netRevenue.toLocaleString()} &times; {(c.commissionRate * 100).toFixed(0)}%
                       </p>
                     </div>
                     <div className="flex items-center gap-3">

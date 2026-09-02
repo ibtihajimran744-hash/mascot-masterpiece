@@ -982,6 +982,166 @@ const schema = defineSchema(
     })
       .index("by_actor", ["actorUserId"])
       .index("by_target", ["targetSchoolId"]),
+
+    // ── Campus Partner Program ──────────────────────────────────────────
+
+    campusPartnerApplications: defineTable({
+      userId: v.id("users"),
+      fullName: v.string(),
+      country: v.string(),
+      city: v.string(),
+      phone: v.string(),
+      currentRole: v.string(),
+      schoolAffiliation: v.string(),
+      whyPartner: v.string(),
+      outreachMethods: v.array(v.string()),
+      ageConfirm: v.boolean(),
+      termsAgree: v.boolean(),
+      noSpamAgree: v.boolean(),
+      status: v.union(
+        v.literal("draft"),
+        v.literal("submitted"),
+        v.literal("under_review"),
+        v.literal("additional_info"),
+        v.literal("approved"),
+        v.literal("rejected"),
+        v.literal("suspended"),
+      ),
+      reviewedBy: v.optional(v.id("users")),
+      reviewNote: v.optional(v.string()),
+      createdAt: v.number(),
+      updatedAt: v.number(),
+    })
+      .index("by_user", ["userId"])
+      .index("by_status", ["status"]),
+
+    campusPartnerProfiles: defineTable({
+      userId: v.id("users"),
+      applicationId: v.id("campusPartnerApplications"),
+      partnerCode: v.string(),
+      referralLink: v.string(),
+      fullName: v.string(),
+      country: v.string(),
+      city: v.string(),
+      status: v.union(v.literal("active"), v.literal("suspended")),
+      approvedAt: v.number(),
+      suspendedAt: v.optional(v.number()),
+      createdAt: v.number(),
+    })
+      .index("by_user", ["userId"])
+      .index("by_code", ["partnerCode"]),
+
+    campusReferralVisits: defineTable({
+      partnerUserId: v.id("users"),
+      partnerCode: v.string(),
+      ipHash: v.optional(v.string()),
+      userAgent: v.optional(v.string()),
+      createdAt: v.number(),
+    })
+      .index("by_partner", ["partnerUserId"])  
+      .index("by_code", ["partnerCode"]),
+
+    campusReferralAttributions: defineTable({
+      partnerUserId: v.id("users"),
+      partnerCode: v.string(),
+      applicationId: v.id("foundingApplications"),
+      lockedAt: v.number(),
+      status: v.union(v.literal("active"), v.literal("reversed"), v.literal("disputed")),
+      reversedReason: v.optional(v.string()),
+      createdAt: v.number(),
+    })
+      .index("by_partner", ["partnerUserId"])
+      .index("by_application", ["applicationId"]),
+
+    campusSchoolIntroductions: defineTable({
+      partnerUserId: v.id("users"),
+      schoolName: v.string(),
+      country: v.string(),
+      city: v.string(),
+      website: v.optional(v.string()),
+      contactName: v.optional(v.string()),
+      contactRole: v.optional(v.string()),
+      contactEmailOrPhone: v.optional(v.string()),
+      relationship: v.string(),
+      notes: v.optional(v.string()),
+      status: v.union(v.literal("submitted"), v.literal("reviewed"), v.literal("archived")),
+      createdAt: v.number(),
+    })
+      .index("by_partner", ["partnerUserId"]),
+
+    campusCommissionLedger: defineTable({
+      partnerUserId: v.id("users"),
+      partnerCode: v.string(),
+      schoolId: v.optional(v.id("schoolProfiles")),
+      schoolPaymentId: v.optional(v.id("foundingPayments")),
+      grossAmount: v.number(),
+      excludedAmount: v.number(),
+      netRevenue: v.number(),
+      commissionRate: v.number(),
+      commissionAmount: v.number(),
+      subscriptionMonth: v.number(),
+      currency: v.string(),
+      status: v.union(
+        v.literal("pending"),
+        v.literal("cleared"),
+        v.literal("paid"),
+        v.literal("reversed"),
+      ),
+      reversalReason: v.optional(v.string()),
+      idempotencyKey: v.string(),
+      createdAt: v.number(),
+      clearanceAt: v.optional(v.number()),
+      approvedAt: v.optional(v.number()),
+      paidAt: v.optional(v.number()),
+    })
+      .index("by_partner", ["partnerUserId"])
+      .index("by_idempotency", ["idempotencyKey"]),
+
+    campusPayoutAccounts: defineTable({
+      partnerUserId: v.id("users"),
+      method: v.union(v.literal("jazzcash"), v.literal("easypaisa"), v.literal("bank_transfer")),
+      accountTitle: v.string(),
+      accountNumber: v.string(),
+      bankName: v.optional(v.string()),
+      iban: v.optional(v.string()),
+      createdAt: v.number(),
+      updatedAt: v.number(),
+    })
+      .index("by_partner", ["partnerUserId"]),
+
+    campusPayouts: defineTable({
+      partnerUserId: v.id("users"),
+      amount: v.number(),
+      currency: v.string(),
+      commissionEntryIds: v.array(v.id("campusCommissionLedger")),
+      method: v.string(),
+      accountDetails: v.string(),
+      status: v.union(
+        v.literal("requested"),
+        v.literal("under_review"),
+        v.literal("approved"),
+        v.literal("paid"),
+        v.literal("rejected"),
+      ),
+      paymentReference: v.optional(v.string()),
+      reviewedBy: v.optional(v.id("users")),
+      reviewedAt: v.optional(v.number()),
+      createdAt: v.number(),
+      approvedAt: v.optional(v.number()),
+      paidAt: v.optional(v.number()),
+    })
+      .index("by_partner", ["partnerUserId"])  
+      .index("by_status", ["status"]),
+
+    campusAuditLog: defineTable({
+      actorUserId: v.id("users"),
+      action: v.string(),
+      targetPartnerUserId: v.optional(v.id("users")),
+      details: v.optional(v.string()),
+      createdAt: v.number(),
+    })
+      .index("by_actor", ["actorUserId"])  
+      .index("by_target", ["targetPartnerUserId"]),
   },
   {
     schemaValidation: false,

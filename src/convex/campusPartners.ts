@@ -14,9 +14,8 @@
  */
 
 import { v } from "convex/values";
-import { query, mutation, internalMutation, internalQuery } from "./_generated/server";
+import { query, mutation, internalMutation } from "./_generated/server";
 import { requireUser, requirePlatformAdmin, sanitizeString } from "./lib/auth";
-import type { Id } from "./_generated/dataModel";
 
 const COMMISSION_RATE = 0.30;
 const CLEARANCE_DAYS = 30;
@@ -82,9 +81,8 @@ export const submitApplication = mutation({
       v.literal("student"), v.literal("graduate"), v.literal("teacher"),
       v.literal("counsellor"), v.literal("professional"), v.literal("other"),
     ),
-    affiliation: v.string(),
+    schoolAffiliation: v.string(),
     whyPartner: v.string(),
-    outreachPlan: v.string(),
     outreachMethods: v.array(v.string()),
     agreedToTerms: v.boolean(),
     agreedNoSpam: v.boolean(),
@@ -126,13 +124,12 @@ export const submitApplication = mutation({
       city: sanitizeString(args.city, 100),
       phone: sanitizeString(args.phone, 20),
       currentRole: args.currentRole,
-      affiliation: sanitizeString(args.affiliation, 200),
+      schoolAffiliation: sanitizeString(args.schoolAffiliation, 200),
       whyPartner: sanitizeString(args.whyPartner, 1000),
-      outreachPlan: sanitizeString(args.outreachPlan, 1000),
       outreachMethods: args.outreachMethods.map((m) => sanitizeString(m, 100)),
-      agreedToTerms: true,
-      agreedNoSpam: true,
-      ageConfirmation: true,
+      termsAgree: true,
+      noSpamAgree: true,
+      ageConfirm: true,
       status: "submitted",
       createdAt: now,
       updatedAt: now,
@@ -221,10 +218,7 @@ export const partnerOverview = query({
       referralLink: profile.referralLink,
       linkClicks: visits.length,
       totalAttributions: activeAttributions.length,
-      underReview: activeAttributions.filter((a) => {
-        // School application submitted but not yet approved
-        return true; // simplified — we show all active attributions
-      }).length,
+      underReview: activeAttributions.length,
       verifiedSchools: activeAttributions.length,
       pendingCommission,
       clearedCommission,
@@ -257,10 +251,11 @@ export const partnerAttributions = query({
 
     return Promise.all(
       attributions.map(async (attr) => {
-        const app = await ctx.db.get(attr.schoolApplicationId);
+        const app = await ctx.db.get(attr.applicationId);
+        const user = app ? await ctx.db.get(app.userId) : null;
         return {
           ...attr,
-          schoolName: app?.schoolName ?? attr.schoolName,
+          applicantEmail: user?.email ?? null,
           applicationStatus: app?.status ?? "unknown",
         };
       }),
@@ -335,14 +330,13 @@ export const partnerIntroductions = query({
 export const submitSchoolIntroduction = mutation({
   args: {
     schoolName: v.string(),
-    city: v.optional(v.string()),
-    country: v.optional(v.string()),
+    country: v.string(),
+    city: v.string(),
     website: v.optional(v.string()),
     contactName: v.optional(v.string()),
     contactRole: v.optional(v.string()),
-    contactEmail: v.optional(v.string()),
-    contactPhone: v.optional(v.string()),
-    relationship: v.optional(v.string()),
+    contactEmailOrPhone: v.optional(v.string()),
+    relationship: v.string(),
     notes: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -359,18 +353,16 @@ export const submitSchoolIntroduction = mutation({
     const now = Date.now();
     await ctx.db.insert("campusSchoolIntroductions", {
       partnerUserId: userId,
-      partnerCode: profile.partnerCode,
       schoolName: sanitizeString(args.schoolName, 200),
-      city: args.city ? sanitizeString(args.city, 100) : undefined,
-      country: args.country ? sanitizeString(args.country, 100) : undefined,
+      country: sanitizeString(args.country, 100),
+      city: sanitizeString(args.city, 100),
       website: args.website ? sanitizeString(args.website, 200) : undefined,
       contactName: args.contactName ? sanitizeString(args.contactName, 100) : undefined,
       contactRole: args.contactRole ? sanitizeString(args.contactRole, 100) : undefined,
-      contactEmail: args.contactEmail ? sanitizeString(args.contactEmail, 200) : undefined,
-      contactPhone: args.contactPhone ? sanitizeString(args.contactPhone, 20) : undefined,
-      relationship: args.relationship ? sanitizeString(args.relationship, 200) : undefined,
+      contactEmailOrPhone: args.contactEmailOrPhone ? sanitizeString(args.contactEmailOrPhone, 200) : undefined,
+      relationship: sanitizeString(args.relationship, 200),
       notes: args.notes ? sanitizeString(args.notes, 2000) : undefined,
-      status: "new",
+      status: "submitted",
       createdAt: now,
     });
 
@@ -413,7 +405,7 @@ export const updatePayoutAccount = mutation({
         accountNumber: sanitizeString(args.accountNumber, 50),
         bankName: args.bankName ? sanitizeString(args.bankName, 100) : undefined,
         iban: args.iban ? sanitizeString(args.iban, 50) : undefined,
-        isDefault: true,
+        updatedAt: now,
       });
     } else {
       await ctx.db.insert("campusPayoutAccounts", {
@@ -423,20 +415,10 @@ export const updatePayoutAccount = mutation({
         accountNumber: sanitizeString(args.accountNumber, 50),
         bankName: args.bankName ? sanitizeString(args.bankName, 100) : undefined,
         iban: args.iban ? sanitizeString(args.iban, 50) : undefined,
-        isDefault: true,
         createdAt: now,
+        updatedAt: now,
       });
     }
-
-    // Also update the profile snapshot
-    await ctx.db.patch(profile._id, {
-      payoutMethod: args.method,
-      payoutAccountTitle: sanitizeString(args.accountTitle, 100),
-      payoutAccountNumber: sanitizeString(args.accountNumber, 50),
-      payoutBankName: args.bankName ? sanitizeString(args.bankName, 100) : undefined,
-      payoutIban: args.iban ? sanitizeString(args.iban, 50) : undefined,
-      updatedAt: now,
-    });
 
     return { ok: true };
   },
@@ -456,7 +438,13 @@ export const requestPayout = mutation({
       throw new Error("You must be an approved Campus Partner.");
     }
 
-    if (!profile.payoutMethod || !profile.payoutAccountTitle || !profile.payoutAccountNumber) {
+    // Get payout account
+    const payoutAccount = await ctx.db
+      .query("campusPayoutAccounts")
+      .withIndex("by_partner", (q) => q.eq("partnerUserId", userId))
+      .first();
+
+    if (!payoutAccount) {
       throw new Error("Please configure your payout account first.");
     }
 
@@ -474,12 +462,12 @@ export const requestPayout = mutation({
     }
 
     // Check for existing pending payout
-    const existingPayout = await ctx.db
+    const existingPayouts = await ctx.db
       .query("campusPayouts")
       .withIndex("by_partner", (q) => q.eq("partnerUserId", userId))
       .collect();
 
-    const hasPending = existingPayout.some(
+    const hasPending = existingPayouts.some(
       (p) => p.status === "requested" || p.status === "under_review" || p.status === "approved",
     );
 
@@ -488,23 +476,24 @@ export const requestPayout = mutation({
     }
 
     const now = Date.now();
+    const accountDetails = [
+      payoutAccount.method,
+      payoutAccount.accountTitle,
+      payoutAccount.accountNumber,
+      payoutAccount.bankName,
+      payoutAccount.iban,
+    ].filter(Boolean).join(" | ");
+
     const payoutId = await ctx.db.insert("campusPayouts", {
       partnerUserId: userId,
       commissionEntryIds: clearedCommissions.map((c) => c._id),
       amount: totalCleared,
-      method: profile.payoutMethod,
-      accountTitle: profile.payoutAccountTitle,
-      accountNumber: profile.payoutAccountNumber,
-      bankName: profile.payoutBankName,
-      iban: profile.payoutIban,
+      currency: "PKR",
+      method: payoutAccount.method,
+      accountDetails,
       status: "requested",
       createdAt: now,
     });
-
-    // Mark commissions as requested (reserved)
-    for (const c of clearedCommissions) {
-      await ctx.db.patch(c._id, { payoutId });
-    }
 
     // Audit
     await ctx.db.insert("campusAuditLog", {
@@ -592,7 +581,7 @@ export const lockReferralAttribution = mutation({
     // Check if already attributed
     const existing = await ctx.db
       .query("campusReferralAttributions")
-      .withIndex("by_application", (q) => q.eq("schoolApplicationId", args.schoolApplicationId))
+      .withIndex("by_application", (q) => q.eq("applicationId", args.schoolApplicationId))
       .first();
 
     if (existing && existing.status === "active") {
@@ -603,10 +592,10 @@ export const lockReferralAttribution = mutation({
     await ctx.db.insert("campusReferralAttributions", {
       partnerUserId: profile.userId,
       partnerCode: args.partnerCode,
-      schoolApplicationId: args.schoolApplicationId,
-      schoolName: app.schoolName,
+      applicationId: args.schoolApplicationId,
       lockedAt: now,
       status: "active",
+      createdAt: now,
     });
 
     return { ok: true };
@@ -635,30 +624,15 @@ export const createCommissionEntry = internalMutation({
     // Find active attribution for this school application
     const attribution = await ctx.db
       .query("campusReferralAttributions")
-      .withIndex("by_application", (q) => q.eq("schoolApplicationId", args.schoolApplicationId))
+      .withIndex("by_application", (q) => q.eq("applicationId", args.schoolApplicationId))
       .first();
 
     if (!attribution || attribution.status !== "active") {
       return { ok: false, reason: "No active referral attribution." };
     }
 
-    // Determine subscription month (count existing commissions for this school)
-    const existingCommissions = await ctx.db
-      .query("campusCommissionLedger")
-      .withIndex("by_application", (q) => q.eq("schoolApplicationId", args.schoolApplicationId))
-      .collect();
-
-    const validCommissions = existingCommissions.filter(
-      (c) => c.status !== "reversed" && c.status !== "paid",
-    );
-    const nextMonth = validCommissions.length + 1;
-
-    if (nextMonth > MAX_COMMISSION_MONTHS) {
-      return { ok: false, reason: "Maximum commission months reached." };
-    }
-
-    // Idempotency check
-    const idempotencyKey = `comm-${args.schoolPaymentId}-${nextMonth}`;
+    // Idempotency check using schoolPaymentId (one commission per payment)
+    const idempotencyKey = `comm-${args.schoolPaymentId}`;
     const existing = await ctx.db
       .query("campusCommissionLedger")
       .withIndex("by_idempotency", (q) => q.eq("idempotencyKey", idempotencyKey))
@@ -668,19 +642,32 @@ export const createCommissionEntry = internalMutation({
       return { ok: false, reason: "Commission already recorded for this payment." };
     }
 
-    const netAmount = args.paymentAmount;
-    const commissionAmount = Math.round(netAmount * COMMISSION_RATE);
+    // Determine subscription month (count existing commissions for this school application)
+    const allCommissions = await ctx.db
+      .query("campusCommissionLedger")
+      .withIndex("by_partner", (q) => q.eq("partnerUserId", attribution.partnerUserId))
+      .collect();
+
+    const schoolCommissions = allCommissions.filter(
+      (c) => c.schoolPaymentId !== args.schoolPaymentId && c.status !== "reversed",
+    );
+    const nextMonth = schoolCommissions.length + 1;
+
+    if (nextMonth > MAX_COMMISSION_MONTHS) {
+      return { ok: false, reason: "Maximum commission months reached." };
+    }
+
+    const netRevenue = args.paymentAmount;
+    const commissionAmount = Math.round(netRevenue * COMMISSION_RATE);
     const now = Date.now();
 
     await ctx.db.insert("campusCommissionLedger", {
       partnerUserId: attribution.partnerUserId,
       partnerCode: attribution.partnerCode,
-      schoolApplicationId: args.schoolApplicationId,
       schoolPaymentId: args.schoolPaymentId,
-      schoolName: args.schoolName,
       grossAmount: args.paymentAmount,
       excludedAmount: 0,
-      netAmount,
+      netRevenue,
       commissionRate: COMMISSION_RATE,
       commissionAmount,
       subscriptionMonth: nextMonth,
@@ -707,10 +694,9 @@ export const clearCommissions = internalMutation({
   handler: async (ctx) => {
     const clearanceThreshold = Date.now() - CLEARANCE_DAYS * 24 * 60 * 60 * 1000;
 
-    const pending = await ctx.db
-      .query("campusCommissionLedger")
-      .withIndex("by_status", (q) => q.eq("status", "pending"))
-      .collect();
+    // Scan all commissions and filter by status on the server
+    const all = await ctx.db.query("campusCommissionLedger").collect();
+    const pending = all.filter((e) => e.status === "pending");
 
     let cleared = 0;
     for (const entry of pending) {
@@ -816,7 +802,7 @@ export const adminApprovePartner = mutation({
 
     const app = await ctx.db.get(args.applicationId);
     if (!app) throw new Error("Application not found.");
-    if (app.status !== "submitted" && app.status !== "under_review" && app.status !== "additional_info_required") {
+    if (app.status !== "submitted" && app.status !== "under_review" && app.status !== "additional_info") {
       throw new Error("Application is not in a reviewable state.");
     }
 
@@ -835,27 +821,25 @@ export const adminApprovePartner = mutation({
     const referralLink = `https://zorbi.site/founding-schools?ref=${partnerCode}`;
 
     // Create partner profile
-    const profileId = await ctx.db.insert("campusPartnerProfiles", {
+    await ctx.db.insert("campusPartnerProfiles", {
       userId: app.userId,
       applicationId: app._id,
       partnerCode,
       referralLink,
+      fullName: app.fullName,
+      country: app.country,
+      city: app.city,
       status: "active",
+      approvedAt: now,
       createdAt: now,
-      updatedAt: now,
     });
 
     // Update application status
     await ctx.db.patch(args.applicationId, {
       status: "approved",
+      reviewedBy: adminId,
       updatedAt: now,
     });
-
-    // Set user role if not already set
-    const user = await ctx.db.get(app.userId);
-    if (user && !user.role) {
-      await ctx.db.patch(app.userId, { role: "user" });
-    }
 
     // Audit
     await ctx.db.insert("campusAuditLog", {
@@ -866,7 +850,7 @@ export const adminApprovePartner = mutation({
       createdAt: now,
     });
 
-    return { ok: true, partnerCode, profileId };
+    return { ok: true, partnerCode };
   },
 });
 
@@ -885,7 +869,8 @@ export const adminRejectPartner = mutation({
     const now = Date.now();
     await ctx.db.patch(args.applicationId, {
       status: "rejected",
-      reviewNotes: sanitizeString(args.reason, 500),
+      reviewNote: sanitizeString(args.reason, 500),
+      reviewedBy: adminId,
       updatedAt: now,
     });
 
@@ -920,6 +905,7 @@ export const adminApprovePayout = mutation({
       status: "approved",
       reviewedBy: adminId,
       reviewedAt: now,
+      approvedAt: now,
     });
 
     await ctx.db.insert("campusAuditLog", {
@@ -959,7 +945,7 @@ export const adminMarkPayoutPaid = mutation({
     // Mark commission entries as paid
     for (const entryId of payout.commissionEntryIds) {
       const entry = await ctx.db.get(entryId);
-      if (entry) {
+      if (entry && entry.status !== "paid") {
         await ctx.db.patch(entryId, {
           status: "paid",
           paidAt: now,
@@ -1026,9 +1012,16 @@ export const adminSuspendPartner = mutation({
 
     if (!profile) throw new Error("Partner not found.");
 
+    const now = Date.now();
     await ctx.db.patch(profile._id, {
       status: "suspended",
-      updatedAt: Date.now(),
+      suspendedAt: now,
+    });
+
+    // Also suspend the application
+    await ctx.db.patch(profile.applicationId, {
+      status: "suspended",
+      updatedAt: now,
     });
 
     await ctx.db.insert("campusAuditLog", {
@@ -1036,7 +1029,7 @@ export const adminSuspendPartner = mutation({
       action: "partner_suspended",
       targetPartnerUserId: args.partnerUserId,
       details: sanitizeString(args.reason, 500),
-      createdAt: Date.now(),
+      createdAt: now,
     });
 
     return { ok: true };
