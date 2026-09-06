@@ -703,7 +703,7 @@ export const clearCommissions = internalMutation({
       if (entry.createdAt <= clearanceThreshold) {
         await ctx.db.patch(entry._id, {
           status: "cleared",
-          clearanceAt: Date.now(),
+          clearedAt: Date.now(),
         });
         cleared++;
       }
@@ -802,7 +802,7 @@ export const adminApprovePartner = mutation({
 
     const app = await ctx.db.get(args.applicationId);
     if (!app) throw new Error("Application not found.");
-    if (app.status !== "submitted" && app.status !== "under_review" && app.status !== "additional_info") {
+    if (app.status !== "submitted" && app.status !== "under_review" && app.status !== "additional_info_required") {
       throw new Error("Application is not in a reviewable state.");
     }
 
@@ -869,7 +869,7 @@ export const adminRejectPartner = mutation({
     const now = Date.now();
     await ctx.db.patch(args.applicationId, {
       status: "rejected",
-      reviewNote: sanitizeString(args.reason, 500),
+      reviewNotes: sanitizeString(args.reason, 500),
       reviewedBy: adminId,
       updatedAt: now,
     });
@@ -904,7 +904,6 @@ export const adminApprovePayout = mutation({
     await ctx.db.patch(args.payoutId, {
       status: "approved",
       reviewedBy: adminId,
-      reviewedAt: now,
       approvedAt: now,
     });
 
@@ -1015,7 +1014,6 @@ export const adminSuspendPartner = mutation({
     const now = Date.now();
     await ctx.db.patch(profile._id, {
       status: "suspended",
-      suspendedAt: now,
     });
 
     // Also suspend the application

@@ -849,7 +849,7 @@ export const adminListWaitlist = query({
         createdAt: row.createdAt,
         updatedAt: row.updatedAt ?? null,
         adminReviewedAt: row.adminReviewedAt ?? null,
-        adminReviewNote: row.adminReviewNote ?? null,
+        adminReviewNotes: row.adminReviewNotes ?? null,
       }));
   },
 });
@@ -881,7 +881,7 @@ export const adminVerifyWaitlistEntry = mutation({
           foundingPartnerStatus: "approved",
           adminReviewedAt: now,
           adminReviewedBy: userId,
-          adminReviewNote: args.note?.trim().slice(0, 500) || undefined,
+          adminReviewNotes: args.note?.trim().slice(0, 500) || undefined,
           welcomeEmailStatus: "pending",
           welcomeEmailSentAt: undefined,
           welcomeEmailMessageId: undefined,
@@ -921,7 +921,7 @@ export const adminVerifyWaitlistEntry = mutation({
       foundingPartnerStatus: approvingFoundingPartner && institutionApplicant ? "approved" : record.foundingPartnerStatus,
       adminReviewedAt: now,
       adminReviewedBy: userId,
-      adminReviewNote: args.note?.trim().slice(0, 500) || undefined,
+      adminReviewNotes: args.note?.trim().slice(0, 500) || undefined,
       otpCode: undefined,
       otpExpiry: undefined,
       otpSentAt: undefined,
@@ -965,7 +965,7 @@ export const adminRejectWaitlistEntry = mutation({
       verificationStatus: "rejected",
       adminReviewedAt: now,
       adminReviewedBy: userId,
-      adminReviewNote: args.note?.trim().slice(0, 500) || undefined,
+      adminReviewNotes: args.note?.trim().slice(0, 500) || undefined,
       updatedAt: now,
     });
 

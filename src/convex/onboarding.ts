@@ -282,7 +282,7 @@ export const completeOnboarding = mutation({
       if (args.totalStaffCount === undefined || args.totalStaffCount < 1) throw new Error("Please enter the total staff count.");
       requireList(args.staffRoleCategories, "staff department");
       requireText(args.schoolContactEmail, "the school's official contact email");
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(args.schoolContactEmail.trim())) throw new Error("Please enter a valid school contact email.");
+      if (!args.schoolContactEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(args.schoolContactEmail.trim())) throw new Error("Please enter a valid school contact email.");
       requireText(args.schoolGoals, "your school's goals");
       requireText(args.institutionalChallenge, "your institution's biggest challenge");
       requireText(args.preferredSlug, "your preferred school URL slug");

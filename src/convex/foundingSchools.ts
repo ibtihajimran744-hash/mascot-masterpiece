@@ -66,7 +66,7 @@ export const submitApplication = mutation({
     requiredText(args.institutionAddress, "Institution address");
     requiredText(args.curriculum, "Curriculum or education board");
     requiredText(args.schoolContactEmail, "Official school contact email");
-    if (!validateEmail(args.schoolContactEmail)) throw new Error("Please enter a valid school contact email.");
+    if (!args.schoolContactEmail || !validateEmail(args.schoolContactEmail)) throw new Error("Please enter a valid school contact email.");
     requiredText(args.schoolGoals, "School goals");
     requiredText(args.institutionalChallenge, "Institutional challenge");
     requiredText(args.description, "School description");
@@ -534,7 +534,7 @@ export const adminReviewPayment = mutation({
 
     const now = Date.now();
     await ctx.db.patch(args.paymentId, {
-      status: args.status,
+      status: args.status === "resubmission_required" ? "rejected" : args.status,
       reviewedBy: userId,
       reviewedAt: now,
       reviewNotes: args.notes ? sanitizeString(args.notes, 500) : undefined,

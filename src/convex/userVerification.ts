@@ -18,7 +18,7 @@ export const adminVerifyUser = mutation({
     await ctx.db.patch(args.userId, {
       verificationStatus: args.status,
       verifiedAt: args.status === "verified" ? now : undefined,
-      verifiedBy: args.status === "verified" ? admin._id : undefined,
+      verifiedBy: args.status === "verified" ? admin.userId : undefined,
     });
 
     if (user.email && args.status !== "pending") {
