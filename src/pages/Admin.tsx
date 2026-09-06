@@ -1,18 +1,23 @@
 import { api } from "@/convex/_generated/api";
 import { useAction, useMutation, useQuery } from "convex/react";
-import { useState } from "react";
+import { useState, Component, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   CheckCircle2,
   Clock3,
+  CreditCard,
+  ExternalLink,
   Eye,
+  FileText,
   Loader2,
   Mail,
   Search,
   Sparkles,
+  TrendingUp,
   X,
+  XCircle,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -65,15 +70,180 @@ type RegisteredUser = {
   role: string | null;
   onboardingRole: string | null;
   onboardingCompleted: boolean;
+  verificationStatus?: string | null;
+  verifiedAt?: number | null;
+  city?: string | null;
+  country?: string | null;
+  school?: string | null;
+  classOrLevel?: string | null;
+  educationLevel?: string | null;
   createdAt: number;
+  subjects?: string[];
+  primaryGoal?: string | null;
+  learningGoals?: string[];
+  biggestChallenge?: string | null;
+  childName?: string | null;
+  childSchool?: string | null;
+  institutionType?: string | null;
+  teachingRole?: string | null;
+  studentCount?: string | null;
+  counsellingArea?: string | null;
+  referralCode?: string | null;
 };
 
+class QueryErrorBoundary extends Component<
+  { fallback?: ReactNode; children: ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props: { fallback?: ReactNode; children: ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidCatch(error: unknown) {
+    console.warn("[Admin] Query error handled gracefully:", error);
+  }
+  render() {
+    if (this.state.hasError) {
+      return this.props.fallback ?? null;
+    }
+    return this.props.children;
+  }
+}
+
+function WaitlistStatsFallback({ entries }: { entries?: WaitlistEntry[] | null }) {
+  const total = entries ? entries.filter((e) => e.verified).length : "—";
+  const totalAll = entries ? entries.length : "—";
+  const pending = entries ? entries.filter((e) => !e.verified).length : "—";
+  const thisWeek = entries
+    ? entries.filter((e) => Date.now() - e.createdAt < 7 * 86_400_000).length
+    : "—";
+
+  return (
+    <section className="rounded-2xl border border-border/80 bg-card p-6">
+      <h2 className="text-lg font-semibold tracking-tight">Platform &amp; Waitlist Overview</h2>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="Verified Accounts" value={total} />
+        <StatCard label="All-Time Waitlist" value={totalAll} />
+        <StatCard label="Pending Verifications" value={pending} />
+        <StatCard label="New This Week" value={thisWeek} />
+      </div>
+    </section>
+  );
+}
+
+function WaitlistStatsCard({ fallbackEntries }: { fallbackEntries?: WaitlistEntry[] | null }) {
+  const overview = useQuery(api.users.adminOverview, {});
+  const waitlistStats = useQuery(api.waitlist.adminStats, {});
+
+  if (overview) {
+    return (
+      <section className="rounded-2xl border border-border/80 bg-card p-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-lg font-semibold tracking-tight">System Overview</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Live metrics across registered users, school network, payments, and partner referrals.
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-600">
+            <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            Live Sync
+          </span>
+        </div>
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard label="Registered Accounts" value={overview.registeredUsers} />
+          <StatCard label="Waitlist Entries" value={overview.waitlistEntries} />
+          <StatCard label="Pending Review" value={overview.pendingVerifications} />
+          <StatCard label="Verified Total" value={overview.verifiedUsers} />
+          <StatCard label="Founding Applications" value={overview.schoolApplications} />
+          <StatCard label="Pending Payments" value={overview.pendingPayments} />
+          <StatCard label="Partner Schools" value={overview.approvedSchools} />
+          <StatCard label="Affiliate Referrals" value={overview.affiliateConversions} />
+        </div>
+      </section>
+    );
+  }
+
+  if (waitlistStats) {
+    return (
+      <section className="rounded-2xl border border-border/80 bg-card p-6">
+        <h2 className="text-lg font-semibold tracking-tight">Waitlist &amp; Onboarding</h2>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard label="Total Verified" value={waitlistStats.total} />
+          <StatCard label="All Time" value={waitlistStats.totalAll} />
+          <StatCard label="Pending" value={waitlistStats.pending} />
+          <StatCard label="This Week" value={waitlistStats.thisWeek} />
+        </div>
+      </section>
+    );
+  }
+
+  return <WaitlistStatsFallback entries={fallbackEntries} />;
+}
+
+function UserDetails({
+  user,
+  onClose,
+}: {
+  user: RegisteredUser;
+  onClose: () => void;
+}) {
+  const rows = [
+    ["Name", user.name],
+    ["Email", user.email],
+    ["Role", user.onboardingRole || user.role],
+    ["Location", [user.city, user.country].filter(Boolean).join(", ")],
+    ["Education level", user.educationLevel],
+    ["Class / level", user.classOrLevel],
+    ["School / institution", user.school],
+    ["Teaching role", user.teachingRole],
+    ["Subjects", user.subjects?.join(", ")],
+    ["Learning goals", user.learningGoals?.join(", ")],
+    ["Primary goal", user.primaryGoal],
+    ["Biggest challenge", user.biggestChallenge],
+    ["Child name", user.childName],
+    ["Child school", user.childSchool],
+    ["Student count", user.studentCount],
+    ["Counselling area", user.counsellingArea],
+    ["Referral code", user.referralCode],
+  ].filter(([, value]) => value !== null && value !== undefined && String(value).trim() !== "");
+
+  return (
+    <div className="rounded-xl border border-[#5b7fd4]/30 bg-[#5b7fd4]/5 p-5">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="text-sm font-semibold tracking-tight">Account details</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Review the profile answers before changing verification status.
+          </p>
+        </div>
+        <Button type="button" variant="ghost" size="sm" className="cursor-pointer" onClick={onClose}>
+          <X className="mr-1 size-3.5" /> Close
+        </Button>
+      </div>
+      <dl className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2">
+        {rows.map(([label, value]) => (
+          <div key={label} className="min-w-0">
+            <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</dt>
+            <dd className="mt-1 break-words text-sm text-foreground">{String(value)}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
 export default function Admin() {
-  const { user } = useAuth();
-  const adminStatus = useQuery(api.competitions.isAdmin);
+  const { user, isAuthenticated } = useAuth();
+  const adminStatus = useQuery(
+    api.competitions.isAdmin,
+    isAuthenticated ? {} : "skip",
+  );
   const adminReady = adminStatus?.isAdmin === true;
   const list = useQuery(api.competitions.adminList, adminReady ? {} : "skip");
-  const waitlistStats = useQuery(api.waitlist.adminStats, adminReady ? {} : "skip");
   const bootstrap = useMutation(api.competitions.bootstrapFirstAdmin);
   const pendingSchools = useQuery(
     api.schoolNetwork.listPendingSchools,
@@ -85,9 +255,23 @@ export default function Admin() {
     adminReady ? {} : "skip",
   );
   const adminUpdateApp = useMutation(api.foundingSchools.adminUpdateApplication);
+  const schoolPayments = useQuery(
+    api.foundingSchools.adminListPayments,
+    adminReady ? {} : "skip",
+  );
+  const adminReviewPayment = useMutation(api.foundingSchools.adminReviewPayment);
+  const affiliateConversions = useQuery(
+    api.affiliates.adminListAffiliateConversions,
+    adminReady ? {} : "skip",
+  );
+  const adminReviewCommission = useMutation(api.affiliates.adminReviewCommission);
+  const adminVerifyUser = useMutation(api.userVerification.adminVerifyUser);
+  const rejectWaitlistEntry = useMutation(api.waitlist.adminRejectWaitlistEntry);
+
   const [waitlistStatus, setWaitlistStatus] = useState<WaitlistStatusFilter>("pending");
   const [waitlistSearch, setWaitlistSearch] = useState("");
   const [selectedWaitlist, setSelectedWaitlist] = useState<WaitlistEntry | null>(null);
+  const [selectedUser, setSelectedUser] = useState<RegisteredUser | null>(null);
   const [userSearch, setUserSearch] = useState("");
   const registeredUsers = useQuery(
     api.users.adminListUsers,
@@ -120,7 +304,7 @@ export default function Admin() {
   };
 
   // Not logged in
-  if (!user) {
+  if (!isAuthenticated || !user) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
@@ -135,7 +319,7 @@ export default function Admin() {
   if (adminStatus === undefined) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <p className="text-muted-foreground">Loading...</p>
+        <Loader2 className="size-6 animate-spin text-muted-foreground" />
       </div>
     );
   }
@@ -176,16 +360,10 @@ export default function Admin() {
         </header>
 
         {/* Waitlist & Onboarding Stats */}
-        {waitlistStats && (
-          <section className="rounded-2xl border border-border/80 bg-card p-6">
-            <h2 className="text-lg font-semibold tracking-tight">Waitlist &amp; Onboarding</h2>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <StatCard label="Total" value={waitlistStats.total} />
-              <StatCard label="All Time" value={waitlistStats.totalAll} />
-              <StatCard label="Pending" value={waitlistStats.pending} />
-              <StatCard label="This Week" value={waitlistStats.thisWeek} />
-            </div>
-          </section>
+        {adminReady && (
+          <QueryErrorBoundary fallback={<WaitlistStatsFallback entries={waitlistEntries} />}>
+            <WaitlistStatsCard fallbackEntries={waitlistEntries} />
+          </QueryErrorBoundary>
         )}
 
         {/* Registered accounts */}
@@ -214,6 +392,12 @@ export default function Admin() {
             />
           </div>
 
+          {selectedUser && (
+            <div className="mt-5">
+              <UserDetails user={selectedUser} onClose={() => setSelectedUser(null)} />
+            </div>
+          )}
+
           {registeredUsers === undefined ? (
             <div className="flex items-center justify-center py-10 text-muted-foreground">
               <Loader2 className="mr-2 size-5 animate-spin" />
@@ -228,7 +412,7 @@ export default function Admin() {
               {registeredUsers.map((registeredUser: RegisteredUser) => (
                 <div
                   key={registeredUser._id}
-                  className="flex flex-col gap-2 bg-background p-4 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-3 bg-background p-4 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">
@@ -237,10 +421,15 @@ export default function Admin() {
                     <p className="truncate text-sm text-muted-foreground">
                       {registeredUser.email || "No email on profile"}
                     </p>
+                    {(registeredUser.city || registeredUser.country) && (
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {[registeredUser.city, registeredUser.country].filter(Boolean).join(", ")}
+                      </p>
+                    )}
                   </div>
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
                     {(registeredUser.onboardingRole || registeredUser.role) && (
-                      <span className="rounded-full bg-muted px-2.5 py-1 font-medium capitalize">
+                      <span className="rounded-full bg-muted px-2.5 py-1 font-medium capitalize text-muted-foreground">
                         {(registeredUser.onboardingRole || registeredUser.role || "").replace(/_/g, " ")}
                       </span>
                     )}
@@ -253,7 +442,72 @@ export default function Admin() {
                     >
                       {registeredUser.onboardingCompleted ? "Onboarding complete" : "Onboarding incomplete"}
                     </span>
-                    <span>{new Date(registeredUser.createdAt).toLocaleDateString("en-PK")}</span>
+                    <span
+                      className={`rounded-full px-2.5 py-1 font-medium ${
+                        registeredUser.verificationStatus === "verified"
+                          ? "bg-emerald-500/10 text-emerald-600"
+                          : registeredUser.verificationStatus === "rejected"
+                          ? "bg-destructive/10 text-destructive"
+                          : "bg-muted text-muted-foreground"
+                      }`}
+                    >
+                      {registeredUser.verificationStatus === "verified"
+                        ? "Verified"
+                        : registeredUser.verificationStatus === "rejected"
+                        ? "Rejected"
+                        : "Pending Verification"}
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="cursor-pointer"
+                      onClick={() => setSelectedUser(registeredUser)}
+                    >
+                      <Eye className="mr-1 size-3.5" />
+                      Details
+                    </Button>
+                    {registeredUser.verificationStatus !== "verified" && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white"
+                        onClick={async () => {
+                          try {
+                            await adminVerifyUser({
+                              userId: registeredUser._id as any,
+                              status: "verified",
+                            });
+                            toast.success(`Verified account ${registeredUser.email}`);
+                          } catch (err) {
+                            toast.error(err instanceof Error ? err.message : "Verification failed.");
+                          }
+                        }}
+                      >
+                        Verify
+                      </Button>
+                    )}
+                    {registeredUser.verificationStatus !== "rejected" && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="text-destructive hover:bg-destructive/10 cursor-pointer"
+                        onClick={async () => {
+                          try {
+                            await adminVerifyUser({
+                              userId: registeredUser._id as any,
+                              status: "rejected",
+                            });
+                            toast.success(`Rejected account ${registeredUser.email}`);
+                          } catch (err) {
+                            toast.error(err instanceof Error ? err.message : "Rejection failed.");
+                          }
+                        }}
+                      >
+                        Reject
+                      </Button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -484,6 +738,105 @@ export default function Admin() {
           />
         )}
 
+        {/* Founding partner payment review */}
+        {schoolPayments && schoolPayments.length > 0 && (
+          <section className="rounded-2xl border border-amber-500/30 bg-card p-6">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h2 className="text-lg font-semibold tracking-tight">Payment review</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Verify the PKR 5,000 transaction and receipt before approving a school.
+                </p>
+              </div>
+              <CreditCard className="size-5 text-amber-600" />
+            </div>
+            <div className="mt-4 grid gap-3">
+              {schoolPayments.map((payment) => {
+                const isReviewed = payment.status === "approved" || payment.status === "rejected";
+                return (
+                  <div key={payment._id} className="rounded-xl border border-border/80 bg-background p-4">
+                    <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                      <div className="min-w-0 space-y-1 text-sm">
+                        <p className="font-semibold">{payment.schoolName}</p>
+                        <p className="text-muted-foreground">{payment.applicantName} · {payment.applicantEmail}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {payment.paymentMethod.replace(/_/g, " ")} · {payment.currency} {payment.amount.toLocaleString()} · Tx {payment.transactionId}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Payer: {payment.payerName}{payment.senderPhone ? ` · ${payment.senderPhone}` : ""}
+                        </p>
+                        {payment.receiptUrl && (
+                          <a
+                            href={payment.receiptUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-xs font-medium text-[#4a6fd6] hover:underline"
+                          >
+                            <ExternalLink className="size-3.5" /> View receipt
+                          </a>
+                        )}
+                      </div>
+                      <div className="flex shrink-0 flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold capitalize">
+                          {payment.status.replace(/_/g, " ")}
+                        </span>
+                        {!isReviewed && (
+                          <>
+                            <Button
+                              size="sm"
+                              className="cursor-pointer bg-emerald-600 text-white hover:bg-emerald-700"
+                              onClick={async () => {
+                                try {
+                                  await adminReviewPayment({ paymentId: payment._id, status: "approved" });
+                                  toast.success(`Payment approved for ${payment.schoolName}.`);
+                                } catch (err) {
+                                  toast.error(err instanceof Error ? err.message : "Payment approval failed.");
+                                }
+                              }}
+                            >
+                              Approve payment
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="cursor-pointer"
+                              onClick={async () => {
+                                try {
+                                  await adminReviewPayment({ paymentId: payment._id, status: "resubmission_required" });
+                                  toast.success("Receipt sent back for clarification.");
+                                } catch (err) {
+                                  toast.error(err instanceof Error ? err.message : "Could not update payment.");
+                                }
+                              }}
+                            >
+                              Request resubmission
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              className="cursor-pointer"
+                              onClick={async () => {
+                                try {
+                                  await adminReviewPayment({ paymentId: payment._id, status: "rejected" });
+                                  toast.success("Payment rejected.");
+                                } catch (err) {
+                                  toast.error(err instanceof Error ? err.message : "Payment rejection failed.");
+                                }
+                              }}
+                            >
+                              Reject
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
         {/* Founding School Applications */}
         {foundingApps && foundingApps.length > 0 && (
           <section className="rounded-2xl border border-[#6c3aef]/30 bg-card p-6">
@@ -512,7 +865,7 @@ export default function Admin() {
                       </p>
                       <div className="mt-2 flex items-center gap-2">
                         <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium capitalize">
-                          {app.status.replace(/_/g, " ")}
+                          {(app.status || "pending").replace(/_/g, " ")}
                         </span>
                         {app.paymentStatus && (
                           <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium capitalize">
@@ -664,7 +1017,7 @@ export default function Admin() {
   );
 }
 
-function StatCard({ label, value }: { label: string; value: number }) {
+function StatCard({ label, value }: { label: string; value: number | string }) {
   return (
     <div className="rounded-xl border border-border/80 bg-background p-4">
       <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</p>

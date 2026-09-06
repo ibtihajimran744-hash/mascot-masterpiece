@@ -1,0 +1,6 @@
+{
+  "name": "Zorbi — Your AI learning companion",
+  "description": "Zorbi is your friendly AI companion that guides, motivates, and helps students learn smarter every step of the way.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

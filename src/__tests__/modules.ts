@@ -5,6 +5,7 @@
  */
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-export const modules: Record<string, () => Promise<any>> = import.meta.glob(
-  "../convex/**/!(*.*.*)*.*s",
-);
+export const modules: Record<string, () => Promise<any>> = import.meta.glob([
+  "../convex/**/*.ts",
+  "../convex/**/*.js",
+]);

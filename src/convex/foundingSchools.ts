@@ -29,7 +29,16 @@ export const submitApplication = mutation({
     phone: v.optional(v.string()),
     studentCount: v.optional(v.number()),
     teacherCount: v.optional(v.number()),
+    totalStaffCount: v.optional(v.number()),
+    staffRoleCategories: v.optional(v.array(v.string())),
     educationLevels: v.optional(v.array(v.string())),
+    institutionAddress: v.optional(v.string()),
+    curriculum: v.optional(v.string()),
+    schoolContactEmail: v.optional(v.string()),
+    schoolGoals: v.optional(v.string()),
+    institutionalChallenge: v.optional(v.string()),
+    foundingPartnerInterest: v.optional(v.boolean()),
+    referralCode: v.optional(v.string()),
     reasonForJoining: v.optional(v.string()),
     description: v.optional(v.string()),
     logoUrl: v.optional(v.string()),
@@ -49,6 +58,23 @@ export const submitApplication = mutation({
     if (!validateEmail(args.officialEmail)) {
       throw new Error("Please enter a valid email address.");
     }
+    const requiredText = (value: unknown, label: string) => {
+      if (typeof value !== "string" || value.trim().length === 0) {
+        throw new Error(`${label} is required.`);
+      }
+    };
+    requiredText(args.institutionAddress, "Institution address");
+    requiredText(args.curriculum, "Curriculum or education board");
+    requiredText(args.schoolContactEmail, "Official school contact email");
+    if (!validateEmail(args.schoolContactEmail)) throw new Error("Please enter a valid school contact email.");
+    requiredText(args.schoolGoals, "School goals");
+    requiredText(args.institutionalChallenge, "Institutional challenge");
+    requiredText(args.description, "School description");
+    if (!args.studentCount || args.studentCount < 1) throw new Error("Student count must be at least 1.");
+    if (!args.teacherCount || args.teacherCount < 1) throw new Error("Teaching staff count must be at least 1.");
+    if (!args.totalStaffCount || args.totalStaffCount < 1) throw new Error("Total staff count must be at least 1.");
+    if (!args.staffRoleCategories?.length) throw new Error("Select at least one staff department.");
+    if (!args.educationLevels?.length) throw new Error("Select at least one education level.");
 
     // Check for existing application by this user
     const existing = await ctx.db
@@ -73,7 +99,16 @@ export const submitApplication = mutation({
           phone: args.phone ? sanitizeString(args.phone, 30) : undefined,
           studentCount: args.studentCount,
           teacherCount: args.teacherCount,
+          totalStaffCount: args.totalStaffCount,
+          staffRoleCategories: args.staffRoleCategories,
           educationLevels: args.educationLevels,
+          institutionAddress: args.institutionAddress ? sanitizeString(args.institutionAddress, 300) : undefined,
+          curriculum: args.curriculum ? sanitizeString(args.curriculum, 150) : undefined,
+          schoolContactEmail: args.schoolContactEmail ? args.schoolContactEmail.trim().toLowerCase() : undefined,
+          schoolGoals: args.schoolGoals ? sanitizeString(args.schoolGoals, 1000) : undefined,
+          institutionalChallenge: args.institutionalChallenge ? sanitizeString(args.institutionalChallenge, 1000) : undefined,
+          foundingPartnerInterest: args.foundingPartnerInterest,
+          referralCode: args.referralCode ? sanitizeString(args.referralCode, 80) : undefined,
           reasonForJoining: args.reasonForJoining ? sanitizeString(args.reasonForJoining, 500) : undefined,
           description: args.description ? sanitizeString(args.description, 1000) : undefined,
           logoUrl: args.logoUrl,
@@ -96,7 +131,16 @@ export const submitApplication = mutation({
           phone: args.phone ? sanitizeString(args.phone, 30) : undefined,
           studentCount: args.studentCount,
           teacherCount: args.teacherCount,
+          totalStaffCount: args.totalStaffCount,
+          staffRoleCategories: args.staffRoleCategories,
           educationLevels: args.educationLevels,
+          institutionAddress: args.institutionAddress ? sanitizeString(args.institutionAddress, 300) : undefined,
+          curriculum: args.curriculum ? sanitizeString(args.curriculum, 150) : undefined,
+          schoolContactEmail: args.schoolContactEmail ? args.schoolContactEmail.trim().toLowerCase() : undefined,
+          schoolGoals: args.schoolGoals ? sanitizeString(args.schoolGoals, 1000) : undefined,
+          institutionalChallenge: args.institutionalChallenge ? sanitizeString(args.institutionalChallenge, 1000) : undefined,
+          foundingPartnerInterest: args.foundingPartnerInterest,
+          referralCode: args.referralCode ? sanitizeString(args.referralCode, 80) : undefined,
           reasonForJoining: args.reasonForJoining ? sanitizeString(args.reasonForJoining, 500) : undefined,
           description: args.description ? sanitizeString(args.description, 1000) : undefined,
           logoUrl: args.logoUrl,
@@ -153,6 +197,15 @@ export const myApplication = query({
    Founding School Payment
    ====================================================================== */
 
+/** Create a short-lived upload URL for the applicant's receipt image. */
+export const generateReceiptUploadUrl = mutation({
+  args: {},
+  handler: async (ctx) => {
+    await requireUser(ctx);
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+
 /** Authenticated user: submit payment receipt for their application. */
 export const submitPayment = mutation({
   args: {
@@ -165,9 +218,12 @@ export const submitPayment = mutation({
     ),
     senderName: v.string(),
     senderAccount: v.optional(v.string()),
+    senderPhone: v.optional(v.string()),
     amount: v.number(),
     transactionId: v.string(),
     paymentDate: v.number(),
+    receiptStorageId: v.optional(v.id("_storage")),
+    receiptUrl: v.optional(v.string()),
     note: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -175,6 +231,7 @@ export const submitPayment = mutation({
 
     const app = await ctx.db.get(args.applicationId);
     if (!app) throw new Error("Application not found.");
+
     if (app.userId !== userId) throw new Error("This is not your application.");
     if (app.status === "approved" || app.status === "rejected" || app.status === "suspended") {
       throw new Error("This application cannot receive payments.");
@@ -199,9 +256,13 @@ export const submitPayment = mutation({
       paymentMethod: args.paymentMethod,
       senderName: sanitizeString(args.senderName, 100),
       senderAccount: args.senderAccount ? sanitizeString(args.senderAccount, 50) : undefined,
+      senderPhone: args.senderPhone ? sanitizeString(args.senderPhone, 30) : undefined,
       amount: args.amount,
+      currency: "PKR",
       transactionId: args.transactionId.trim(),
       paymentDate: args.paymentDate,
+      receiptStorageId: args.receiptStorageId,
+      receiptUrl: args.receiptUrl,
       note: args.note ? sanitizeString(args.note, 500) : undefined,
       status: "submitted",
       createdAt: Date.now(),
@@ -218,8 +279,47 @@ export const submitPayment = mutation({
 });
 
 /* ======================================================================
-   Platform Admin — Application Review
+   Platform Admin — Application & Payment Review
    ====================================================================== */
+
+/** Platform admin: list all payments submitted for review. */
+export const adminListPayments = query({
+  args: {},
+  handler: async (ctx) => {
+    await requirePlatformAdmin(ctx);
+    const payments = await ctx.db.query("foundingPayments").collect();
+    payments.sort((a, b) => b.createdAt - a.createdAt);
+
+    return Promise.all(
+      payments.map(async (p) => {
+        const app = await ctx.db.get(p.applicationId);
+        const user = await ctx.db.get(p.userId);
+        const receiptUrl = p.receiptStorageId
+          ? (await ctx.storage.getUrl(p.receiptStorageId)) || p.receiptUrl
+          : p.receiptUrl;
+        return {
+          _id: p._id,
+          applicationId: p.applicationId,
+          schoolName: app?.schoolName || "Unknown School",
+          applicantName: app?.adminFullName || user?.name || "Unknown Applicant",
+          applicantEmail: app?.officialEmail || user?.email || "",
+          amount: p.amount,
+          currency: p.currency || "PKR",
+          paymentMethod: p.paymentMethod,
+          transactionId: p.transactionId,
+          payerName: p.senderName || app?.adminFullName || "Unknown Payer",
+          senderPhone: p.senderPhone || p.senderAccount,
+          receiptUrl,
+          receiptStorageId: p.receiptStorageId,
+          status: p.status,
+          reviewNotes: p.reviewNotes,
+          submissionTime: p.createdAt,
+          reviewedAt: p.reviewedAt,
+        };
+      }),
+    );
+  },
+});
 
 /** Platform admin: list all founding applications. */
 export const adminListApplications = query({
@@ -267,8 +367,17 @@ export const adminListApplications = query({
           adminPosition: app.adminPosition,
           officialEmail: app.officialEmail,
           phone: app.phone,
+          institutionAddress: app.institutionAddress,
+          curriculum: app.curriculum,
           studentCount: app.studentCount,
           teacherCount: app.teacherCount,
+          totalStaffCount: app.totalStaffCount,
+          staffRoleCategories: app.staffRoleCategories,
+          schoolContactEmail: app.schoolContactEmail,
+          schoolGoals: app.schoolGoals,
+          institutionalChallenge: app.institutionalChallenge,
+          foundingPartnerInterest: app.foundingPartnerInterest,
+          referralCode: app.referralCode,
           educationLevels: app.educationLevels,
           reasonForJoining: app.reasonForJoining,
           description: app.description,
@@ -310,6 +419,17 @@ export const adminUpdateApplication = mutation({
     const app = await ctx.db.get(args.applicationId);
     if (!app) throw new Error("Application not found.");
 
+    if (args.status === "approved") {
+      const approvedPayment = await ctx.db
+        .query("foundingPayments")
+        .withIndex("by_application", (q) => q.eq("applicationId", app._id))
+        .filter((q) => q.eq(q.field("status"), "approved"))
+        .first();
+      if (!approvedPayment) {
+        throw new Error("Approve a verified PKR 5,000 payment before approving this school.");
+      }
+    }
+
     const now = Date.now();
 
     // If approved, create the school profile
@@ -337,8 +457,8 @@ export const adminUpdateApplication = mutation({
         city: app.city,
         type: app.institutionType,
         adminUserId: app.userId,
-        publicProfile: false,
-        profileApprovalStatus: "pending",
+        publicProfile: true,
+        profileApprovalStatus: "approved",
         createdAt: now,
       });
 
@@ -399,7 +519,11 @@ export const adminUpdateApplication = mutation({
 export const adminReviewPayment = mutation({
   args: {
     paymentId: v.id("foundingPayments"),
-    status: v.union(v.literal("approved"), v.literal("rejected")),
+    status: v.union(
+      v.literal("approved"),
+      v.literal("rejected"),
+      v.literal("resubmission_required"),
+    ),
     notes: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -419,8 +543,14 @@ export const adminReviewPayment = mutation({
     // Update application status
     const app = await ctx.db.get(payment.applicationId);
     if (app) {
+      const appStatus =
+        args.status === "approved"
+          ? "under_review"
+          : args.status === "resubmission_required"
+            ? "additional_info_required"
+            : "payment_pending";
       await ctx.db.patch(payment.applicationId, {
-        status: args.status === "approved" ? "under_review" : "payment_pending",
+        status: appStatus,
         updatedAt: now,
       });
     }

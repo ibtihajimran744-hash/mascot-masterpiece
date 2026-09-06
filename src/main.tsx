@@ -119,7 +119,49 @@ class RootErrorBoundary extends React.Component<
   }
 }
 
-const convex = new ConvexReactClient(import.meta.env.VITE_CONVEX_URL as string);
+class StubWebSocket {
+  static readonly CONNECTING = 0;
+  static readonly OPEN = 1;
+  static readonly CLOSING = 2;
+  static readonly CLOSED = 3;
+
+  readyState = 0;
+  binaryType: BinaryType = "blob";
+  bufferedAmount = 0;
+  extensions = "";
+  protocol = "";
+  url = "";
+
+  onopen: ((ev: Event) => void) | null = null;
+  onclose: ((ev: CloseEvent) => void) | null = null;
+  onerror: ((ev: Event) => void) | null = null;
+  onmessage: ((ev: MessageEvent) => void) | null = null;
+
+  addEventListener() {}
+  removeEventListener() {}
+  dispatchEvent() {
+    return true;
+  }
+  send() {}
+  close() {}
+}
+
+const rawConvexUrl = import.meta.env.VITE_CONVEX_URL as string | undefined;
+const isConvexConfigured = Boolean(
+  rawConvexUrl &&
+    rawConvexUrl.startsWith("http") &&
+    !rawConvexUrl.includes("dummy-preview"),
+);
+
+const convex = new ConvexReactClient(
+  isConvexConfigured ? rawConvexUrl! : "http://127.0.0.1:3210",
+  isConvexConfigured
+    ? undefined
+    : {
+        webSocketConstructor: StubWebSocket as unknown as typeof WebSocket,
+        logger: false,
+      },
+);
 
 
 

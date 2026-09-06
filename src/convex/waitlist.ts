@@ -7,6 +7,7 @@
  */
 
 import { v } from "convex/values";
+import { getAuthUserId } from "@convex-dev/auth/server";
 import { action, mutation, query } from "./_generated/server";
 import { api as _api } from "./_generated/api";
 const api = _api as any;
@@ -99,6 +100,68 @@ export const submitWaitlistOnboarding = action({
     const email = normalizeEmail(args.email);
     if (!email || !email.includes("@")) {
       return { ok: false, error: "Please enter a valid email address." };
+    }
+
+    const requiredText = (value: unknown, label: string) => {
+      if (typeof value !== "string" || value.trim().length === 0) {
+        throw new Error(`Please answer: ${label}.`);
+      }
+    };
+    const requiredList = (value: unknown, label: string) => {
+      if (!Array.isArray(value) || value.length === 0) {
+        throw new Error(`Please select at least one ${label}.`);
+      }
+    };
+
+    // The waitlist profile is intentionally complete. These checks mirror the
+    // one-question wizard, but are enforced here so clients cannot skip steps.
+    requiredText(args.firstName, "your name");
+    requiredText(args.role, "your role");
+    requiredText(args.countryCode, "your country");
+    requiredText(args.city, "your city");
+    requiredText(args.referralSource, "how you heard about Zorbi");
+
+    switch (args.role) {
+      case "student":
+        requiredText(args.educationLevel, "your education level");
+        requiredText(args.classOrYear, "your class or year");
+        requiredText(args.ageRange, "your age group");
+        requiredList(args.studyInterests, "study interest");
+        requiredText(args.primaryGoal, "your primary goal");
+        requiredList(args.targetCountries, "target country or region");
+        requiredText(args.biggestChallenge, "your biggest challenge");
+        break;
+      case "parent":
+        requiredText(args.childEducationLevel, "your child's education level");
+        requiredText(args.primaryGoal, "your child's primary goal");
+        requiredText(args.biggestChallenge, "your biggest concern");
+        break;
+      case "teacher":
+        requiredList(args.subjectsTaught, "subject taught");
+        requiredList(args.educationLevelsTaught, "education level taught");
+        requiredText(args.institutionName, "your institution");
+        requiredText(args.primaryGoal, "your teaching goal");
+        break;
+      case "school_admin":
+        requiredText(args.institutionName, "your institution name");
+        requiredText(args.institutionWebsite, "your institution website");
+        requiredText(args.institutionRole, "your institution role");
+        requiredText(args.institutionType, "your institution type");
+        requiredText(args.studentCountRange, "your student count");
+        requiredText(args.primaryGoal, "your institution's primary goal");
+        requiredText(args.foundingSchoolInterest, "your founding-school interest");
+        break;
+      case "counsellor":
+        requiredText(args.counsellingArea, "your counselling area");
+        requiredList(args.educationLevelsTaught, "student level served");
+        requiredText(args.primaryGoal, "your counselling goal");
+        break;
+      case "other":
+        // The current waitlist wizard uses the shared role/country questions
+        // for this role. Keep it valid without inventing uncollected fields.
+        break;
+      default:
+        throw new Error("Please choose a valid role.");
     }
 
     const recordData = {
@@ -632,7 +695,6 @@ export const waitlistCount = query({
 export const adminStats = query({
   args: {},
   handler: async (ctx) => {
-    const { getAuthUserId } = await import("@convex-dev/auth/server");
     const userId = await getAuthUserId(ctx);
     if (userId === null) return null;
     const user = await ctx.db.get(userId);
@@ -884,6 +946,37 @@ export const adminVerifyWaitlistEntry = mutation({
       status: "verified" as const,
       foundingPartnerStatus: approvingFoundingPartner && institutionApplicant ? "approved" : "none",
     };
+  },
+});
+
+/** Reject a waitlist record. */
+export const adminRejectWaitlistEntry = mutation({
+  args: {
+    recordId: v.id("waitlist"),
+    note: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const { userId } = await requirePlatformAdmin(ctx);
+    const record = await ctx.db.get(args.recordId);
+    if (!record) throw new Error("Waitlist record not found.");
+
+    const now = Date.now();
+    await ctx.db.patch(record._id, {
+      verificationStatus: "rejected",
+      adminReviewedAt: now,
+      adminReviewedBy: userId,
+      adminReviewNote: args.note?.trim().slice(0, 500) || undefined,
+      updatedAt: now,
+    });
+
+    await ctx.db.insert("schoolAuditLog", {
+      actorUserId: userId,
+      action: "waitlist_rejected",
+      details: `Admin rejected waitlist record ${record._id}`,
+      createdAt: now,
+    });
+
+    return { ok: true };
   },
 });
 

@@ -765,7 +765,7 @@ export const getChallengeDetail = query({
 export const schoolOverview = query({
   args: { schoolId: v.id("schoolProfiles") },
   handler: async (ctx, args) => {
-    const { userId } = await (await import("./lib/auth")).requireSchoolAdminMembership(ctx, args.schoolId);
+    const { userId } = await requireSchoolAdminMembership(ctx, args.schoolId);
 
     const asChallenger = await ctx.db
       .query("schoolChallenges")
@@ -1073,7 +1073,7 @@ export const recordReferralVisit = mutation({
 export const getReferralStats = query({
   args: { schoolId: v.id("schoolProfiles") },
   handler: async (ctx, args) => {
-    const { userId } = await (await import("./lib/auth")).requireSchoolAdminMembership(ctx, args.schoolId);
+    const { userId } = await requireSchoolAdminMembership(ctx, args.schoolId);
 
     const profile = await ctx.db
       .query("schoolNetworkProfile")

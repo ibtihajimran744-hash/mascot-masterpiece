@@ -2,6 +2,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
+import { requirePlatformAdmin } from "./lib/auth";
 
 /**
  * Zorbi Affiliate Program.
@@ -213,5 +214,58 @@ export const myAffiliate = query({
       },
       events,
     };
+  },
+});
+
+/**
+ * Platform Admin — List all affiliate conversions and events.
+ */
+export const adminListAffiliateConversions = query({
+  args: {},
+  handler: async (ctx) => {
+    await requirePlatformAdmin(ctx);
+
+    const events = await ctx.db.query("referralEvents").order("desc").take(100);
+
+    return Promise.all(
+      events.map(async (event) => {
+        const affiliate = await ctx.db.get(event.affiliateUserId);
+        return {
+          _id: event._id,
+          affiliateUserId: event.affiliateUserId,
+          affiliateName: affiliate?.name || "Unknown Affiliate",
+          affiliateEmail: affiliate?.email || "",
+          kind: event.kind,
+          refCode: event.refCode,
+          customerKind: event.customerKind,
+          revenueCents: event.revenueCents,
+          commissionCents: event.commissionCents,
+          status: event.status || "pending",
+          createdAt: event._creationTime,
+        };
+      }),
+    );
+  },
+});
+
+/**
+ * Platform Admin — Review an affiliate commission (approve, mark paid, reject).
+ */
+export const adminReviewCommission = mutation({
+  args: {
+    eventId: v.id("referralEvents"),
+    status: v.union(v.literal("pending"), v.literal("approved"), v.literal("paid"), v.literal("rejected")),
+  },
+  handler: async (ctx, args) => {
+    await requirePlatformAdmin(ctx);
+
+    const event = await ctx.db.get(args.eventId);
+    if (!event) throw new Error("Referral event not found.");
+
+    await ctx.db.patch(args.eventId, {
+      status: args.status,
+    });
+
+    return { ok: true };
   },
 });

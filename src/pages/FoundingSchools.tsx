@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation, useQuery } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { Link } from "react-router";
 import { api } from "@/convex/_generated/api";
 import { PageShell } from "@/components/PageShell";
@@ -41,8 +41,16 @@ const EDUCATION_LEVELS = [
 const STEPS = ["details", "contact", "payment", "complete"];
 
 export default function FoundingSchools() {
-  const myApp = useQuery(api.foundingSchools.myApplication);
+  const { isAuthenticated } = useConvexAuth();
+  // This page is public marketing, but myApplication is protected. Skipping
+  // the query while signed out prevents an avoidable Convex authorization
+  // error before the visitor has chosen to apply.
+  const myApp = useQuery(
+    api.foundingSchools.myApplication,
+    isAuthenticated ? {} : "skip",
+  );
   const submitApp = useMutation(api.foundingSchools.submitApplication);
+  const generateReceiptUploadUrl = useMutation(api.foundingSchools.generateReceiptUploadUrl);
   const submitPay = useMutation(api.foundingSchools.submitPayment);
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -64,6 +72,15 @@ export default function FoundingSchools() {
     reasonForJoining: "",
     description: "",
     preferredSlug: "",
+    totalStaffCount: "",
+    staffRoleCategories: [] as string[],
+    institutionAddress: "",
+    curriculum: "",
+    schoolContactEmail: "",
+    schoolGoals: "",
+    institutionalChallenge: "",
+    foundingPartnerInterest: true,
+    referralCode: "",
   });
 
   const [payment, setPayment] = useState({
@@ -73,8 +90,10 @@ export default function FoundingSchools() {
     amount: "5000",
     transactionId: "",
     paymentDate: new Date().toISOString().split("T")[0],
+    senderPhone: "",
     note: "",
   });
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
 
   const patch = (field: string, value: string | string[]) => {
     setForm((f) => ({ ...f, [field]: value }));
@@ -96,17 +115,33 @@ export default function FoundingSchools() {
   };
 
   const handleDetailsSubmit = async () => {
+    if (!isAuthenticated) return setError("Please sign in before submitting a founding-school application.");
     if (!form.schoolName.trim()) return setError("School name is required.");
     if (!form.city.trim()) return setError("City is required.");
     if (!form.adminFullName.trim()) return setError("Administrator name is required.");
     if (!form.adminPosition.trim()) return setError("Position is required.");
     if (!form.officialEmail.trim()) return setError("Email is required.");
+    if (!form.institutionAddress.trim()) return setError("Institution address is required.");
+    if (!form.curriculum.trim()) return setError("Curriculum or education board is required.");
+    if (!form.schoolContactEmail.trim()) return setError("Official school contact email is required.");
+    if (!form.schoolGoals.trim()) return setError("School goals are required.");
+    if (!form.institutionalChallenge.trim()) return setError("Institutional challenge is required.");
+    if (!form.description.trim()) return setError("School description is required.");
     setLoading(true);
     try {
       await submitApp({
         ...form,
         studentCount: form.studentCount ? parseInt(form.studentCount) : undefined,
         teacherCount: form.teacherCount ? parseInt(form.teacherCount) : undefined,
+        totalStaffCount: form.totalStaffCount ? parseInt(form.totalStaffCount) : undefined,
+        staffRoleCategories: form.staffRoleCategories.length ? form.staffRoleCategories : undefined,
+        institutionAddress: form.institutionAddress,
+        curriculum: form.curriculum,
+        schoolContactEmail: form.schoolContactEmail,
+        schoolGoals: form.schoolGoals,
+        institutionalChallenge: form.institutionalChallenge,
+        foundingPartnerInterest: form.foundingPartnerInterest,
+        referralCode: form.referralCode || undefined,
         agreedToTerms: true,
         consentToContact: true,
       });
@@ -120,12 +155,25 @@ export default function FoundingSchools() {
   };
 
   const handlePaymentSubmit = async () => {
+    if (!isAuthenticated) return setError("Please sign in before submitting payment details.");
     if (!myApp) return;
     if (!payment.senderName.trim()) return setError("Sender name is required.");
     if (!payment.transactionId.trim()) return setError("Transaction ID is required.");
     if (!payment.amount || parseInt(payment.amount) < 5000) return setError("Minimum payment is PKR 5,000.");
+    if (!receiptFile) return setError("Please attach a screenshot or photo of the payment receipt.");
+    if (receiptFile.size > 5 * 1024 * 1024) return setError("Receipt must be smaller than 5 MB.");
+    if (!["image/png", "image/jpeg", "application/pdf"].includes(receiptFile.type)) return setError("Receipt must be a PNG, JPG or PDF file.");
     setLoading(true);
     try {
+      const uploadUrl = await generateReceiptUploadUrl();
+      const uploadResponse = await fetch(uploadUrl, {
+        method: "POST",
+        headers: { "Content-Type": receiptFile.type || "application/octet-stream" },
+        body: receiptFile,
+      });
+      if (!uploadResponse.ok) throw new Error("Receipt upload failed. Please try again.");
+      const uploadResult = (await uploadResponse.json()) as { storageId?: string };
+      if (!uploadResult.storageId) throw new Error("Receipt upload did not return a file ID.");
       await submitPay({
         applicationId: myApp._id,
         paymentMethod: payment.paymentMethod,
@@ -134,6 +182,8 @@ export default function FoundingSchools() {
         amount: parseInt(payment.amount),
         transactionId: payment.transactionId,
         paymentDate: new Date(payment.paymentDate).getTime(),
+        senderPhone: payment.senderPhone || undefined,
+        receiptStorageId: uploadResult.storageId as any,
         note: payment.note || undefined,
       });
       setStep(2);
@@ -381,6 +431,34 @@ export default function FoundingSchools() {
                 <Input type="number" min="1" value={form.teacherCount} onChange={(e) => patch("teacherCount", e.target.value)} placeholder="e.g. 30" />
               </Field>
             </div>
+            <Field label="Institution Address" required>
+              <Input value={form.institutionAddress} onChange={(e) => patch("institutionAddress", e.target.value)} placeholder="Street, area, city" />
+            </Field>
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="Curriculum / Board" required>
+                <Input value={form.curriculum} onChange={(e) => patch("curriculum", e.target.value)} placeholder="e.g. Punjab Board / Cambridge" />
+              </Field>
+              <Field label="Total Staff" required>
+                <Input type="number" min="1" value={form.totalStaffCount} onChange={(e) => patch("totalStaffCount", e.target.value)} placeholder="e.g. 50" />
+              </Field>
+            </div>
+            <Field label="Staff Departments" hint="Select all that apply" required>
+              <div className="flex flex-wrap gap-2 mt-1">
+                {["Science", "Mathematics", "Languages", "Humanities", "Computer Science", "Administration", "Student Support"].map((category) => (
+                  <button
+                    key={category}
+                    type="button"
+                    onClick={() => setForm((f) => ({ ...f, staffRoleCategories: f.staffRoleCategories.includes(category) ? f.staffRoleCategories.filter((x) => x !== category) : [...f.staffRoleCategories, category] }))}
+                    className={`cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${form.staffRoleCategories.includes(category) ? "border-[#6c3aef] bg-[#6c3aef]/5 text-[#6c3aef]" : "border-border text-muted-foreground hover:border-foreground/25"}`}
+                  >
+                    {category}
+                  </button>
+                ))}
+              </div>
+            </Field>
+            <Field label="Official School Contact Email" required>
+              <Input type="email" value={form.schoolContactEmail} onChange={(e) => patch("schoolContactEmail", e.target.value)} placeholder="contact@school.edu.pk" />
+            </Field>
             <Field label="Education Levels" hint="Select all that apply">
               <div className="flex flex-wrap gap-2 mt-1">
                 {EDUCATION_LEVELS.map((level) => (
@@ -399,10 +477,16 @@ export default function FoundingSchools() {
                 ))}
               </div>
             </Field>
-            <Field label="Why do you want to join Zorbi?" hint="Optional">
+            <Field label="Why do you want to join Zorbi?" required>
               <Textarea value={form.reasonForJoining} onChange={(e) => patch("reasonForJoining", e.target.value)} placeholder="Tell us what matters most to your school..." rows={3} />
             </Field>
-            <Field label="School Description" hint="Optional — shown on your public profile">
+            <Field label="School Goals" required>
+              <Textarea value={form.schoolGoals} onChange={(e) => patch("schoolGoals", e.target.value)} placeholder="What should Zorbi help your institution achieve?" rows={3} />
+            </Field>
+            <Field label="Biggest Institutional Challenge" required>
+              <Textarea value={form.institutionalChallenge} onChange={(e) => patch("institutionalChallenge", e.target.value)} placeholder="What is the biggest learning or administration challenge?" rows={3} />
+            </Field>
+            <Field label="School Description" required hint="Shown on your public profile">
               <Textarea value={form.description} onChange={(e) => patch("description", e.target.value)} placeholder="A brief description of your institution..." rows={3} />
             </Field>
             <Button className="w-full cursor-pointer" onClick={handleDetailsSubmit} disabled={loading}>
@@ -421,10 +505,9 @@ export default function FoundingSchools() {
                 Send PKR 5,000 via one of the methods below, then enter the transaction details.
               </p>
               <div className="mt-4 space-y-2 text-xs text-muted-foreground">
-                <p><strong>JazzCash:</strong> 0300-1234567 (Zorbi EdTech)</p>
-                <p><strong>Easypaisa:</strong> 0300-1234567 (Zorbi EdTech)</p>
-                <p><strong>Bank Transfer:</strong> HBL, Account: 1234-5678-9012, Title: Zorbi EdTech (Pvt) Ltd</p>
-                <p><strong>RAAST:</strong> 0300-1234567</p>
+                <p><strong>JazzCash:</strong> 0318-7700523 (Nighat Yasmin)</p>
+                <p><strong>Easypaisa:</strong> 0318-7700523 (Nighat Yasmin)</p>
+                <p><strong>Bank / RAAST:</strong> Contact Zorbi support before sending through another method.</p>
               </div>
             </div>
 
@@ -456,6 +539,12 @@ export default function FoundingSchools() {
             </Field>
             <Field label="Sender Account / Phone" hint="Optional">
               <Input value={payment.senderAccount} onChange={(e) => patchPay("senderAccount", e.target.value)} placeholder="Account or phone number" />
+            </Field>
+            <Field label="Sender Phone" required>
+              <Input value={payment.senderPhone} onChange={(e) => patchPay("senderPhone", e.target.value)} placeholder="Phone used for the payment" />
+            </Field>
+            <Field label="Payment Receipt" required hint="PNG, JPG or PDF; keep it under 5 MB">
+              <Input type="file" accept="image/png,image/jpeg,application/pdf" onChange={(e) => setReceiptFile(e.target.files?.[0] ?? null)} />
             </Field>
             <Field label="Note" hint="Optional">
               <Textarea value={payment.note} onChange={(e) => patchPay("note", e.target.value)} placeholder="Any additional details..." rows={2} />

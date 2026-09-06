@@ -649,16 +649,14 @@ export const submit = mutation({
 export const isAdmin = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) return { isAdmin: false, anyAdminExists: false };
-    const user = await ctx.db.get(userId);
-    // `bootstrapFirstAdmin` assigns `platform_admin`, while older records may
-    // use `admin`. Count both roles so the guard never treats an existing
-    // platform admin as if the system were unbootstrapped.
     const users = await ctx.db.query("users").collect();
+    const anyAdminExists = users.some((candidate) => isAdminUser(candidate));
+    const userId = await getAuthUserId(ctx);
+    if (!userId) return { isAdmin: false, anyAdminExists };
+    const user = await ctx.db.get(userId);
     return {
       isAdmin: user ? isAdminUser(user) : false,
-      anyAdminExists: users.some((candidate) => isAdminUser(candidate)),
+      anyAdminExists,
     };
   },
 });

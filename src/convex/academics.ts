@@ -25,6 +25,7 @@ import {
   PULSE_WEIGHTS,
   lessonOverdue,
   MISSED_LESSON_REASONS,
+  leagueForPoints,
 } from "../lib/academics";
 
 const DAY = 86_400_000;
@@ -1494,7 +1495,6 @@ export const publicSchoolProfile = query({
     const ranked = await computeGlobalRanking(ctx);
     const rankEntry = ranked.find((e) => e.slug === school.slug);
     publicData.rank = rankEntry?.rank;
-    const { leagueForPoints } = await import("../lib/academics");
     if (rankEntry) {
       const league = leagueForPoints(rankEntry.points);
       publicData.league = league;

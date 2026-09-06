@@ -14,9 +14,30 @@ import {
   ONBOARDING_XP,
   QUESTS,
   SUBJECTS,
+  EDUCATION_LEVELS,
+  STUDY_INTERESTS,
+  ACADEMIC_CHALLENGES,
+  TARGET_COUNTRIES,
   goalLabel,
   type OnboardingRole,
 } from "@/lib/onboarding";
+import {
+  ParentStep2,
+  ParentStep3,
+  ParentStep4,
+  TeacherStep2,
+  TeacherStep3,
+  TeacherStep4,
+  SchoolAdminStep2,
+  SchoolAdminStep3,
+  SchoolAdminStep4,
+  CounsellorStep2,
+  CounsellorStep3,
+  CounsellorStep4,
+  OtherStep2,
+  OtherStep3,
+  OtherStep4,
+} from "@/components/onboarding/RoleSteps";
 import type { Doc } from "@/convex/_generated/dataModel";
 import { useMutation, useQuery } from "convex/react";
 import { animate, AnimatePresence, motion } from "framer-motion";
@@ -43,66 +64,178 @@ type RoleId = OnboardingRole["id"];
 
 interface Answers {
   onboardingRole?: RoleId;
+  name?: string;
+  email?: string;
+  country?: string;
+  city?: string;
+  phone?: string;
+  referralCode?: string;
+
+  // Student fields
   schoolSlug?: string;
   schoolName?: string;
   pendingSchoolName?: string;
   pendingSchoolWebsite?: string;
+  educationLevel?: string;
   className?: string;
   subjects: string[];
   primarySubjects: string[];
   learningGoals: string[];
   primaryGoal?: string;
+  biggestChallenge?: string;
+  studyInterests?: string[];
+  targetCountries?: string[];
   initialQuest?: string;
+
+  // Parent fields
+  childName?: string;
+  childSchool?: string;
+  childEducationLevel?: string;
+  childClass?: string;
+  childrenCount?: number;
+  biggestConcern?: string;
+
+  // Teacher fields
+  teachingRole?: string;
+  subjectsTaught?: string[];
+  educationLevelsTaught?: string[];
+  studentsTaughtCount?: number;
+  yearsExperience?: number;
+  institutionName?: string;
+  institutionWebsite?: string;
+
+  // School Admin fields
+  institutionRole?: string;
+  institutionType?: string;
+  institutionAddress?: string;
+  curriculum?: string;
+  educationLevelsOffered?: string[];
+  studentCount?: number;
+  teachingStaffCount?: number;
+  totalStaffCount?: number;
+  staffRoleCategories?: string[];
+  schoolContactEmail?: string;
+  schoolGoals?: string;
+  institutionalChallenge?: string;
+  preferredSlug?: string;
+  schoolDescription?: string;
+  foundingPartnerInterest?: boolean;
+
+  // Counsellor fields
+  organizationName?: string;
+  organizationWebsite?: string;
+  counsellingArea?: string;
+  studentsSupportedCount?: number;
+  targetRegions?: string[];
+
+  // Other fields
+  educationRelationship?: string;
+  joinReason?: string;
 }
 
 type PersistFn = (next: Partial<Answers>, nextStep?: number) => Promise<boolean>;
-
-const TOTAL_STEPS = 6;
-
-const ROLE_DESTINATIONS: Partial<Record<RoleId, string>> = {
-  teacher: "/tutors/workspace",
-  school_admin: "/school/admin",
-};
-
-function seedAnswers(user: Doc<"users"> | null | undefined): Answers {
-  return {
-    onboardingRole: user?.onboardingRole,
-    schoolSlug: user?.schoolSlug || undefined,
-    schoolName: user?.schoolName || undefined,
-    className: user?.className || undefined,
-    subjects: user?.subjects ?? [],
-    primarySubjects: user?.primarySubjects ?? [],
-    learningGoals: user?.learningGoals ?? [],
-    primaryGoal: user?.primaryGoal,
-    initialQuest: user?.initialQuest,
-  };
-}
-
-/** Resume the wizard at the first question the student hasn't answered yet. */
-function seedStep(user: Doc<"users"> | null | undefined): number {
-  if (!user?.onboardingRole) return 1;
-  if (user.onboardingRole !== "student") return TOTAL_STEPS;
-  if (!user.schoolSlug) return 2;
-  if (!user.className) return 3;
-  if (!user.subjects?.length) return 4;
-  if (!user.primaryGoal) return 5;
-  return TOTAL_STEPS;
-}
 
 const EMPTY_ANSWERS: Answers = {
   subjects: [],
   primarySubjects: [],
   learningGoals: [],
+  country: "Pakistan",
 };
+
+function seedAnswers(user: Doc<"users"> | null | undefined): Answers {
+  return {
+    onboardingRole: user?.onboardingRole as RoleId | undefined,
+    name: user?.name || undefined,
+    email: user?.email || undefined,
+    country: user?.country || "Pakistan",
+    city: user?.city || undefined,
+    phone: user?.phone || undefined,
+    referralCode: user?.referralCode || undefined,
+
+    schoolSlug: user?.schoolSlug || undefined,
+    schoolName: user?.schoolName || user?.institutionName || undefined,
+    educationLevel: user?.educationLevel || undefined,
+    className: user?.className || undefined,
+    subjects: user?.subjects ?? [],
+    primarySubjects: user?.primarySubjects ?? [],
+    learningGoals: user?.learningGoals ?? [],
+    primaryGoal: user?.primaryGoal,
+    biggestChallenge: user?.biggestChallenge || undefined,
+    studyInterests: user?.studyInterests ?? [],
+    targetCountries: user?.targetCountries ?? [],
+    initialQuest: user?.initialQuest,
+
+    childName: user?.childName || undefined,
+    childSchool: user?.childSchool || undefined,
+    childEducationLevel: user?.childEducationLevel || undefined,
+    childClass: user?.childClass || undefined,
+    childrenCount: user?.childrenCount || 1,
+    biggestConcern: user?.biggestConcern || undefined,
+
+    teachingRole: user?.teachingRole || undefined,
+    subjectsTaught: user?.subjectsTaught ?? [],
+    educationLevelsTaught: user?.educationLevelsTaught ?? [],
+    studentsTaughtCount: user?.studentsTaughtCount || undefined,
+    yearsExperience: user?.yearsExperience || undefined,
+    institutionName: user?.institutionName || undefined,
+    institutionWebsite: user?.institutionWebsite || undefined,
+
+    institutionRole: user?.institutionRole || undefined,
+    institutionType: user?.institutionType || undefined,
+    institutionAddress: user?.institutionAddress || undefined,
+    curriculum: user?.curriculum || undefined,
+    educationLevelsOffered: user?.educationLevelsOffered ?? [],
+    studentCount: user?.studentCount || undefined,
+    teachingStaffCount: user?.teachingStaffCount || undefined,
+    totalStaffCount: user?.totalStaffCount || undefined,
+    staffRoleCategories: user?.staffRoleCategories ?? [],
+    schoolContactEmail: user?.schoolContactEmail || undefined,
+    schoolGoals: user?.schoolGoals || undefined,
+    institutionalChallenge: user?.institutionalChallenge || undefined,
+    preferredSlug: user?.preferredSlug || undefined,
+    schoolDescription: user?.schoolDescription || undefined,
+    foundingPartnerInterest: user?.foundingPartnerInterest ?? true,
+
+    organizationName: user?.organizationName || undefined,
+    organizationWebsite: user?.organizationWebsite || undefined,
+    counsellingArea: user?.counsellingArea || undefined,
+    studentsSupportedCount: user?.studentsSupportedCount || undefined,
+    targetRegions: user?.targetRegions ?? [],
+
+    educationRelationship: user?.educationRelationship || undefined,
+    joinReason: user?.joinReason || undefined,
+  };
+}
+
+/** Resume the wizard at the first question the user hasn't answered yet. */
+function seedStep(user: Doc<"users"> | null | undefined): number {
+  if (!user?.onboardingRole) return 1;
+  const role = user.onboardingRole;
+  if (role === "student") {
+    if (!user.schoolSlug && !user.schoolName) return 2;
+    if (!user.className || !user.educationLevel) return 3;
+    if (!user.subjects?.length || !user.primarySubjects?.length || !user.studyInterests?.length) return 4;
+    if (!user.learningGoals?.length || !user.primaryGoal || !user.biggestChallenge || !user.targetCountries?.length) return 5;
+    return 6;
+  }
+  // For non-student roles (4 steps total):
+  if (!user.city || !user.country) return 2;
+  if (role === "parent" && (!user.childName || !user.childSchool)) return 3;
+  if (role === "teacher" && (!user.teachingRole || !user.subjectsTaught?.length)) return 3;
+  if (role === "school_admin" && (!user.curriculum || !user.studentCount)) return 3;
+  if (role === "counsellor" && (!user.counsellingArea || !user.targetRegions?.length)) return 3;
+  if (role === "other" && (!user.educationRelationship || !user.joinReason)) return 3;
+  return 4;
+}
 
 /* ------------------------------------------------------------------ */
 /* Small building blocks                                               */
 /* ------------------------------------------------------------------ */
 
-function ProgressBar({ step }: { step: number }) {
+function ProgressBar({ step, total = 6 }: { step: number; total?: number }) {
   return (
     <div className="flex w-full items-center gap-1.5" aria-hidden>
-      {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
+      {Array.from({ length: total }).map((_, i) => (
         <span
           key={i}
           className={`h-1 flex-1 rounded-full transition-colors duration-500 ${
@@ -116,17 +249,19 @@ function ProgressBar({ step }: { step: number }) {
 
 function StepHeader({
   step,
+  total = 6,
   title,
   subtitle,
 }: {
   step: number;
+  total?: number;
   title: string;
   subtitle: string;
 }) {
   return (
     <div className="text-center">
       <p className="eyebrow">
-        Step {Math.min(step, TOTAL_STEPS)} of {TOTAL_STEPS}
+        Step {Math.min(step, total)} of {total}
       </p>
       <motion.h1
         variants={fadeUp}
@@ -267,7 +402,7 @@ export default function Onboarding() {
 
   // Celebration XP counter on the final screen.
   useEffect(() => {
-    if (step !== TOTAL_STEPS) return;
+    if (step !== 6) return;
     const controls = animate(0, ONBOARDING_XP, {
       duration: 1.1,
       ease: "easeOut",
@@ -310,22 +445,38 @@ export default function Onboarding() {
     }
   }
 
+  const totalSteps = answers.onboardingRole && answers.onboardingRole !== "student" ? 4 : 6;
+
   async function handleRoleSelect(role: RoleId) {
-    if (role === "student") {
-      await persist({ onboardingRole: "student" }, 2);
-      return;
-    }
-    const destination = ROLE_DESTINATIONS[role];
-    if (!destination) return;
-    setRoleDestination(destination);
+    await persist({ onboardingRole: role }, 2);
+  }
+
+  async function handleRoleComplete(roleData: Partial<Answers>) {
     setSaving(true);
+    setError(null);
+    const merged = { ...answers, ...roleData };
+    setAnswers(merged);
+    const destination =
+      merged.onboardingRole === "teacher"
+        ? "/tutors/workspace"
+        : merged.onboardingRole === "school_admin"
+          ? "/school/admin"
+          : merged.onboardingRole === "counsellor"
+            ? "/campus-partners/dashboard"
+            : "/app";
+    // Prevent the reactive user query from briefly sending a completed
+    // profile to /app before the role-specific destination is navigated to.
+    setRoleDestination(destination);
     try {
-      await completeOnboarding({ onboardingRole: role });
+      await completeOnboarding({
+        ...merged,
+        onboardingRole: merged.onboardingRole || "student",
+      });
+      toast.success("Profile setup complete!");
       navigate(destination);
     } catch (err) {
-      setRoleDestination(null);
       setError(
-        err instanceof Error ? err.message : "Something went wrong — please try again.",
+        err instanceof Error ? err.message : "Couldn't finish setting up — please try again.",
       );
       setSaving(false);
     }
@@ -340,15 +491,8 @@ export default function Onboarding() {
     setError(null);
     try {
       await completeOnboarding({
+        ...answers,
         onboardingRole: "student",
-        schoolSlug: answers.schoolSlug,
-        schoolName: answers.schoolName,
-        className: answers.className,
-        subjects: answers.subjects,
-        primarySubjects: answers.primarySubjects,
-        learningGoals: answers.learningGoals,
-        primaryGoal: answers.primaryGoal,
-        initialQuest: answers.initialQuest,
       });
       navigate("/app");
     } catch (err) {
@@ -364,7 +508,7 @@ export default function Onboarding() {
   /* ------------------------------- Welcome ------------------------------- */
   if (step === 0) {
     return (
-      <Shell>
+      <Shell totalSteps={totalSteps}>
         <motion.div
           variants={staggerContainer}
           initial="hidden"
@@ -411,10 +555,12 @@ export default function Onboarding() {
         showBack={false}
         onBack={() => setStep(0)}
         progress={step}
+        totalSteps={totalSteps}
         saving={saving}
       >
         <StepHeader
           step={step}
+          total={totalSteps}
           title="First things first…"
           subtitle="What brings you to Zorbi?"
         />
@@ -438,8 +584,77 @@ export default function Onboarding() {
           ))}
         </motion.div>
         <p className="mt-6 text-center text-xs leading-5 text-muted-foreground">
-          Teachers and school admins are routed to their own Zorbi setup after this step.
+          Each role receives a tailored setup experience designed for their academic needs.
         </p>
+      </Shell>
+    );
+  }
+
+  /* ---------------------- Non-Student Step 2 ----------------------- */
+  if (answers.onboardingRole && answers.onboardingRole !== "student" && step === 2) {
+    const roleMeta: Record<string, { title: string; subtitle: string }> = {
+      parent: { title: "Guardian Details", subtitle: "Tell us about yourself so we can personalize updates." },
+      teacher: { title: "Educator Details", subtitle: "Connect your school and teaching credentials." },
+      school_admin: { title: "Administrator & Institution Details", subtitle: "Official details for your school or network." },
+      counsellor: { title: "Counsellor Details", subtitle: "Your professional background and organization." },
+      other: { title: "Personal Details", subtitle: "Tell us a bit about yourself." },
+    };
+    const { title, subtitle } = roleMeta[answers.onboardingRole] || { title: "Details", subtitle: "Complete your profile." };
+    return (
+      <Shell onBack={() => setStep(1)} progress={2} totalSteps={totalSteps} saving={saving}>
+        <StepHeader step={2} total={totalSteps} title={title} subtitle={subtitle} />
+        <ErrorNote message={error} />
+        {answers.onboardingRole === "parent" && <ParentStep2 answers={answers} persist={persist} saving={saving} />}
+        {answers.onboardingRole === "teacher" && <TeacherStep2 answers={answers} persist={persist} saving={saving} />}
+        {answers.onboardingRole === "school_admin" && <SchoolAdminStep2 answers={answers} persist={persist} saving={saving} />}
+        {answers.onboardingRole === "counsellor" && <CounsellorStep2 answers={answers} persist={persist} saving={saving} />}
+        {answers.onboardingRole === "other" && <OtherStep2 answers={answers} persist={persist} saving={saving} />}
+      </Shell>
+    );
+  }
+
+  /* ---------------------- Non-Student Step 3 ----------------------- */
+  if (answers.onboardingRole && answers.onboardingRole !== "student" && step === 3) {
+    const roleMeta: Record<string, { title: string; subtitle: string }> = {
+      parent: { title: "Child's Information", subtitle: "Current academic stage and school." },
+      teacher: { title: "Teaching Profile", subtitle: "Subjects, education levels, and experience." },
+      school_admin: { title: "Academic & Staff Structure", subtitle: "Curriculum and student/staff numbers." },
+      counsellor: { title: "Counselling Scope", subtitle: "Focus areas and student demographics." },
+      other: { title: "Education Relationship", subtitle: "Your purpose and background with learning." },
+    };
+    const { title, subtitle } = roleMeta[answers.onboardingRole] || { title: "Profile", subtitle: "Your details." };
+    return (
+      <Shell onBack={() => setStep(2)} progress={3} totalSteps={totalSteps} saving={saving}>
+        <StepHeader step={3} total={totalSteps} title={title} subtitle={subtitle} />
+        <ErrorNote message={error} />
+        {answers.onboardingRole === "parent" && <ParentStep3 answers={answers} persist={persist} saving={saving} />}
+        {answers.onboardingRole === "teacher" && <TeacherStep3 answers={answers} persist={persist} saving={saving} />}
+        {answers.onboardingRole === "school_admin" && <SchoolAdminStep3 answers={answers} persist={persist} saving={saving} />}
+        {answers.onboardingRole === "counsellor" && <CounsellorStep3 answers={answers} persist={persist} saving={saving} />}
+        {answers.onboardingRole === "other" && <OtherStep3 answers={answers} persist={persist} saving={saving} />}
+      </Shell>
+    );
+  }
+
+  /* ---------------------- Non-Student Step 4 ----------------------- */
+  if (answers.onboardingRole && answers.onboardingRole !== "student" && step >= 4) {
+    const roleMeta: Record<string, { title: string; subtitle: string }> = {
+      parent: { title: "Goals & Concerns", subtitle: "What matters most for your child's learning?" },
+      teacher: { title: "Teaching Goals & Challenges", subtitle: "How Zorbi can best support your classroom." },
+      school_admin: { title: "School Goals & Founding Program", subtitle: "Complete your school's setup." },
+      counsellor: { title: "Goals & Practice Vision", subtitle: "How you plan to guide your students." },
+      other: { title: "Aspirations on Zorbi", subtitle: "What you hope to accomplish." },
+    };
+    const { title, subtitle } = roleMeta[answers.onboardingRole] || { title: "Final Step", subtitle: "Complete setup." };
+    return (
+      <Shell onBack={() => setStep(3)} progress={4} totalSteps={totalSteps} saving={saving}>
+        <StepHeader step={4} total={totalSteps} title={title} subtitle={subtitle} />
+        <ErrorNote message={error} />
+        {answers.onboardingRole === "parent" && <ParentStep4 answers={answers} onComplete={handleRoleComplete} saving={saving} />}
+        {answers.onboardingRole === "teacher" && <TeacherStep4 answers={answers} onComplete={handleRoleComplete} saving={saving} />}
+        {answers.onboardingRole === "school_admin" && <SchoolAdminStep4 answers={answers} onComplete={handleRoleComplete} saving={saving} />}
+        {answers.onboardingRole === "counsellor" && <CounsellorStep4 answers={answers} onComplete={handleRoleComplete} saving={saving} />}
+        {answers.onboardingRole === "other" && <OtherStep4 answers={answers} onComplete={handleRoleComplete} saving={saving} />}
       </Shell>
     );
   }
@@ -447,9 +662,10 @@ export default function Onboarding() {
   /* -------------------------------- School ------------------------------- */
   if (step === 2) {
     return (
-      <Shell onBack={() => setStep(1)} progress={step} saving={saving}>
+      <Shell onBack={() => setStep(1)} progress={step} totalSteps={totalSteps} saving={saving}>
         <StepHeader
           step={step}
+          total={totalSteps}
           title="Where do you study?"
           subtitle="Search for your school. If it's on Zorbi, you'll join through it."
         />
@@ -473,9 +689,10 @@ export default function Onboarding() {
     };
 
     return (
-      <Shell onBack={() => setStep(2)} progress={step} saving={saving}>
+      <Shell onBack={() => setStep(2)} progress={step} totalSteps={totalSteps} saving={saving}>
         <StepHeader
           step={step}
+          total={totalSteps}
           title="What class are you in?"
           subtitle="This helps Zorbi pitch lessons at the right level."
         />
@@ -556,10 +773,26 @@ export default function Onboarding() {
           )}
         </AnimatePresence>
 
+        {/* Education Level */}
+        <div className="mt-8">
+          <p className="text-sm font-medium">Education System / Level</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {EDUCATION_LEVELS.map((lvl) => (
+              <Chip
+                key={lvl}
+                selected={answers.educationLevel === lvl}
+                onClick={() => void persist({ educationLevel: lvl })}
+              >
+                {lvl}
+              </Chip>
+            ))}
+          </div>
+        </div>
+
         <div className="mt-10 flex justify-center">
           <Button
             className="cursor-pointer px-8"
-            disabled={!answers.className || saving}
+            disabled={!answers.className || !answers.educationLevel || saving}
             onClick={continueClass}
           >
             {saving ? (
@@ -577,7 +810,9 @@ export default function Onboarding() {
   /* ------------------------------- Subjects ------------------------------ */
   if (step === 4) {
     const canContinue =
-      answers.subjects.length > 0 && answers.primarySubjects.length > 0;
+      answers.subjects.length > 0 &&
+      answers.primarySubjects.length > 0 &&
+      (answers.studyInterests?.length ?? 0) > 0;
 
     const toggleSubject = (subject: string) => {
       const subjects = answers.subjects.includes(subject)
@@ -604,9 +839,10 @@ export default function Onboarding() {
     };
 
     return (
-      <Shell onBack={() => setStep(3)} progress={step} saving={saving}>
+      <Shell onBack={() => setStep(3)} progress={step} totalSteps={totalSteps} saving={saving}>
         <StepHeader
           step={step}
+          total={totalSteps}
           title="What are you studying?"
           subtitle="Pick everything you're learning this year — your AI tutor will use this to personalize help."
         />
@@ -660,6 +896,31 @@ export default function Onboarding() {
               </div>
             </motion.div>
           )}
+
+          {/* Study Interests */}
+          <div className="mt-10">
+            <p className="text-sm font-medium">Future Study / Career Interests</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Helps Zorbi recommend relevant competitions, projects, and university tracks.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {STUDY_INTERESTS.map((interest) => (
+                <Chip
+                  key={interest}
+                  selected={answers.studyInterests?.includes(interest) ?? false}
+                  onClick={() => {
+                    const current = answers.studyInterests || [];
+                    const next = current.includes(interest)
+                      ? current.filter((i) => i !== interest)
+                      : [...current, interest];
+                    void persist({ studyInterests: next });
+                  }}
+                >
+                  {interest}
+                </Chip>
+              ))}
+            </div>
+          </div>
         </motion.div>
 
         <div className="mt-10 flex justify-center">
@@ -695,12 +956,17 @@ export default function Onboarding() {
       void persist({ learningGoals, primaryGoal });
     };
 
-    const canContinue = answers.learningGoals.length > 0 && !!answers.primaryGoal;
+    const canContinue =
+      answers.learningGoals.length > 0 &&
+      !!answers.primaryGoal &&
+      !!answers.biggestChallenge &&
+      (answers.targetCountries?.length ?? 0) > 0;
 
     return (
-      <Shell onBack={() => setStep(4)} progress={step} saving={saving}>
+      <Shell onBack={() => setStep(4)} progress={step} totalSteps={totalSteps} saving={saving}>
         <StepHeader
           step={step}
+          total={totalSteps}
           title="What's your biggest learning goal?"
           subtitle="Pick all that apply, then choose the one that matters most."
         />
@@ -758,6 +1024,50 @@ export default function Onboarding() {
             </div>
           </motion.div>
         )}
+
+        {/* Academic Challenge */}
+        <div className="mt-10">
+          <p className="text-sm font-medium">Biggest Academic Challenge</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            What's the hardest part of studying for you right now?
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {ACADEMIC_CHALLENGES.map((ch) => (
+              <Chip
+                key={ch}
+                selected={answers.biggestChallenge === ch}
+                onClick={() => void persist({ biggestChallenge: ch })}
+              >
+                {ch}
+              </Chip>
+            ))}
+          </div>
+        </div>
+
+        {/* Target Countries */}
+        <div className="mt-8">
+          <p className="text-sm font-medium">Target Opportunities / Countries</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Where would you like to study or apply?
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {TARGET_COUNTRIES.map((ctry) => (
+              <Chip
+                key={ctry}
+                selected={answers.targetCountries?.includes(ctry) ?? false}
+                onClick={() => {
+                  const current = answers.targetCountries || [];
+                  const next = current.includes(ctry)
+                    ? current.filter((c) => c !== ctry)
+                    : [...current, ctry];
+                  void persist({ targetCountries: next });
+                }}
+              >
+                {ctry}
+              </Chip>
+            ))}
+          </div>
+        </div>
 
         <div className="mt-10 flex justify-center">
           <Button
@@ -1180,6 +1490,42 @@ function SchoolStep({
           My school isn't on Zorbi yet
         </button>
 
+        {/* Location & Referral Details */}
+        <div className="mt-6 rounded-2xl border border-border/80 bg-card p-4">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Location & Referral (Optional)
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-muted-foreground">City</label>
+              <Input
+                value={answers.city || ""}
+                onChange={(e) => void persist({ city: e.target.value })}
+                placeholder="e.g. Lahore, Karachi"
+                className="mt-1 h-9 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-muted-foreground">Country</label>
+              <Input
+                value={answers.country || "Pakistan"}
+                onChange={(e) => void persist({ country: e.target.value })}
+                placeholder="Pakistan"
+                className="mt-1 h-9 text-sm"
+              />
+            </div>
+          </div>
+          <div className="mt-3">
+            <label className="block text-xs font-medium text-muted-foreground">Referral Code</label>
+            <Input
+              value={answers.referralCode || ""}
+              onChange={(e) => void persist({ referralCode: e.target.value.toUpperCase() })}
+              placeholder="e.g. PARTNER2025"
+              className="mt-1 h-9 font-mono uppercase text-sm"
+            />
+          </div>
+        </div>
+
         <div className="mt-8 flex justify-center">
           <Button
             className="cursor-pointer px-8"
@@ -1206,12 +1552,14 @@ function SchoolStep({
 function Shell({
   children,
   progress,
+  totalSteps = 6,
   showBack = true,
   onBack,
   saving = false,
 }: {
   children: React.ReactNode;
   progress?: number;
+  totalSteps?: number;
   showBack?: boolean;
   onBack?: () => void;
   saving?: boolean;
@@ -1241,7 +1589,7 @@ function Shell({
           </div>
           {progress !== undefined ? (
             <div className="w-full max-w-xs">
-              <ProgressBar step={progress} />
+              <ProgressBar step={progress} total={totalSteps} />
             </div>
           ) : (
             <span className="text-lg">👋</span>

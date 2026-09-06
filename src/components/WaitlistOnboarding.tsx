@@ -121,7 +121,38 @@ export function WaitlistOnboarding({ source, onSuccess }: Props) {
   const progress = allSteps.length>0 ? Math.round(((idx+1)/allSteps.length)*100) : 0;
   function goNext() { if(idx<allSteps.length-1) { setStep(allSteps[idx+1]); setError(null); } }
   function goBack() { if(idx>0) { setStep(allSteps[idx-1]); setError(null); } }
-  function canAdvance(): boolean { switch(step){ case "name": return answers.firstName.trim().length>=1; case "role": return answers.role!==""; case "country": return answers.countryCode!==""; case "teacher1": return answers.subjectsTaught.length>0; case "teacher2": return answers.educationLevelsTaught.length>0; case "teacher4": return answers.primaryGoal!==""; case "school1": return answers.institutionName.trim().length>=1; case "school2": return answers.institutionRole!==""; case "school3": return answers.institutionType!==""; case "school4": return answers.studentCountRange!==""; case "school5": return answers.primaryGoal!==""; case "school6": return answers.foundingSchoolInterest!==""; case "counsellor1": return answers.counsellingArea!==""; case "counsellor3": return answers.primaryGoal!==""; default: return true; } }
+  function canAdvance(): boolean { switch(step){
+    case "name": return answers.firstName.trim().length >= 1;
+    case "role": return answers.role !== "";
+    case "student1": return answers.educationLevel !== "";
+    case "student2": return answers.classOrYear.trim().length >= 1;
+    case "student3": return answers.ageRange !== "";
+    case "student4": return answers.studyInterests.length > 0;
+    case "student5": return answers.primaryGoal !== "";
+    case "student6": return answers.targetCountries.length > 0;
+    case "student7": return answers.biggestChallenge !== "";
+    case "parent1": return answers.childEducationLevel !== "";
+    case "parent2": return answers.primaryGoal !== "";
+    case "parent3": return answers.biggestChallenge !== "";
+    case "teacher1": return answers.subjectsTaught.length > 0;
+    case "teacher2": return answers.educationLevelsTaught.length > 0;
+    case "teacher3": return answers.institutionName.trim().length >= 1;
+    case "teacher4": return answers.primaryGoal !== "";
+    case "school1": return answers.institutionName.trim().length >= 1;
+    case "school2": return answers.institutionRole !== "";
+    case "school2b": return answers.institutionWebsite.trim().length >= 1;
+    case "school3": return answers.institutionType !== "";
+    case "school4": return answers.studentCountRange !== "";
+    case "school5": return answers.primaryGoal !== "";
+    case "school6": return answers.foundingSchoolInterest !== "";
+    case "counsellor1": return answers.counsellingArea !== "";
+    case "counsellor2": return answers.educationLevelsTaught.length > 0;
+    case "counsellor3": return answers.primaryGoal !== "";
+    case "country": return answers.countryCode !== "";
+    case "city": return answers.city.trim().length >= 1;
+    case "referral": return answers.referralSource !== "";
+    default: return true;
+  } }
 
   async function handleEmailSubmit(e: React.FormEvent) { e.preventDefault(); const n=answers.email.trim().toLowerCase(); if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(n)){setError("Please enter a valid email address.");return;} setLoading(true); setError(null); try { patch({email:n}); await submitOnboarding({email:n,firstName:answers.firstName,role:answers.role as Role,countryCode:answers.countryCode||undefined,city:answers.city||undefined,educationLevel:answers.educationLevel||undefined,classOrYear:answers.classOrYear||undefined,ageRange:answers.ageRange||undefined,studyInterests:answers.studyInterests.length>0?answers.studyInterests:undefined,primaryGoal:answers.primaryGoal||undefined,targetCountries:answers.targetCountries.length>0?answers.targetCountries:undefined,biggestChallenge:answers.biggestChallenge||undefined,childEducationLevel:answers.childEducationLevel||undefined,subjectsTaught:answers.subjectsTaught.length>0?answers.subjectsTaught:undefined,educationLevelsTaught:answers.educationLevelsTaught.length>0?answers.educationLevelsTaught:undefined,institutionName:answers.institutionName||undefined,institutionWebsite:answers.institutionWebsite||undefined,institutionRole:answers.institutionRole||undefined,institutionType:answers.institutionType||undefined,studentCountRange:answers.studentCountRange||undefined,foundingSchoolInterest:answers.foundingSchoolInterest||undefined,counsellingArea:answers.counsellingArea||undefined,partnershipInterest:answers.partnershipInterest||undefined,referralSource:answers.referralSource||undefined,marketingConsent:answers.marketingConsent,source}); setStep("otp"); setResendCooldown(60); } catch(err){setError(err instanceof Error?err.message:"Something went wrong.");} finally{setLoading(false);} }
   async function handleVerifyOtp(e: React.FormEvent) { e.preventDefault(); if(!CODE_RE.test(otpCode.trim())){setError("Please enter the 6-digit code.");return;} setLoading(true); setError(null); try { const r=await verifyOtp({email:answers.email.trim().toLowerCase(),code:otpCode.trim()}); if(r.status==="already_registered") setStep("already"); else { setPosition(r.position); setStep("done"); clearSaved(); onSuccess?.(); } } catch(err){setError(err instanceof Error?err.message:"Incorrect code.");} finally{setLoading(false);} }
@@ -141,22 +172,22 @@ export function WaitlistOnboarding({ source, onSuccess }: Props) {
     case "name": return <Q title="What should we call you?" hint="We'll use your first name to personalize your experience."><Input ref={inputRef} type="text" placeholder="Your first name" aria-label="First name" value={answers.firstName} onChange={(e)=>{patch({firstName:e.target.value.replace(/[^\p{L}\s\-']/gu,"").slice(0,80)});if(error)setError(null);}} className="h-11 bg-background text-base" autoFocus />{error&&<p className="mt-1 text-xs font-medium text-red-500">{error}</p>}</Q>;
     case "role": return <Q title="Which option describes you best?"><div className="grid grid-cols-2 gap-2">{ROLE_OPTIONS.map(r=>{const Icon=r.icon; return <ChoiceCard key={r.id} selected={answers.role===r.id} onClick={()=>{patch({role:r.id});setError(null);setTimeout(goNext,200);}} icon={<Icon className="size-5" />} label={r.label} desc={r.desc} />;})}</div></Q>;
     case "student1": return <Q title="Where are you in your education journey?"><OL opts={EDUCATION_LEVELS} sel={answers.educationLevel} onSelect={v=>patch({educationLevel:v})} /></Q>;
-    case "student2": return <Q title="What class or year are you currently in?" hint="Optional"><Input ref={inputRef} type="text" placeholder="e.g. Grade 12, Year 2" value={answers.classOrYear} onChange={e=>patch({classOrYear:e.target.value.slice(0,50)})} className="h-11 bg-background" /></Q>;
-    case "student3": return <Q title="Which age group are you in?" hint="Optional"><OL opts={AGE_RANGES} sel={answers.ageRange} onSelect={v=>patch({ageRange:v})} /></Q>;
+    case "student2": return <Q title="What class or year are you currently in?"><Input ref={inputRef} type="text" placeholder="e.g. Grade 12, Year 2" value={answers.classOrYear} onChange={e=>patch({classOrYear:e.target.value.slice(0,50)})} className="h-11 bg-background" /></Q>;
+    case "student3": return <Q title="Which age group are you in?"><OL opts={AGE_RANGES} sel={answers.ageRange} onSelect={v=>patch({ageRange:v})} /></Q>;
     case "student4": return <Q title="What are you studying or hoping to study?" hint="Select all that apply"><MS opts={STUDY_INTERESTS} sel={answers.studyInterests} onToggle={v=>patch({studyInterests:toggle(answers.studyInterests,v)})} /></Q>;
     case "student5": return <Q title="What would you most like Zorbi to help you achieve?"><OL opts={STUDENT_GOALS} sel={answers.primaryGoal} onSelect={v=>patch({primaryGoal:v})} /></Q>;
-    case "student6": return <Q title="Where would you love to study?" hint="Optional"><MS opts={TARGET_COUNTRIES} sel={answers.targetCountries} onToggle={v=>patch({targetCountries:toggle(answers.targetCountries,v)})} /></Q>;
-    case "student7": return <Q title="What usually gets in your way?" hint="Optional"><OL opts={CHALLENGES} sel={answers.biggestChallenge} onSelect={v=>patch({biggestChallenge:v})} /></Q>;
+    case "student6": return <Q title="Where would you love to study?"><MS opts={TARGET_COUNTRIES} sel={answers.targetCountries} onToggle={v=>patch({targetCountries:toggle(answers.targetCountries,v)})} /></Q>;
+    case "student7": return <Q title="What usually gets in your way?"><OL opts={CHALLENGES} sel={answers.biggestChallenge} onSelect={v=>patch({biggestChallenge:v})} /></Q>;
     case "parent1": return <Q title="Where is your child in their education journey?"><OL opts={EDUCATION_LEVELS} sel={answers.childEducationLevel} onSelect={v=>patch({childEducationLevel:v})} /></Q>;
     case "parent2": return <Q title="What would you most like Zorbi to help your child with?"><OL opts={PARENT_GOALS} sel={answers.primaryGoal} onSelect={v=>patch({primaryGoal:v})} /></Q>;
-    case "parent3": return <Q title="What's your biggest concern right now?" hint="Optional"><OL opts={PARENT_CHALLENGES} sel={answers.biggestChallenge} onSelect={v=>patch({biggestChallenge:v})} /></Q>;
+    case "parent3": return <Q title="What's your biggest concern right now?"><OL opts={PARENT_CHALLENGES} sel={answers.biggestChallenge} onSelect={v=>patch({biggestChallenge:v})} /></Q>;
     case "teacher1": return <Q title="What do you teach?" hint="Select all that apply"><MS opts={TEACHER_SUBJECTS} sel={answers.subjectsTaught} onToggle={v=>patch({subjectsTaught:toggle(answers.subjectsTaught,v)})} /></Q>;
     case "teacher2": return <Q title="Which students do you work with?" hint="Select all that apply"><MS opts={TEACHER_LEVELS} sel={answers.educationLevelsTaught} onToggle={v=>patch({educationLevelsTaught:toggle(answers.educationLevelsTaught,v)})} /></Q>;
-    case "teacher3": return <Q title="Which institution do you work with?" hint="Optional"><Input ref={inputRef} type="text" placeholder="e.g. Beacon School, City College" value={answers.institutionName} onChange={e=>patch({institutionName:e.target.value.slice(0,200)})} className="h-11 bg-background" /></Q>;
+    case "teacher3": return <Q title="Which institution do you work with?"><Input ref={inputRef} type="text" placeholder="e.g. Beacon School, City College" value={answers.institutionName} onChange={e=>patch({institutionName:e.target.value.slice(0,200)})} className="h-11 bg-background" /></Q>;
     case "teacher4": return <Q title="What would make Zorbi most useful for you?"><OL opts={TEACHER_GOALS} sel={answers.primaryGoal} onSelect={v=>patch({primaryGoal:v})} /></Q>;
     case "school1": return <Q title="What's the name of your institution?"><Input ref={inputRef} type="text" placeholder="Institution name" value={answers.institutionName} onChange={e=>patch({institutionName:e.target.value.slice(0,200)})} className="h-11 bg-background" /></Q>;
     case "school2": return <Q title="What's your role there?"><OL opts={SCHOOL_ROLES} sel={answers.institutionRole} onSelect={v=>patch({institutionRole:v})} /></Q>;
-    case "school2b": return <Q title="What's your school's website?" hint="Optional but helps us verify your institution"><Input ref={inputRef} type="url" placeholder="https://yourschool.edu" value={answers.institutionWebsite} onChange={e=>patch({institutionWebsite:e.target.value.slice(0,200)})} className="h-11 bg-background" /></Q>;
+    case "school2b": return <Q title="What's your school's website?"><Input ref={inputRef} type="url" placeholder="https://yourschool.edu" value={answers.institutionWebsite} onChange={e=>patch({institutionWebsite:e.target.value.slice(0,200)})} className="h-11 bg-background" /></Q>;
     case "school3": return <Q title="What kind of institution is it?"><OL opts={INSTITUTION_TYPES} sel={answers.institutionType} onSelect={v=>patch({institutionType:v})} /></Q>;
     case "school4": return <Q title="Approximately how many students do you serve?"><OL opts={STUDENT_COUNTS} sel={answers.studentCountRange} onSelect={v=>patch({studentCountRange:v})} /></Q>;
     case "school5": return <Q title="What result matters most to your institution?"><OL opts={SCHOOL_GOALS} sel={answers.primaryGoal} onSelect={v=>patch({primaryGoal:v})} /></Q>;
@@ -165,8 +196,8 @@ export function WaitlistOnboarding({ source, onSuccess }: Props) {
     case "counsellor2": return <Q title="Which student levels do you serve?" hint="Select all that apply"><MS opts={TEACHER_LEVELS} sel={answers.educationLevelsTaught} onToggle={v=>patch({educationLevelsTaught:toggle(answers.educationLevelsTaught,v)})} /></Q>;
     case "counsellor3": return <Q title="What would make Zorbi most useful for you?"><OL opts={TEACHER_GOALS} sel={answers.primaryGoal} onSelect={v=>patch({primaryGoal:v})} /></Q>;
     case "country": return <Q title="Where are you joining us from?"><CountrySelect value={answers.countryCode} onChange={v=>patch({countryCode:v})} /></Q>;
-    case "city": return <Q title="Which city are you based in?" hint="Optional"><Input ref={inputRef} type="text" placeholder="e.g. Lahore, London, Dubai" value={answers.city} onChange={e=>patch({city:e.target.value.slice(0,100)})} className="h-11 bg-background" /></Q>;
-    case "referral": return <Q title="How did you hear about Zorbi?" hint="Optional"><OL opts={REFERRAL_SOURCES} sel={answers.referralSource} onSelect={v=>patch({referralSource:v})} /></Q>;
+    case "city": return <Q title="Which city are you based in?"><Input ref={inputRef} type="text" placeholder="e.g. Lahore, London, Dubai" value={answers.city} onChange={e=>patch({city:e.target.value.slice(0,100)})} className="h-11 bg-background" /></Q>;
+    case "referral": return <Q title="How did you hear about Zorbi?"><OL opts={REFERRAL_SOURCES} sel={answers.referralSource} onSelect={v=>patch({referralSource:v})} /></Q>;
     case "email": return <Q title="Where should we send your verification code?"><form onSubmit={handleEmailSubmit} className="flex flex-col gap-3"><Input ref={inputRef} type="email" required autoComplete="email" placeholder="you@example.com" aria-label="Email address" value={answers.email} onChange={e=>{patch({email:e.target.value});if(error)setError(null);}} className="h-11 bg-background" /><div className="flex items-start gap-2"><input type="checkbox" id="privacy-ack" required className="mt-1 size-4 rounded border-gray-300" /><label htmlFor="privacy-ack" className="text-xs leading-4 text-muted-foreground">I acknowledge the <a href="https://zorbi.site/privacy" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">Privacy Policy</a> and <a href="https://zorbi.site/terms" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">Terms of Service</a>.</label></div><div className="flex items-start gap-2"><input type="checkbox" id="marketing" checked={answers.marketingConsent} onChange={e=>patch({marketingConsent:e.target.checked})} className="mt-1 size-4 rounded border-gray-300" /><label htmlFor="marketing" className="text-xs leading-4 text-muted-foreground">Send me Zorbi product updates, scholarship alerts and opportunity news.</label></div>{error&&<p className="text-xs font-medium text-red-500">{error}</p>}<Button type="submit" size="lg" disabled={loading||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(answers.email.trim())} className="h-11 cursor-pointer">{loading?<><Loader2 className="mr-2 size-4 animate-spin" /> Sending\u2026</>:"Send verification code"}</Button></form></Q>;
     default: return null;
   } }

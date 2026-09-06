@@ -1,9 +1,0 @@
-User-agent: *
-Allow: /
-
-# Private / transactional routes — not meant for search results.
-Disallow: /auth
-Disallow: /checkout
-Disallow: /dashboard
-
-Sitemap: https://zorbi.site/sitemap.xml
