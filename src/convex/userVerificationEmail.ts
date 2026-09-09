@@ -4,7 +4,7 @@ import { v } from "convex/values";
 import { internalAction } from "./_generated/server";
 
 function escapeHtml(value: string): string {
-  return value.replace(/[&<>'\"]/g, (char) => ({
+  return value.replace(/[&<>'"]/g, (char) => ({
     "&": "&amp;",
     "<": "&lt;",
     ">": "&gt;",

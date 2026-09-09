@@ -1120,3 +1120,74 @@ export function OtherStep4({
     </motion.div>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/* STUDENT BASIC INFO STEP                                            */
+/* ------------------------------------------------------------------ */
+
+export function StudentStep2({
+  answers,
+  persist,
+  saving,
+}: {
+  answers: any;
+  persist: (next: any, nextStep?: number) => Promise<boolean>;
+  saving: boolean;
+}) {
+  const [name, setName] = React.useState(answers.name || "");
+  const [country, setCountry] = React.useState(answers.country || "Pakistan");
+  const [city, setCity] = React.useState(answers.city || "");
+  const [referralCode, setReferralCode] = React.useState(answers.referralCode || "");
+  const [err, setErr] = React.useState<string | null>(null);
+
+  const handleContinue = async () => {
+    if (!name.trim()) return setErr("Please enter your full name.");
+    if (!country.trim()) return setErr("Please enter your country.");
+    if (!city.trim()) return setErr("Please enter your city.");
+    setErr(null);
+    await persist(
+      {
+        name: name.trim(),
+        country: country.trim(),
+        city: city.trim(),
+        referralCode: referralCode.trim() || undefined,
+      },
+      3,
+    );
+  };
+
+  return (
+    <motion.div variants={staggerContainer} initial="hidden" animate="visible" className="mt-8 space-y-4 max-w-lg mx-auto">
+      <ErrorNote message={err} />
+      <div>
+        <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Full Name *</label>
+        <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Ayesha Khan" className="mt-1.5 h-11" />
+      </div>
+      <div>
+        <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Email</label>
+        <Input value={answers.email || ""} disabled className="mt-1.5 h-11 opacity-70 cursor-not-allowed" />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Country *</label>
+          <Input value={country} onChange={(e) => setCountry(e.target.value)} placeholder="Pakistan" className="mt-1.5 h-11" />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">City *</label>
+          <Input value={city} onChange={(e) => setCity(e.target.value)} placeholder="e.g. Lahore" className="mt-1.5 h-11" />
+        </div>
+      </div>
+      <div>
+        <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Referral Code (Optional)</label>
+        <Input value={referralCode} onChange={(e) => setReferralCode(e.target.value.toUpperCase())} placeholder="e.g. ZORBI30" className="mt-1.5 h-11 font-mono uppercase" />
+      </div>
+      <div className="pt-4 flex justify-center">
+        <Button onClick={handleContinue} disabled={saving} className="px-8 cursor-pointer">
+          {saving ? <Loader2 className="mr-2 size-4 animate-spin" /> : <ArrowRight className="mr-2 size-4" />}
+          Continue
+        </Button>
+      </div>
+    </motion.div>
+  );
+}
+

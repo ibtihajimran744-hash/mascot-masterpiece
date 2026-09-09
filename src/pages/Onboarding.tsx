@@ -37,6 +37,7 @@ import {
   OtherStep2,
   OtherStep3,
   OtherStep4,
+  StudentStep2,
 } from "@/components/onboarding/RoleSteps";
 import type { Doc } from "@/convex/_generated/dataModel";
 import { useMutation, useQuery } from "convex/react";
@@ -212,11 +213,12 @@ function seedStep(user: Doc<"users"> | null | undefined): number {
   if (!user?.onboardingRole) return 1;
   const role = user.onboardingRole;
   if (role === "student") {
-    if (!user.schoolSlug && !user.schoolName) return 2;
-    if (!user.className || !user.educationLevel) return 3;
-    if (!user.subjects?.length || !user.primarySubjects?.length || !user.studyInterests?.length) return 4;
-    if (!user.learningGoals?.length || !user.primaryGoal || !user.biggestChallenge || !user.targetCountries?.length) return 5;
-    return 6;
+    if (!user.name || !user.city || !user.country) return 2;
+    if (!user.schoolSlug && !user.schoolName) return 3;
+    if (!user.className || !user.educationLevel) return 4;
+    if (!user.subjects?.length || !user.primarySubjects?.length || !user.studyInterests?.length) return 5;
+    if (!user.learningGoals?.length || !user.primaryGoal || !user.biggestChallenge || !user.targetCountries?.length) return 6;
+    return 7;
   }
   // For non-student roles (4 steps total):
   if (!user.city || !user.country) return 2;
@@ -445,7 +447,7 @@ export default function Onboarding() {
     }
   }
 
-  const totalSteps = answers.onboardingRole && answers.onboardingRole !== "student" ? 4 : 6;
+  const totalSteps = answers.onboardingRole && answers.onboardingRole !== "student" ? 4 : 7;
 
   async function handleRoleSelect(role: RoleId) {
     await persist({ onboardingRole: role }, 2);
@@ -460,7 +462,7 @@ export default function Onboarding() {
       merged.onboardingRole === "teacher"
         ? "/tutors/workspace"
         : merged.onboardingRole === "school_admin"
-          ? "/school/admin"
+          ? (merged.foundingPartnerInterest !== false ? "/founding-schools" : "/school/admin")
           : merged.onboardingRole === "counsellor"
             ? "/campus-partners/dashboard"
             : "/app";
@@ -659,10 +661,26 @@ export default function Onboarding() {
     );
   }
 
-  /* -------------------------------- School ------------------------------- */
-  if (step === 2) {
+  /* ---------------------- Student Step 2 (Identity) ----------------------- */
+  if (step === 2 && (!answers.onboardingRole || answers.onboardingRole === "student")) {
     return (
-      <Shell onBack={() => setStep(1)} progress={step} totalSteps={totalSteps} saving={saving}>
+      <Shell onBack={() => setStep(1)} progress={2} totalSteps={totalSteps} saving={saving}>
+        <StepHeader
+          step={2}
+          total={totalSteps}
+          title="Tell us about yourself"
+          subtitle="Your name and location help personalize your Zorbi learning profile."
+        />
+        <ErrorNote message={error} />
+        <StudentStep2 answers={answers} persist={persist} saving={saving} />
+      </Shell>
+    );
+  }
+
+  /* -------------------------------- School ------------------------------- */
+  if (step === 3) {
+    return (
+      <Shell onBack={() => setStep(2)} progress={step} totalSteps={totalSteps} saving={saving}>
         <StepHeader
           step={step}
           total={totalSteps}
@@ -676,20 +694,20 @@ export default function Onboarding() {
   }
 
   /* -------------------------------- Class -------------------------------- */
-  if (step === 3) {
+  if (step === 4) {
     const continueClass = () => {
       if (answers.className === "Other") {
         void persist(
           { className: `Other — ${otherDraft.trim() || "not specified"}` },
-          4,
+          5,
         );
       } else {
-        void persist({}, 4);
+        void persist({}, 5);
       }
     };
 
     return (
-      <Shell onBack={() => setStep(2)} progress={step} totalSteps={totalSteps} saving={saving}>
+      <Shell onBack={() => setStep(3)} progress={step} totalSteps={totalSteps} saving={saving}>
         <StepHeader
           step={step}
           total={totalSteps}
@@ -808,7 +826,7 @@ export default function Onboarding() {
   }
 
   /* ------------------------------- Subjects ------------------------------ */
-  if (step === 4) {
+  if (step === 5) {
     const canContinue =
       answers.subjects.length > 0 &&
       answers.primarySubjects.length > 0 &&
@@ -839,7 +857,7 @@ export default function Onboarding() {
     };
 
     return (
-      <Shell onBack={() => setStep(3)} progress={step} totalSteps={totalSteps} saving={saving}>
+      <Shell onBack={() => setStep(4)} progress={step} totalSteps={totalSteps} saving={saving}>
         <StepHeader
           step={step}
           total={totalSteps}
@@ -927,7 +945,7 @@ export default function Onboarding() {
           <Button
             className="cursor-pointer px-8"
             disabled={!canContinue || saving}
-            onClick={() => void persist({}, 5)}
+            onClick={() => void persist({}, 6)}
           >
             {saving ? (
               <Loader2 className="mr-2 size-4 animate-spin" />
@@ -942,7 +960,7 @@ export default function Onboarding() {
   }
 
   /* -------------------------------- Goals -------------------------------- */
-  if (step === 5) {
+  if (step === 6) {
     const toggleGoal = (id: string) => {
       const learningGoals = answers.learningGoals.includes(id)
         ? answers.learningGoals.filter((g) => g !== id)
@@ -963,7 +981,7 @@ export default function Onboarding() {
       (answers.targetCountries?.length ?? 0) > 0;
 
     return (
-      <Shell onBack={() => setStep(4)} progress={step} totalSteps={totalSteps} saving={saving}>
+      <Shell onBack={() => setStep(5)} progress={step} totalSteps={totalSteps} saving={saving}>
         <StepHeader
           step={step}
           total={totalSteps}
@@ -1073,7 +1091,7 @@ export default function Onboarding() {
           <Button
             className="cursor-pointer px-8"
             disabled={!canContinue || saving}
-            onClick={() => void persist({}, 6)}
+            onClick={() => void persist({}, 7)}
           >
             {saving ? (
               <Loader2 className="mr-2 size-4 animate-spin" />
@@ -1091,7 +1109,7 @@ export default function Onboarding() {
   const hasSchool = !!answers.schoolName;
 
   return (
-    <Shell showBack={false} onBack={() => setStep(5)}>
+    <Shell showBack={false} onBack={() => setStep(6)}>
       <div className="text-center">
         <motion.div
           initial={{ scale: 0, rotate: -12 }}
@@ -1383,7 +1401,7 @@ function SchoolStep({
                   schoolName: answers.pendingSchoolName!,
                   schoolWebsite: answers.pendingSchoolWebsite || undefined,
                 });
-                await persist({ schoolName: answers.pendingSchoolName }, 3);
+                await persist({ schoolName: answers.pendingSchoolName }, 4);
               } catch (err) {
                 toast.error(err instanceof Error ? err.message : "Couldn't submit school details.");
               }
@@ -1530,7 +1548,7 @@ function SchoolStep({
           <Button
             className="cursor-pointer px-8"
             disabled={!answers.schoolSlug || saving}
-            onClick={() => void persist({}, 3)}
+            onClick={() => void persist({}, 4)}
           >
             {saving ? (
               <Loader2 className="mr-2 size-4 animate-spin" />

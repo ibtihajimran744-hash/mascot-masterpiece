@@ -33,68 +33,39 @@ const schema = defineSchema(
 
       role: v.optional(roleValidator), // role of the user. do not remove
 
-      // Id of the user who referred this account through the affiliate
-      // program. Set once server-side by affiliates.claimReferral; never
-      // trusted from the client.
       referredBy: v.optional(v.string()),
 
       // --- Gamified student onboarding profile --------------------------
-      // Set by src/convex/onboarding.ts. All of these are optional so
-      // existing accounts (and guests) keep working untouched. `xp` and
-      // `level` are the real per-user gamification state — the leaderboard
-      // demo data in src/lib/data.ts is separate public content.
       onboardingRole: v.optional(
         v.union(
           v.literal("student"),
+          v.literal("parent"),
           v.literal("teacher"),
           v.literal("school_admin"),
+          v.literal("counsellor"),
+          v.literal("other"),
         ),
       ),
-      schoolSlug: v.optional(v.string()), // slug from src/lib/data.ts SCHOOLS
-      schoolName: v.optional(v.string()), // display snapshot of the school
-      schoolWebsite: v.optional(v.string()), // school website submitted by school admin
-      pendingSchoolName: v.optional(v.string()), // school name awaiting platform admin verification
-      pendingSchoolWebsite: v.optional(v.string()), // school website awaiting verification
-      className: v.optional(v.string()), // e.g. "Grade 12", "College · Year 2"
-      subjects: v.optional(v.array(v.string())), // all subjects the student studies
-      primarySubjects: v.optional(v.array(v.string())), // main focus subjects (≤3)
-      learningGoals: v.optional(v.array(v.string())), // all selected goals
-      primaryGoal: v.optional(v.string()), // the single primary goal
-      initialQuest: v.optional(v.string()), // first quest chosen at onboarding end
-      onboardingCompleted: v.optional(v.boolean()), // false/undefined → show onboarding
-      onboardingVersion: v.optional(v.number()), // lets future onboarding versions run
-      onboardingCompletedAt: v.optional(v.number()), // epoch ms
+      schoolSlug: v.optional(v.string()),
+      schoolName: v.optional(v.string()),
+      schoolWebsite: v.optional(v.string()),
+      pendingSchoolName: v.optional(v.string()),
+      pendingSchoolWebsite: v.optional(v.string()),
+      className: v.optional(v.string()),
+      classOrYear: v.optional(v.string()),
+      subjects: v.optional(v.array(v.string())),
+      primarySubjects: v.optional(v.array(v.string())),
+      learningGoals: v.optional(v.array(v.string())),
+      primaryGoal: v.optional(v.string()),
+      initialQuest: v.optional(v.string()),
+      onboardingCompleted: v.optional(v.boolean()),
+      onboardingVersion: v.optional(v.number()),
+      onboardingCompletedAt: v.optional(v.number()),
       xp: v.optional(v.number()),
       level: v.optional(v.number()),
-      // Streak of consecutive learning days, maintained server-side by
-      // competition submissions (src/convex/competitions.ts).
       streak: v.optional(v.number()),
 
-      // --- Extended onboarding profile (users + userVerification) -------
-      // Written by src/convex/onboarding.ts and src/convex/userVerification.ts.
-      verificationStatus: v.optional(v.union(
-        v.literal("pending"), v.literal("verified"), v.literal("rejected"),
-      )),
-      verifiedAt: v.optional(v.number()),
-      verifiedBy: v.optional(v.id("users")),
-
-      // --- Parent onboarding fields --------------------------------------
-      childName: v.optional(v.string()),
-      childSchool: v.optional(v.string()),
-      childEducationLevel: v.optional(v.string()),
-      childClass: v.optional(v.string()),
-      childrenCount: v.optional(v.number()),
-      biggestConcern: v.optional(v.string()),
-
-      // --- Teacher onboarding fields -------------------------------------
-      teachingRole: v.optional(v.string()),
-      subjectsTaught: v.optional(v.array(v.string())),
-      educationLevelsTaught: v.optional(v.array(v.string())),
-      studentsTaughtCount: v.optional(v.number()),
-      yearsExperience: v.optional(v.number()),
-
-      // --- Shared onboarding fields --------------------------------------
-      classOrYear: v.optional(v.string()),
+      // Shared onboarding questions
       country: v.optional(v.string()),
       city: v.optional(v.string()),
       educationLevel: v.optional(v.string()),
@@ -104,9 +75,24 @@ const schema = defineSchema(
       referralCode: v.optional(v.string()),
       phone: v.optional(v.string()),
 
-      // --- School admin onboarding fields --------------------------------
+      // Parent-specific
+      childName: v.optional(v.string()),
+      childSchool: v.optional(v.string()),
+      childEducationLevel: v.optional(v.string()),
+      childClass: v.optional(v.string()),
+      childrenCount: v.optional(v.number()),
+      biggestConcern: v.optional(v.string()),
+
+      // Teacher-specific
+      teachingRole: v.optional(v.string()),
+      subjectsTaught: v.optional(v.array(v.string())),
+      educationLevelsTaught: v.optional(v.array(v.string())),
+      studentsTaughtCount: v.optional(v.number()),
+      yearsExperience: v.optional(v.number()),
       institutionName: v.optional(v.string()),
       institutionWebsite: v.optional(v.string()),
+
+      // School admin-specific
       institutionRole: v.optional(v.string()),
       institutionType: v.optional(v.string()),
       institutionAddress: v.optional(v.string()),
@@ -123,863 +109,376 @@ const schema = defineSchema(
       schoolDescription: v.optional(v.string()),
       foundingPartnerInterest: v.optional(v.boolean()),
 
-      // --- Counsellor onboarding fields ----------------------------------
+      // Counsellor-specific
       organizationName: v.optional(v.string()),
       organizationWebsite: v.optional(v.string()),
       counsellingArea: v.optional(v.string()),
       studentsSupportedCount: v.optional(v.number()),
       targetRegions: v.optional(v.array(v.string())),
+
+      // Other-specific
       educationRelationship: v.optional(v.string()),
       joinReason: v.optional(v.string()),
 
-      // --- Academic operating system --------------------------------
-      // Links a user to a school class record (src/convex/schema.ts
-      // `classes`). Set by the school admin or auto-linked when the
-      // student's onboarding class matches a class in their school.
-      schoolClassId: v.optional(v.id("classes")),
-    }).index("email", ["email"]), // index for the email. do not remove or modify
+      // Verification status
+      verificationStatus: v.optional(
+        v.union(
+          v.literal("pending"),
+          v.literal("verified"),
+          v.literal("rejected"),
+        ),
+      ),
+      verifiedAt: v.optional(v.number()),
+      verifiedBy: v.optional(v.id("users")),
 
-    // --- Competition system -------------------------------------------
-    // Real, Convex-backed competitions. `status` is the admin-controlled
-    // lifecycle (draft / upcoming); the live / completed states are derived
-    // from startAt / endAt at read time (see effectiveStatus in
-    // src/lib/competitions.ts), so competitions auto-transition without a
-    // cron job. Only non-draft, non-cancelled competitions are visible to
-    // students. `questions` includes correct answers so scoring is always
-    // computed server-side; the client only ever receives questions for a
-    // competition the student has joined while it is live.
-    competitions: defineTable({
-      title: v.string(),
-      description: v.string(),
-      subject: v.string(),
+      schoolClassId: v.optional(v.id("classes")),
+    }).index("email", ["email"]),
+
+    academicYears: defineTable({
+      createdAt: v.number(),
+      endDate: v.number(),
+      isActive: v.boolean(),
+      name: v.string(),
+      schoolId: v.id("schoolProfiles"),
+      startDate: v.number(),
+    })
+    .index("by_active", ["schoolId", "isActive"])
+    .index("by_school", ["schoolId"]),
+
+    achievements: defineTable({
+      description: v.optional(v.string()),
+      earnedAt: v.number(),
+      emoji: v.string(),
+      key: v.string(),
+      label: v.string(),
+      userId: v.id("users"),
+    })
+    .index("by_user", ["userId"]),
+
+    affiliates: defineTable({
+      code: v.string(),
+      status: v.union(
+        v.literal("active"),
+        v.literal("disabled")
+      ),
+      userId: v.string(),
+    })
+    .index("by_code", ["code"])
+    .index("by_user", ["userId"]),
+
+    blogPosts: defineTable({
+      accent: v.string(),
+      author: v.string(),
       category: v.string(),
+      createdAt: v.number(),
+      createdBy: v.id("users"),
+      excerpt: v.string(),
+      published: v.boolean(),
+      publishedAt: v.optional(v.number()),
+      readTime: v.string(),
+      role: v.string(),
+      sections: v.array(v.object({
+        heading: v.optional(v.string()),
+        paragraphs: v.array(v.string())
+      })),
+      seoDescription: v.optional(v.string()),
+      seoTitle: v.optional(v.string()),
+      slug: v.string(),
+      title: v.string(),
+      updatedAt: v.number(),
+    })
+    .index("by_published", ["published"])
+    .index("by_slug", ["slug"])
+    .index("by_updated", ["updatedAt"]),
+
+    campusAuditLog: defineTable({
+      action: v.string(),
+      actorUserId: v.id("users"),
+      createdAt: v.number(),
+      details: v.optional(v.string()),
+      targetPartnerUserId: v.optional(v.id("users")),
+    })
+    .index("by_actor", ["actorUserId"])
+    .index("by_target", ["targetPartnerUserId"]),
+
+    campusCommissionLedger: defineTable({
+      approvedAt: v.optional(v.number()),
+      clearanceAt: v.optional(v.number()),
+      commissionAmount: v.number(),
+      commissionRate: v.number(),
+      createdAt: v.number(),
+      currency: v.string(),
+      excludedAmount: v.number(),
+      grossAmount: v.number(),
+      idempotencyKey: v.string(),
+      netRevenue: v.number(),
+      paidAt: v.optional(v.number()),
+      partnerCode: v.string(),
+      partnerUserId: v.id("users"),
+      reversalReason: v.optional(v.string()),
+      schoolId: v.optional(v.id("schoolProfiles")),
+      schoolPaymentId: v.optional(v.id("foundingPayments")),
+      status: v.union(
+        v.literal("pending"),
+        v.literal("cleared"),
+        v.literal("paid"),
+        v.literal("reversed")
+      ),
+      subscriptionMonth: v.number(),
+    })
+    .index("by_idempotency", ["idempotencyKey"])
+    .index("by_partner", ["partnerUserId"]),
+
+    campusPartnerApplications: defineTable({
+      ageConfirm: v.boolean(),
+      city: v.string(),
+      country: v.string(),
+      createdAt: v.number(),
+      currentRole: v.string(),
+      fullName: v.string(),
+      noSpamAgree: v.boolean(),
+      outreachMethods: v.array(v.string()),
+      phone: v.string(),
+      reviewNote: v.optional(v.string()),
+      reviewedBy: v.optional(v.id("users")),
+      schoolAffiliation: v.string(),
+      status: v.union(
+        v.literal("draft"),
+        v.literal("submitted"),
+        v.literal("under_review"),
+        v.literal("additional_info"),
+        v.literal("approved"),
+        v.literal("rejected"),
+        v.literal("suspended")
+      ),
+      termsAgree: v.boolean(),
+      updatedAt: v.number(),
+      userId: v.id("users"),
+      whyPartner: v.string(),
+    })
+    .index("by_status", ["status"])
+    .index("by_user", ["userId"]),
+
+    campusPartnerProfiles: defineTable({
+      applicationId: v.id("campusPartnerApplications"),
+      approvedAt: v.number(),
+      city: v.string(),
+      country: v.string(),
+      createdAt: v.number(),
+      fullName: v.string(),
+      partnerCode: v.string(),
+      referralLink: v.string(),
+      status: v.union(
+        v.literal("active"),
+        v.literal("suspended")
+      ),
+      suspendedAt: v.optional(v.number()),
+      userId: v.id("users"),
+    })
+    .index("by_code", ["partnerCode"])
+    .index("by_user", ["userId"]),
+
+    campusPayoutAccounts: defineTable({
+      accountNumber: v.string(),
+      accountTitle: v.string(),
+      bankName: v.optional(v.string()),
+      createdAt: v.number(),
+      iban: v.optional(v.string()),
+      method: v.union(
+        v.literal("jazzcash"),
+        v.literal("easypaisa"),
+        v.literal("bank_transfer")
+      ),
+      partnerUserId: v.id("users"),
+      updatedAt: v.number(),
+    })
+    .index("by_partner", ["partnerUserId"]),
+
+    campusPayouts: defineTable({
+      accountDetails: v.string(),
+      amount: v.number(),
+      approvedAt: v.optional(v.number()),
+      commissionEntryIds: v.array(v.id("campusCommissionLedger")),
+      createdAt: v.number(),
+      currency: v.string(),
+      method: v.string(),
+      paidAt: v.optional(v.number()),
+      partnerUserId: v.id("users"),
+      paymentReference: v.optional(v.string()),
+      reviewedAt: v.optional(v.number()),
+      reviewedBy: v.optional(v.id("users")),
+      status: v.union(
+        v.literal("requested"),
+        v.literal("under_review"),
+        v.literal("approved"),
+        v.literal("paid"),
+        v.literal("rejected")
+      ),
+    })
+    .index("by_partner", ["partnerUserId"])
+    .index("by_status", ["status"]),
+
+    campusReferralAttributions: defineTable({
+      applicationId: v.id("foundingApplications"),
+      createdAt: v.number(),
+      lockedAt: v.number(),
+      partnerCode: v.string(),
+      partnerUserId: v.id("users"),
+      reversedReason: v.optional(v.string()),
+      status: v.union(
+        v.literal("active"),
+        v.literal("reversed"),
+        v.literal("disputed")
+      ),
+    })
+    .index("by_application", ["applicationId"])
+    .index("by_partner", ["partnerUserId"]),
+
+    campusReferralVisits: defineTable({
+      createdAt: v.number(),
+      ipHash: v.optional(v.string()),
+      partnerCode: v.string(),
+      partnerUserId: v.id("users"),
+      userAgent: v.optional(v.string()),
+    })
+    .index("by_code", ["partnerCode"])
+    .index("by_partner", ["partnerUserId"]),
+
+    campusSchoolIntroductions: defineTable({
+      city: v.string(),
+      contactEmailOrPhone: v.optional(v.string()),
+      contactName: v.optional(v.string()),
+      contactRole: v.optional(v.string()),
+      country: v.string(),
+      createdAt: v.number(),
+      notes: v.optional(v.string()),
+      partnerUserId: v.id("users"),
+      relationship: v.string(),
+      schoolName: v.string(),
+      status: v.union(
+        v.literal("submitted"),
+        v.literal("reviewed"),
+        v.literal("archived")
+      ),
+      website: v.optional(v.string()),
+    })
+    .index("by_partner", ["partnerUserId"]),
+
+    challengeScores: defineTable({
+      challengeId: v.id("schoolChallenges"),
+      createdAt: v.number(),
+      points: v.number(),
+      schoolId: v.id("schoolProfiles"),
+      sourceId: v.string(),
+      sourceType: v.string(),
+      studentUserId: v.id("users"),
+    })
+    .index("by_challenge", ["challengeId"])
+    .index("by_challenge_school", ["challengeId", "schoolId"])
+    .index("by_source", ["sourceType", "sourceId"]),
+
+    classAssignments: defineTable({
+      classId: v.id("classes"),
+      createdAt: v.number(),
+      subject: v.string(),
+      teacherId: v.id("teachers"),
+    })
+    .index("by_class", ["classId"])
+    .index("by_teacher", ["teacherId"]),
+
+    classes: defineTable({
+      academicYearId: v.id("academicYears"),
+      createdAt: v.number(),
+      grade: v.string(),
+      name: v.string(),
+      schoolId: v.id("schoolProfiles"),
+    })
+    .index("by_school", ["schoolId"])
+    .index("by_year", ["academicYearId"]),
+
+    competitionParticipants: defineTable({
+      accuracy: v.optional(v.number()),
+      answers: v.optional(v.array(v.number())),
+      competitionId: v.id("competitions"),
+      completedAt: v.optional(v.number()),
+      joinedAt: v.number(),
+      rank: v.optional(v.number()),
+      score: v.optional(v.number()),
+      startedAt: v.optional(v.number()),
+      status: v.union(
+        v.literal("joined"),
+        v.literal("in_progress"),
+        v.literal("completed")
+      ),
+      timeTakenMs: v.optional(v.number()),
+      totalQuestions: v.optional(v.number()),
+      userId: v.id("users"),
+      xpEarned: v.optional(v.number()),
+    })
+    .index("by_competition", ["competitionId"])
+    .index("by_user", ["userId"]),
+
+    competitions: defineTable({
+      category: v.string(),
+      createdAt: v.number(),
+      createdBy: v.id("users"),
+      description: v.string(),
       difficulty: v.union(
         v.literal("Easy"),
         v.literal("Medium"),
-        v.literal("Hard"),
+        v.literal("Hard")
       ),
-      startAt: v.number(), // epoch ms
-      endAt: v.number(), // epoch ms
       durationMin: v.number(),
+      endAt: v.number(),
+      participantLimit: v.number(),
+      questions: v.array(v.object({
+        correctIndex: v.number(),
+        explanation: v.optional(v.string()),
+        options: v.array(v.string()),
+        question: v.string()
+      })),
+      startAt: v.number(),
       status: v.union(
         v.literal("draft"),
         v.literal("upcoming"),
         v.literal("live"),
         v.literal("completed"),
-        v.literal("cancelled"),
+        v.literal("cancelled")
       ),
+      subject: v.string(),
+      title: v.string(),
       xpReward: v.number(),
-      participantLimit: v.number(),
-      questions: v.array(
-        v.object({
-          question: v.string(),
-          options: v.array(v.string()),
-          correctIndex: v.number(),
-          explanation: v.optional(v.string()),
-        }),
-      ),
-      createdBy: v.id("users"),
-      createdAt: v.number(),
     })
-      .index("by_status", ["status"])
-      .index("by_start", ["startAt"]),
-
-    // One row per student who joined a competition. XP / score / rank are
-    // written only by the server during competitions.submit — never by the
-    // client.
-    competitionParticipants: defineTable({
-      competitionId: v.id("competitions"),
-      userId: v.id("users"),
-      joinedAt: v.number(),
-      startedAt: v.optional(v.number()),
-      status: v.union(
-        v.literal("joined"),
-        v.literal("in_progress"),
-        v.literal("completed"),
-      ),
-      score: v.optional(v.number()),
-      totalQuestions: v.optional(v.number()),
-      accuracy: v.optional(v.number()), // 0–100
-      timeTakenMs: v.optional(v.number()),
-      rank: v.optional(v.number()),
-      xpEarned: v.optional(v.number()),
-      answers: v.optional(v.array(v.number())), // selected option index per question
-      completedAt: v.optional(v.number()),
-    })
-      .index("by_competition", ["competitionId"])
-      .index("by_user", ["userId"]),
-
-    // Server-awarded achievements. `key` is unique per user; awarding is
-    // idempotent so an achievement can never be granted twice.
-    achievements: defineTable({
-      userId: v.id("users"),
-      key: v.string(),
-      label: v.string(),
-      emoji: v.string(),
-      description: v.optional(v.string()),
-      earnedAt: v.number(),
-    }).index("by_user", ["userId"]),
-
-    // purchases records orders for catalog products. The checkout action
-    // (src/convex/payments.ts) inserts demo orders today; once a payment
-    // gateway (Paddle or another) is wired up, its webhook should insert
-    // pending/paid orders through purchases.recordPurchase.
-    purchases: defineTable({
-      userId: v.string(), // convex user id of the buyer
-      productSlug: v.string(), // product slug from src/lib/catalog.ts
-      productName: v.string(), // snapshot of the product name
-      amount: v.number(), // price in cents
-      currency: v.string(), // e.g. "usd"
-      status: v.union(
-        v.literal("demo"), // placed without a connected gateway
-        v.literal("pending"), // payment started
-        v.literal("paid"), // payment confirmed
-      ),
-      provider: v.string(), // "demo" | "paddle" | "stripe" | ...
-    }).index("by_user", ["userId"]),
-
-    // One row per affiliate-joined user. `code` is the unique public
-    // referral code used in /join?ref=CODE links.
-    affiliates: defineTable({
-      userId: v.id("users"), // the user account that owns this affiliate code // convex user id of the affiliate
-      code: v.string(), // unique referral code, e.g. "ABC123"
-      status: v.union(v.literal("active"), v.literal("disabled")),
-    })
-      .index("by_user", ["userId"])
-      .index("by_code", ["code"]),
-
-    // Server-verified referral activity: link clicks, attributed signups
-    // and conversions. Commission values are computed on the server from
-    // real purchases — never from client input.
-    referralEvents: defineTable({
-      affiliateUserId: v.id("users"), // the affiliate who owns this event
-      kind: v.union(
-        v.literal("click"), // a referral link was opened
-        v.literal("signup"), // a new account was attributed to this affiliate
-        v.literal("conversion"), // an attributed account made a qualifying purchase
-      ),
-      refCode: v.string(), // code used when the event happened
-      revenueCents: v.optional(v.number()), // conversion: purchase amount in cents
-      commissionCents: v.optional(v.number()), // conversion: 30% of revenueCents
-      status: v.optional(v.union(v.literal("pending"), v.literal("approved"), v.literal("paid"), v.literal("rejected"))), // conversion lifecycle
-      customerKind: v.optional(v.union(v.literal("student"), v.literal("school"))),
-      customerUserId: v.optional(v.id("users")), // attributed account (signup/conversion events)
-    }).index("by_affiliate", ["affiliateUserId"]),
-
-    // Human tutoring marketplace bookings. Tutors themselves are public
-    // catalog data (src/lib/tutors.ts); bookings are the real, private state.
-    tutorBookings: defineTable({
-      studentUserId: v.string(), // the signed-in student who booked
-      tutorId: v.string(), // slug from src/lib/tutors.ts
-      tutorName: v.string(), // snapshot of the tutor's name
-      subject: v.string(),
-      scheduledAt: v.number(), // epoch ms
-      durationMin: v.number(),
-      priceCents: v.number(), // derived server-side from the tutor's rate
-      status: v.union(
-        v.literal("requested"),
-        v.literal("confirmed"),
-        v.literal("completed"),
-        v.literal("cancelled"),
-      ),
-      notes: v.optional(v.string()),
-      // Set once the student pays for a confirmed session. Today the demo
-      // payment seam sets this directly; a real gateway webhook would too.
-      paid: v.optional(v.boolean()),
-    })
-      .index("by_student", ["studentUserId"])
-      .index("by_tutor", ["tutorId"]),
-
-    // Safety & moderation: students can report a tutor or a problem with a
-    // session. Reports are reviewed by the Zorbi team.
-    tutorReports: defineTable({
-      tutorId: v.string(),
-      reporterUserId: v.string(),
-      reason: v.string(),
-      details: v.optional(v.string()),
-    }).index("by_tutor", ["tutorId"]),
-
-    // Tutor-side onboarding applications. Real tutor profiles are reviewed
-    // and approved by Zorbi before they appear in the marketplace.
-    tutorApplications: defineTable({
-      userId: v.string(),
-      name: v.string(),
-      subjects: v.array(v.string()),
-      desiredRateCents: v.number(), // the tutor sets their own rate
-      bio: v.optional(v.string()),
-      status: v.union(
-        v.literal("pending"),
-        v.literal("approved"),
-        v.literal("rejected"),
-      ),
-      // The public marketplace profile linked to this application. In
-      // production the Zorbi team sets this when the application is
-      // approved; the tutor workspace exposes it as a demo preview so the
-      // full request → confirm → pay → complete loop can be exercised.
-      tutorId: v.optional(v.string()),
-    }).index("by_user", ["userId"]),
-
-    /* ---------------------------------------------------------------- */
-    /* Academic operating system — schools, classes, teachers, lessons   */
-    /* ---------------------------------------------------------------- */
-
-    // Real school records, created by school admins. `slug` is the public
-    // url key and matches the `schoolSlug` stored on users who belong to
-    // the school. Only fields a school marks public appear on its profile.
-    schoolProfiles: defineTable({
-      slug: v.string(), // public url slug, e.g. "beacon-school"
-      name: v.string(),
-      country: v.string(),
-      city: v.optional(v.string()),
-      board: v.optional(v.string()), // e.g. "CBSE", "IB"
-      type: v.optional(v.string()), // e.g. "Private", "Public"
-      adminUserId: v.optional(v.id("users")), // the school_admin who owns it
-      publicProfile: v.boolean(), // whether the profile is publicly visible
-      publicBlurb: v.optional(v.string()),
-      createdAt: v.number(),
-      // --- School Network profile approval ---
-      profileApprovalStatus: v.optional(v.union(
-        v.literal("pending"), // school enabled public but Zorbi hasn't approved
-        v.literal("approved"), // Zorbi approved the public profile
-        v.literal("rejected"), // Zorbi rejected the profile
-        v.literal("suspended"), // Zorbi suspended the profile
-      )),
-      profileApprovalReason: v.optional(v.string()),
-      profileApprovedAt: v.optional(v.number()),
-    })
-      .index("by_slug", ["slug"])
-      .index("by_admin", ["adminUserId"]),
-
-    // Academic years, e.g. "2026 Academic Year". One active year at a time.
-    academicYears: defineTable({
-      schoolId: v.id("schoolProfiles"),
-      name: v.string(),
-      startDate: v.number(), // epoch ms
-      endDate: v.number(),
-      isActive: v.boolean(),
-      createdAt: v.number(),
-    })
-      .index("by_school", ["schoolId"])
-      .index("by_active", ["schoolId", "isActive"]),
-
-    // School classes, e.g. "9-A". Grade is the human label ("Grade 9").
-    classes: defineTable({
-      schoolId: v.id("schoolProfiles"),
-      academicYearId: v.id("academicYears"),
-      name: v.string(), // e.g. "9-A"
-      grade: v.string(), // e.g. "Grade 9"
-      createdAt: v.number(),
-    })
-      .index("by_school", ["schoolId"])
-      .index("by_year", ["academicYearId"]),
-
-    // Teacher records within a school. Linked to a user account by
-    // `userId` (or matched by email) so a signed-in teacher sees their own
-    // dashboard. `subjects` mirrors the subjects they teach.
-    teachers: defineTable({
-      schoolId: v.id("schoolProfiles"),
-      userId: v.optional(v.id("users")),
-      name: v.string(),
-      email: v.optional(v.string()),
-      subjects: v.array(v.string()),
-      createdAt: v.number(),
-    })
-      .index("by_school", ["schoolId"])
-      .index("by_user", ["userId"]),
-
-    // Which teacher teaches which subject in which class.
-    classAssignments: defineTable({
-      classId: v.id("classes"),
-      teacherId: v.id("teachers"),
-      subject: v.string(),
-      createdAt: v.number(),
-    })
-      .index("by_class", ["classId"])
-      .index("by_teacher", ["teacherId"]),
-
-    // The academic calendar: one row per scheduled lesson. This is the
-    // structured heart of Zorbi — class → subject → chapter → topic → date
-    // → teacher → status. Status lifecycle:
-    //   scheduled → completed | rescheduled | cancelled
-    // A lesson whose date passed without completion is "needs_update"
-    // (derived at read time), prompting the teacher to explain.
-    lessons: defineTable({
-      schoolId: v.id("schoolProfiles"),
-      academicYearId: v.id("academicYears"),
-      classId: v.id("classes"),
-      subject: v.string(),
-      chapter: v.string(),
-      topic: v.string(),
-      scheduledAt: v.number(), // epoch ms of the lesson day
-      teacherId: v.optional(v.id("teachers")),
-      status: v.union(
-        v.literal("scheduled"),
-        v.literal("completed"),
-        v.literal("rescheduled"),
-        v.literal("cancelled"),
-      ),
-      missedReason: v.optional(v.string()), // why a lesson wasn't taught
-      rescheduledFrom: v.optional(v.number()), // original date (history)
-      completedAt: v.optional(v.number()),
-      notes: v.optional(v.string()),
-      quizId: v.optional(v.id("teacherQuizzes")), // quiz for this lesson
-      createdAt: v.number(),
-    })
-      .index("by_school", ["schoolId"])
-      .index("by_class", ["classId"])
-      .index("by_teacher", ["teacherId"])
-      .index("by_date", ["scheduledAt"]),
-
-    // Uploaded schemes of study / syllabi / calendars (school admin). The
-    // file lives in Convex storage; the structured plan lives in `lessons`.
-    schemeUploads: defineTable({
-      schoolId: v.id("schoolProfiles"),
-      name: v.string(),
-      kind: v.union(
-        v.literal("scheme-of-study"),
-        v.literal("syllabus"),
-        v.literal("academic-calendar"),
-        v.literal("exam-schedule"),
-        v.literal("other"),
-      ),
-      storageId: v.id("_storage"),
-      mimeType: v.string(),
-      sizeBytes: v.number(),
-      uploadedAt: v.number(),
-    }).index("by_school", ["schoolId"]),
-
-    // Teacher-created quizzes (draft → published → closed). Questions
-    // include correct answers so scoring is always server-side; the client
-    // only receives options while the student is taking the quiz.
-    teacherQuizzes: defineTable({
-      schoolId: v.id("schoolProfiles"),
-      classId: v.id("classes"),
-      subject: v.string(),
-      lessonId: v.optional(v.id("lessons")), // quiz attached to a lesson
-      title: v.string(),
-      description: v.optional(v.string()),
-      timeLimitMin: v.number(),
-      showExplanations: v.boolean(),
-      status: v.union(
-        v.literal("draft"),
-        v.literal("published"),
-        v.literal("closed"),
-      ),
-      questions: v.array(
-        v.object({
-          question: v.string(),
-          type: v.union(
-            v.literal("mcq"),
-            v.literal("truefalse"),
-            v.literal("short"),
-          ),
-          options: v.array(v.string()),
-          correctIndex: v.optional(v.number()), // for mcq / truefalse
-          correctText: v.optional(v.string()), // for short answers
-          explanation: v.optional(v.string()),
-          difficulty: v.union(
-            v.literal("Easy"),
-            v.literal("Medium"),
-            v.literal("Hard"),
-          ),
-        }),
-      ),
-      xpCompletion: v.number(), // XP for finishing the quiz
-      xpHighScore: v.number(), // bonus for ≥ 70% accuracy
-      xpPerfect: v.number(), // bonus for 100% accuracy
-      createdBy: v.id("users"),
-      createdAt: v.number(),
-    })
-      .index("by_class", ["classId"])
-      .index("by_school", ["schoolId"]),
-
-    // Student attempts on teacher quizzes. One completed attempt per
-    // student per quiz (enforced server-side — no XP farming). Answers,
-    // score, accuracy and XP are written only by the server.
-    quizAttempts: defineTable({
-      quizId: v.id("teacherQuizzes"),
-      studentUserId: v.id("users"),
-      startedAt: v.number(),
-      completedAt: v.optional(v.number()),
-      answers: v.array(v.string()), // selected option id / typed answer
-      score: v.optional(v.number()),
-      total: v.optional(v.number()),
-      accuracy: v.optional(v.number()), // 0–100
-      xpEarned: v.optional(v.number()),
-      xpBreakdown: v.optional(
-        v.object({
-          completion: v.number(),
-          highScore: v.number(),
-          perfect: v.number(),
-        }),
-      ),
-      status: v.union(v.literal("in_progress"), v.literal("completed")),
-    })
-      .index("by_quiz", ["quizId"])
-      .index("by_student", ["studentUserId"])
-      .index("by_student_quiz", ["studentUserId", "quizId"]),
-
-    // Per-user notifications (teachers get schedule reminders; students can
-    // later get quiz/achievement nudges). Deduped server-side by kind+ref.
-    notifications: defineTable({
-      userId: v.id("users"),
-      kind: v.string(), // e.g. "lesson_today", "quiz_reminder", "lesson_update"
-      ref: v.optional(v.string()), // stable dedupe key, e.g. lesson id
-      title: v.string(),
-      message: v.string(),
-      link: v.optional(v.string()),
-      readAt: v.optional(v.number()),
-      createdAt: v.number(),
-    }).index("by_user", ["userId"]),
-
-    // Proposed recovery plans when a class falls behind its schedule.
-    // Approval is required before anything changes the academic plan.
-    recoveryPlans: defineTable({
-      schoolId: v.id("schoolProfiles"),
-      classId: v.id("classes"),
-      subject: v.string(),
-      delayDays: v.number(),
-      reason: v.string(),
-      suggestedAt: v.number(),
-      status: v.union(
-        v.literal("proposed"),
-        v.literal("approved"),
-        v.literal("dismissed"),
-      ),
-      actions: v.array(
-        v.object({
-          action: v.string(), // e.g. "combine", "add_lesson", "shift"
-          detail: v.string(),
-        }),
-      ),
-      approvedAt: v.optional(v.number()),
-    })
-      .index("by_school", ["schoolId"])
-      .index("by_class", ["classId"]),
-
-    // Zorbi seasons — the global school competition calendar. Multiple
-    // seasons are supported without destroying historical rankings.
-    seasons: defineTable({
-      name: v.string(), // e.g. "Zorbi Academic Season 01"
-      code: v.string(), // e.g. "S01"
-      startDate: v.number(),
-      endDate: v.number(),
-      status: v.union(v.literal("upcoming"), v.literal("active"), v.literal("ended")),
-      createdAt: v.number(),
-    }).index("by_status", ["status"]),
-
-    // Normalized school performance points per season, computed server-side
-    // from real metrics (pulse, participation, consistency, improvement).
-    // Never ranked by raw XP — a 300-student school competes fairly with a
-    // 10,000-student school.
-    schoolSeasonPoints: defineTable({
-      seasonId: v.id("seasons"),
-      schoolId: v.id("schoolProfiles"),
-      points: v.number(),
-      breakdown: v.optional(
-        v.object({
-          pulse: v.number(),
-          participation: v.number(),
-          consistency: v.number(),
-          improvement: v.number(),
-        }),
-      ),
-      updatedAt: v.number(),
-    })
-      .index("by_season", ["seasonId"])
-      .index("by_school", ["schoolId"]),
-
-    // Public pre-launch waitlist — gamified onboarding with email OTP verification.
-    // Only inserted by waitlist.submitWaitlistOnboarding or legacy requestWaitlistOtp.
-    waitlist: defineTable({
-      email: v.string(),
-      source: v.optional(v.string()),
-      userId: v.optional(v.id("users")),
-      verified: v.optional(v.boolean()),
-      otpCode: v.optional(v.string()),
-      otpExpiry: v.optional(v.number()),
-      otpSentAt: v.optional(v.number()),
-      otpAttempts: v.optional(v.number()),
-      createdAt: v.number(),
-      updatedAt: v.optional(v.number()),
-      // --- Onboarding answers (set once per record, preserved across retries) ---
-      firstName: v.optional(v.string()),
-      role: v.optional(v.union(
-        v.literal("student"), v.literal("parent"), v.literal("teacher"),
-        v.literal("school_admin"), v.literal("counsellor"), v.literal("other"),
-      )),
-      countryCode: v.optional(v.string()),
-      city: v.optional(v.string()),
-      // Student-specific
-      educationLevel: v.optional(v.string()),
-      classOrYear: v.optional(v.string()),
-      ageRange: v.optional(v.string()),
-      studyInterests: v.optional(v.array(v.string())),
-      primaryGoal: v.optional(v.string()),
-      targetCountries: v.optional(v.array(v.string())),
-      biggestChallenge: v.optional(v.string()),
-      // Parent-specific
-      childEducationLevel: v.optional(v.string()),
-      // Teacher-specific
-      subjectsTaught: v.optional(v.array(v.string())),
-      educationLevelsTaught: v.optional(v.array(v.string())),
-      institutionName: v.optional(v.string()),
-      institutionWebsite: v.optional(v.string()),
-      // School admin-specific
-      institutionRole: v.optional(v.string()),
-      institutionType: v.optional(v.string()),
-      studentCountRange: v.optional(v.string()),
-      foundingSchoolInterest: v.optional(v.string()),
-      // Counsellor-specific
-      counsellingArea: v.optional(v.string()),
-      partnershipInterest: v.optional(v.string()),
-
-      // Referral
-      referralSource: v.optional(v.string()),
-      // Consent
-      marketingConsent: v.optional(v.boolean()),
-      marketingConsentAt: v.optional(v.number()),
-      consentPolicyVersion: v.optional(v.string()),
-      // Welcome email tracking
-      verificationStatus: v.optional(v.union(
-        v.literal("pending"), v.literal("verified"), v.literal("failed"),
-        v.literal("rejected"),
-      )),
-      verifiedAt: v.optional(v.number()),
-      welcomeEmailStatus: v.optional(v.union(
-        v.literal("pending"), v.literal("sent"), v.literal("failed"),
-      )),
-      welcomeEmailSentAt: v.optional(v.number()),
-      welcomeEmailMessageId: v.optional(v.string()),
-      // Unsubscribe token for marketing emails
-      unsubscribeToken: v.optional(v.string()),
-      // --- Founding-partner workflow fields (admin review on waitlist) ---
-      foundingPartnerStatus: v.optional(v.string()),
-      adminReviewedAt: v.optional(v.number()),
-      adminReviewedBy: v.optional(v.id("users")),
-      adminReviewNotes: v.optional(v.string()),
-    })
-      .index("by_email", ["email"])
-      .index("by_role", ["role"])
-      .index("by_verified", ["verified"]),
-
-    // School waitlist applications — public form for schools to apply.
-    // Only insertable via schoolWaitlist.apply; status changes are admin-only.
-    schoolWaitlist: defineTable({
-      referenceId: v.string(), // public-facing ID, e.g. "ZW-2026-001" (never internal _id)
-      schoolName: v.string(),
-      schoolType: v.string(), // e.g. "Private", "Public", "Charter"
-      city: v.string(),
-      country: v.string(),
-      website: v.optional(v.string()),
-      numberOfStudents: v.number(),
-      contactName: v.string(),
-      contactRole: v.string(), // e.g. "Principal", "VP", "IT Director"
-      contactEmail: v.string(),
-      contactPhone: v.optional(v.string()),
-      helpWith: v.string(), // what they want Zorbi to help with
-      message: v.optional(v.string()),
-      status: v.union(
-        v.literal("pending"),
-        v.literal("under_review"),
-        v.literal("contacted"),
-        v.literal("approved"),
-        v.literal("pilot"),
-        v.literal("rejected"),
-      ),
-      internalNotes: v.optional(v.string()),
-      statusHistory: v.array(
-        v.object({
-          status: v.string(),
-          changedAt: v.number(),
-          note: v.optional(v.string()),
-        }),
-      ),
-      createdAt: v.number(),
-      updatedAt: v.number(),
-    })
-      .index("by_email", ["contactEmail"])
-      .index("by_reference", ["referenceId"])
-      .index("by_status", ["status"]),
-
-    // --- XP transaction ledger ---
-    // Every XP award is recorded here with a reason, source, and timestamp.
-    // This is the authoritative source for XP calculations — the user.xp
-    // field is a denormalized cache that must always match the sum of
-    // approved transactions.
-    xpTransactions: defineTable({
-      userId: v.id("users"),
-      amount: v.number(), // positive = earned, negative = deducted
-      reason: v.string(), // human-readable: "onboarding", "quiz_completion", etc.
-      sourceType: v.string(), // "onboarding" | "competition" | "quiz" | "admin"
-      sourceId: v.optional(v.string()), // idempotency key: quiz attempt id, competition id, etc.
-      createdAt: v.number(),
-    })
-      .index("by_user", ["userId"])
-      .index("by_source", ["sourceType", "sourceId"]),
-
-    // --- School memberships ---
-    // Proper relational link between users and schools. Replaces the
-    // string-based schoolSlug approach for authorization checks.
-    schoolMemberships: defineTable({
-      schoolId: v.id("schoolProfiles"),
-      userId: v.id("users"),
-      role: v.union(
-        v.literal("student"),
-        v.literal("teacher"),
-        v.literal("admin"),
-      ),
-      classId: v.optional(v.id("classes")), // student's class
-      joinedAt: v.number(),
-      status: v.union(
-        v.literal("active"),
-        v.literal("removed"),
-      ),
-    })
-      .index("by_school", ["schoolId"])
-      .index("by_user", ["userId"])
-      .index("by_school_user", ["schoolId", "userId"]),
-
-    // --- Joining codes ---
-    // Secure, short-lived codes for students/teachers to join a school or
-    // class. Codes are alphanumeric, scoped to a school, and support
-    // revocation.
-    joiningCodes: defineTable({
-      schoolId: v.id("schoolProfiles"),
-      code: v.string(), // 8-char alphanumeric, no ambiguous chars
-      scope: v.union(
-        v.literal("school"),
-        v.literal("class"),
-      ),
-      classId: v.optional(v.id("classes")), // required when scope=class
-      role: v.union(
-        v.literal("student"),
-        v.literal("teacher"),
-      ),
-      createdBy: v.id("users"),
-      revokedAt: v.optional(v.number()),
-      maxUses: v.optional(v.number()), // null = unlimited
-      useCount: v.number(),
-      expiresAt: v.number(),
-      createdAt: v.number(),
-    })
-      .index("by_code", ["code"])
-      .index("by_school", ["schoolId"]),
-
-    // --- System configuration ---
-    // Permanent key-value store for one-time operations (e.g., bootstrap).
-    // Cannot be deleted or modified by normal application code.
-    systemConfig: defineTable({
-      key: v.string(),
-      value: v.any(),
-      createdAt: v.number(),
-    }).index("by_key", ["key"]),
-
-    // Blog posts written in the Zorbi admin portal (src/pages/AdminBlog.tsx)
-    // and rendered publicly at /blog. `sections` is the plain-text model:
-    // each section has an optional heading and 1+ paragraphs of plain text
-    // (no markdown). Only `published` posts appear on the public site.
-    blogPosts: defineTable({
-      title: v.string(),
-      slug: v.string(),
-      excerpt: v.string(),
-      category: v.string(),
-      author: v.string(),
-      role: v.string(),
-      accent: v.string(), // hex color used for the header gradient
-      sections: v.array(
-        v.object({
-          heading: v.optional(v.string()),
-          paragraphs: v.array(v.string()),
-        }),
-      ),
-      published: v.boolean(),
-      publishedAt: v.optional(v.number()), // set once, kept on republish
-      readTime: v.string(), // e.g. "4 min read", computed from word count
-      seoTitle: v.optional(v.string()),
-      seoDescription: v.optional(v.string()),
-      createdBy: v.id("users"),
-      createdAt: v.number(),
-      updatedAt: v.number(),
-    })
-      .index("by_slug", ["slug"])
-      .index("by_published", ["published"])
-      .index("by_updated", ["updatedAt"]),
-
-    // =====================================================================
-    // School Network — Challenges, Achievements, Referrals, Leads
-    // =====================================================================
-
-    // Notification delivery records — persistent, idempotent tracking.
-    schoolNotificationDelivery: defineTable({
-      eventType: v.string(), // "challenge_invitation" | "challenge_accepted" | etc.
-      recipientEmail: v.string(),
-      idempotencyKey: v.string(), // unique per event+recipient
-      status: v.union(
-        v.literal("pending"),
-        v.literal("sent"),
-        v.literal("failed"),
-      ),
-      providerMessageId: v.optional(v.string()),
-      attempts: v.number(),
-      lastError: v.optional(v.string()),
-      createdAt: v.number(),
-      sentAt: v.optional(v.number()),
-    })
-      .index("by_idempotency", ["idempotencyKey"])
-      .index("by_recipient", ["recipientEmail"]),
-
-    // Extended public profile fields on schoolProfiles. Safe to read
-    // publicly; sensitive fields stay server-only.
-    // (schoolProfiles already has: slug, name, country, city, board, type,
-    //  adminUserId, publicProfile, publicBlurb, createdAt)
-    // Additional fields added inline:
-    schoolNetworkProfile: defineTable({
-      schoolId: v.id("schoolProfiles"),
-      description: v.optional(v.string()),
-      logoUrl: v.optional(v.string()),
-      website: v.optional(v.string()),
-      memberSince: v.number(),
-      challengesCompleted: v.number(),
-      challengesWon: v.number(),
-      totalChallengePoints: v.number(),
-      participatingStudents: v.number(),
-      showActiveChallenges: v.boolean(),
-      referralCode: v.string(),
-      createdAt: v.number(),
-      updatedAt: v.number(),
-    })
-      .index("by_school", ["schoolId"])
-      .index("by_referral", ["referralCode"]),
-
-    // School challenges — one school challenges another.
-    schoolChallenges: defineTable({
-      challengerSchoolId: v.id("schoolProfiles"),
-      opponentSchoolId: v.id("schoolProfiles"),
-      title: v.string(),
-      description: v.optional(v.string()),
-      startAt: v.number(),
-      endAt: v.number(),
-      eligibleSubjects: v.optional(v.array(v.string())),
-      eligibleGrades: v.optional(v.array(v.string())),
-      visibility: v.union(v.literal("public"), v.literal("private")),
-      scoringMode: v.union(v.literal("verified_xp")),
-      participationLimit: v.optional(v.number()),
-      status: v.union(
-        v.literal("draft"),
-        v.literal("sent"),
-        v.literal("accepted"),
-        v.literal("declined"),
-        v.literal("scheduled"),
-        v.literal("active"),
-        v.literal("completed"),
-        v.literal("cancelled"),
-      ),
-      result: v.optional(v.union(
-        v.literal("challenger_won"),
-        v.literal("opponent_won"),
-        v.literal("draw"),
-      )),
-      challengerScore: v.number(),
-      opponentScore: v.number(),
-      challengerParticipantCount: v.number(),
-      opponentParticipantCount: v.number(),
-      createdBy: v.id("users"),
-      acceptedBy: v.optional(v.id("users")),
-      completedAt: v.optional(v.number()),
-      createdAt: v.number(),
-      updatedAt: v.number(),
-    })
-      .index("by_challenger", ["challengerSchoolId"])
-      .index("by_opponent", ["opponentSchoolId"])
-      .index("by_status", ["status"])
-      .index("by_start", ["startAt"]),
-
-    // Challenge score ledger — one entry per verified XP contribution.
-    challengeScores: defineTable({
-      challengeId: v.id("schoolChallenges"),
-      schoolId: v.id("schoolProfiles"),
-      studentUserId: v.id("users"),
-      sourceType: v.string(), // "quiz" | "competition" | "teacher_quiz"
-      sourceId: v.string(), // quiz attempt id, competition id, etc.
-      points: v.number(),
-      createdAt: v.number(),
-    })
-      .index("by_challenge", ["challengeId"])
-      .index("by_challenge_school", ["challengeId", "schoolId"])
-      .index("by_source", ["sourceType", "sourceId"]),
-
-    // School achievements — server-awarded, idempotent.
-    schoolAchievements: defineTable({
-      schoolId: v.id("schoolProfiles"),
-      key: v.string(), // e.g. "first_challenge_won", "cross_border"
-      label: v.string(),
-      description: v.optional(v.string()),
-      earnedAt: v.number(),
-    })
-      .index("by_school", ["schoolId"])
-      .index("by_school_key", ["schoolId", "key"]),
-
-    // School referral events — track visits, applications, qualifications.
-    schoolReferralEvents: defineTable({
-      referralCode: v.string(),
-      kind: v.union(
-        v.literal("visit"),
-        v.literal("application"),
-        v.literal("qualified"),
-      ),
-      referredSchoolId: v.optional(v.id("schoolProfiles")),
-      applicantEmail: v.optional(v.string()),
-      createdAt: v.number(),
-    })
-      .index("by_referral", ["referralCode"])
-      .index("by_school", ["referredSchoolId"]),
-
-    // "Bring Zorbi to My School" leads — public interest form.
-    zorbiLeads: defineTable({
-      name: v.string(),
-      role: v.string(),
-      schoolName: v.string(),
-      city: v.string(),
-      country: v.string(),
-      email: v.string(),
-      message: v.optional(v.string()),
-      consentToContact: v.boolean(),
-      status: v.union(
-        v.literal("new"),
-        v.literal("reviewed"),
-        v.literal("contacted"),
-        v.literal("converted"),
-      ),
-      createdAt: v.number(),
-    })
-      .index("by_status", ["status"])
-      .index("by_email", ["email"]),
-
-    // =====================================================================
-    // Founding School Partner Program
-    // =====================================================================
+    .index("by_start", ["startAt"])
+    .index("by_status", ["status"]),
 
     foundingApplications: defineTable({
-      userId: v.id("users"),
-      schoolName: v.string(),
-      institutionType: v.string(),
-      country: v.string(),
-      city: v.string(),
-      website: v.optional(v.string()),
       adminFullName: v.string(),
       adminPosition: v.string(),
+      agreedToTerms: v.boolean(),
+      city: v.string(),
+      consentToContact: v.boolean(),
+      country: v.string(),
+      createdAt: v.number(),
+      curriculum: v.optional(v.string()),
+      description: v.optional(v.string()),
+      educationLevels: v.optional(v.array(v.string())),
+      foundingPartnerInterest: v.optional(v.boolean()),
+      institutionAddress: v.optional(v.string()),
+      institutionType: v.string(),
+      institutionalChallenge: v.optional(v.string()),
+      logoUrl: v.optional(v.string()),
       officialEmail: v.string(),
       phone: v.optional(v.string()),
-      studentCount: v.optional(v.number()),
-      teacherCount: v.optional(v.number()),
-      educationLevels: v.optional(v.array(v.string())),
-      reasonForJoining: v.optional(v.string()),
-      description: v.optional(v.string()),
-      logoUrl: v.optional(v.string()),
       preferredSlug: v.optional(v.string()),
-      agreedToTerms: v.boolean(),
-      consentToContact: v.boolean(),
+      reasonForJoining: v.optional(v.string()),
+      referralCode: v.optional(v.string()),
+      reviewNotes: v.optional(v.string()),
+      schoolContactEmail: v.optional(v.string()),
+      schoolGoals: v.optional(v.string()),
+      schoolName: v.string(),
+      schoolProfileId: v.optional(v.id("schoolProfiles")),
+      staffRoleCategories: v.optional(v.array(v.string())),
       status: v.union(
         v.literal("draft"),
         v.literal("submitted"),
@@ -989,252 +488,636 @@ const schema = defineSchema(
         v.literal("additional_info_required"),
         v.literal("approved"),
         v.literal("rejected"),
-        v.literal("suspended"),
+        v.literal("suspended")
       ),
-      schoolProfileId: v.optional(v.id("schoolProfiles")),
-      reviewNotes: v.optional(v.string()),
-      createdAt: v.number(),
-      updatedAt: v.number(),
-      // --- Founding-school application fields (written by onboarding.ts) --
-      referralCode: v.optional(v.string()),
-      institutionAddress: v.optional(v.string()),
-      curriculum: v.optional(v.string()),
+      studentCount: v.optional(v.number()),
+      teacherCount: v.optional(v.number()),
       totalStaffCount: v.optional(v.number()),
-      staffRoleCategories: v.optional(v.array(v.string())),
-      schoolContactEmail: v.optional(v.string()),
-      schoolGoals: v.optional(v.string()),
-      institutionalChallenge: v.optional(v.string()),
-      foundingPartnerInterest: v.optional(v.boolean()),
+      updatedAt: v.number(),
+      userId: v.id("users"),
+      website: v.optional(v.string()),
     })
-      .index("by_user", ["userId"])
-      .index("by_status", ["status"])
-      .index("by_email", ["officialEmail"]),
+    .index("by_email", ["officialEmail"])
+    .index("by_status", ["status"])
+    .index("by_user", ["userId"]),
 
     foundingPayments: defineTable({
+      amount: v.number(),
       applicationId: v.id("foundingApplications"),
-      userId: v.id("users"),
+      createdAt: v.number(),
+      note: v.optional(v.string()),
+      paymentDate: v.number(),
       paymentMethod: v.union(
         v.literal("jazzcash"),
         v.literal("easypaisa"),
         v.literal("bank_transfer"),
-        v.literal("raast"),
+        v.literal("raast")
       ),
-      senderName: v.string(),
-      senderAccount: v.optional(v.string()),
-      senderPhone: v.optional(v.string()),
-      amount: v.number(),
-      currency: v.optional(v.string()),
-      transactionId: v.string(),
-      paymentDate: v.number(),
       receiptStorageId: v.optional(v.id("_storage")),
       receiptUrl: v.optional(v.string()),
-      note: v.optional(v.string()),
-      status: v.union(
-        v.literal("submitted"),
-        v.literal("approved"),
-        v.literal("rejected"),
-        v.literal("refunded"),
-      ),
-      reviewedBy: v.optional(v.id("users")),
+      reviewNotes: v.optional(v.string()),
       reviewedAt: v.optional(v.number()),
-      reviewNotes: v.optional(v.string()),
-      createdAt: v.number(),
-    })
-      .index("by_application", ["applicationId"])
-      .index("by_user", ["userId"])
-      .index("by_transaction", ["transactionId"]),
-
-    // Audit trail for sensitive school-network actions.
-    schoolAuditLog: defineTable({
-      actorUserId: v.id("users"),
-      action: v.string(), // e.g. "challenge_sent", "profile_updated"
-      targetSchoolId: v.optional(v.id("schoolProfiles")),
-      details: v.optional(v.string()),
-      createdAt: v.number(),
-    })
-      .index("by_actor", ["actorUserId"])
-      .index("by_target", ["targetSchoolId"]),
-
-    /* ==================================================================
-       Campus Partner Program — commission ledger, referrals, payouts.
-       See src/convex/campusPartners.ts. Financial fields are written
-       exclusively by internal server functions; the client can never
-       create commission entries or set amounts.
-       ================================================================== */
-
-    campusPartnerApplications: defineTable({
-      userId: v.id("users"),
-      fullName: v.string(),
-      country: v.string(),
-      city: v.string(),
-      phone: v.string(),
-      currentRole: v.string(),
-      schoolAffiliation: v.string(),
-      whyPartner: v.string(),
-      outreachMethods: v.array(v.string()),
-      termsAgree: v.boolean(),
-      noSpamAgree: v.boolean(),
-      ageConfirm: v.boolean(),
+      reviewedBy: v.optional(v.id("users")),
+      senderAccount: v.optional(v.string()),
+      senderName: v.string(),
       status: v.union(
-        v.literal("draft"),
         v.literal("submitted"),
-        v.literal("under_review"),
-        v.literal("additional_info_required"),
         v.literal("approved"),
         v.literal("rejected"),
-        v.literal("suspended"),
+        v.literal("refunded")
       ),
-      reviewedBy: v.optional(v.id("users")),
-      reviewNotes: v.optional(v.string()),
-      createdAt: v.number(),
-      updatedAt: v.number(),
-    })
-      .index("by_user", ["userId"])
-      .index("by_status", ["status"]),
-
-    campusPartnerProfiles: defineTable({
+      transactionId: v.string(),
       userId: v.id("users"),
-      applicationId: v.id("campusPartnerApplications"),
-      partnerCode: v.string(),
-      referralLink: v.string(),
-      fullName: v.string(),
-      country: v.string(),
-      city: v.string(),
-      status: v.union(
-        v.literal("active"),
-        v.literal("suspended"),
+    })
+    .index("by_application", ["applicationId"])
+    .index("by_transaction", ["transactionId"])
+    .index("by_user", ["userId"]),
+
+    joiningCodes: defineTable({
+      classId: v.optional(v.id("classes")),
+      code: v.string(),
+      createdAt: v.number(),
+      createdBy: v.id("users"),
+      expiresAt: v.number(),
+      maxUses: v.optional(v.number()),
+      revokedAt: v.optional(v.number()),
+      role: v.union(
+        v.literal("student"),
+        v.literal("teacher")
       ),
-      approvedAt: v.number(),
-      createdAt: v.number(),
-    })
-      .index("by_user", ["userId"])
-      .index("by_code", ["partnerCode"])
-      .index("by_status", ["status"]),
-
-    campusReferralVisits: defineTable({
-      partnerUserId: v.id("users"),
-      partnerCode: v.string(),
-      createdAt: v.number(),
-    })
-      .index("by_partner", ["partnerUserId"])
-      .index("by_code", ["partnerCode"]),
-
-    campusReferralAttributions: defineTable({
-      partnerUserId: v.id("users"),
-      partnerCode: v.string(),
-      applicationId: v.id("foundingApplications"),
-      lockedAt: v.number(),
-      status: v.union(
-        v.literal("active"),
-        v.literal("reversed"),
-        v.literal("disputed"),
+      schoolId: v.id("schoolProfiles"),
+      scope: v.union(
+        v.literal("school"),
+        v.literal("class")
       ),
-      reversedReason: v.optional(v.string()),
-      createdAt: v.number(),
+      useCount: v.number(),
     })
-      .index("by_partner", ["partnerUserId"])
-      .index("by_application", ["applicationId"])
-      .index("by_code", ["partnerCode"]),
+    .index("by_code", ["code"])
+    .index("by_school", ["schoolId"]),
 
-    campusSchoolIntroductions: defineTable({
-      partnerUserId: v.id("users"),
-      schoolName: v.string(),
-      country: v.string(),
-      city: v.string(),
-      website: v.optional(v.string()),
-      contactName: v.optional(v.string()),
-      contactRole: v.optional(v.string()),
-      contactEmailOrPhone: v.optional(v.string()),
-      relationship: v.string(),
+    lessons: defineTable({
+      academicYearId: v.id("academicYears"),
+      chapter: v.string(),
+      classId: v.id("classes"),
+      completedAt: v.optional(v.number()),
+      createdAt: v.number(),
+      missedReason: v.optional(v.string()),
       notes: v.optional(v.string()),
-      status: v.optional(v.union(
-        v.literal("submitted"),
-        v.literal("reviewed"),
-        v.literal("converted"),
-        v.literal("rejected"),
-      )),
-      createdAt: v.number(),
-    })
-      .index("by_partner", ["partnerUserId"]),
-
-    campusCommissionLedger: defineTable({
-      partnerUserId: v.id("users"),
-      partnerCode: v.string(),
-      schoolPaymentId: v.id("foundingPayments"),
-      grossAmount: v.number(),
-      excludedAmount: v.number(),
-      netRevenue: v.number(),
-      commissionRate: v.number(),
-      commissionAmount: v.number(),
-      subscriptionMonth: v.number(),
-      currency: v.string(),
+      quizId: v.optional(v.id("teacherQuizzes")),
+      rescheduledFrom: v.optional(v.number()),
+      scheduledAt: v.number(),
+      schoolId: v.id("schoolProfiles"),
       status: v.union(
-        v.literal("pending"),
-        v.literal("cleared"),
-        v.literal("reserved"),
-        v.literal("paid"),
-        v.literal("reversed"),
+        v.literal("scheduled"),
+        v.literal("completed"),
+        v.literal("rescheduled"),
+        v.literal("cancelled")
       ),
-      idempotencyKey: v.string(),
-      clearedAt: v.optional(v.number()),
-      approvedAt: v.optional(v.number()),
-      paidAt: v.optional(v.number()),
-      reversalReason: v.optional(v.string()),
-      createdAt: v.number(),
+      subject: v.string(),
+      teacherId: v.optional(v.id("teachers")),
+      topic: v.string(),
     })
-      .index("by_partner", ["partnerUserId"])
-      .index("by_idempotency", ["idempotencyKey"])
-      .index("by_status", ["status"]),
+    .index("by_class", ["classId"])
+    .index("by_date", ["scheduledAt"])
+    .index("by_school", ["schoolId"])
+    .index("by_teacher", ["teacherId"]),
 
-    campusPayoutAccounts: defineTable({
-      partnerUserId: v.id("users"),
-      method: v.union(
-        v.literal("jazzcash"),
-        v.literal("easypaisa"),
-        v.literal("bank_transfer"),
-      ),
-      accountTitle: v.string(),
-      accountNumber: v.string(),
-      bankName: v.optional(v.string()),
-      iban: v.optional(v.string()),
+    notifications: defineTable({
       createdAt: v.number(),
-      updatedAt: v.number(),
+      kind: v.string(),
+      link: v.optional(v.string()),
+      message: v.string(),
+      readAt: v.optional(v.number()),
+      ref: v.optional(v.string()),
+      title: v.string(),
+      userId: v.id("users"),
     })
-      .index("by_partner", ["partnerUserId"]),
+    .index("by_user", ["userId"]),
 
-    campusPayouts: defineTable({
-      partnerUserId: v.id("users"),
-      commissionEntryIds: v.array(v.id("campusCommissionLedger")),
+    purchases: defineTable({
       amount: v.number(),
       currency: v.string(),
-      method: v.string(),
-      accountDetails: v.optional(v.string()),
+      productName: v.string(),
+      productSlug: v.string(),
+      provider: v.string(),
+      status: v.union(
+        v.literal("demo"),
+        v.literal("pending"),
+        v.literal("paid")
+      ),
+      userId: v.string(),
+    })
+    .index("by_user", ["userId"]),
+
+    quizAttempts: defineTable({
+      accuracy: v.optional(v.number()),
+      answers: v.array(v.string()),
+      completedAt: v.optional(v.number()),
+      quizId: v.id("teacherQuizzes"),
+      score: v.optional(v.number()),
+      startedAt: v.number(),
+      status: v.union(
+        v.literal("in_progress"),
+        v.literal("completed")
+      ),
+      studentUserId: v.id("users"),
+      total: v.optional(v.number()),
+      xpBreakdown: v.optional(v.object({
+        completion: v.number(),
+        highScore: v.number(),
+        perfect: v.number()
+      })),
+      xpEarned: v.optional(v.number()),
+    })
+    .index("by_quiz", ["quizId"])
+    .index("by_student", ["studentUserId"])
+    .index("by_student_quiz", ["studentUserId", "quizId"]),
+
+    recoveryPlans: defineTable({
+      actions: v.array(v.object({
+        action: v.string(),
+        detail: v.string()
+      })),
+      approvedAt: v.optional(v.number()),
+      classId: v.id("classes"),
+      delayDays: v.number(),
+      reason: v.string(),
+      schoolId: v.id("schoolProfiles"),
+      status: v.union(
+        v.literal("proposed"),
+        v.literal("approved"),
+        v.literal("dismissed")
+      ),
+      subject: v.string(),
+      suggestedAt: v.number(),
+    })
+    .index("by_class", ["classId"])
+    .index("by_school", ["schoolId"]),
+
+    referralEvents: defineTable({
+      affiliateUserId: v.string(),
+      commissionCents: v.optional(v.number()),
+      customerKind: v.optional(v.union(
+        v.literal("student"),
+        v.literal("school")
+      )),
+      kind: v.union(
+        v.literal("click"),
+        v.literal("signup"),
+        v.literal("conversion")
+      ),
+      refCode: v.string(),
+      revenueCents: v.optional(v.number()),
+      status: v.optional(v.union(
+        v.literal("pending"),
+        v.literal("paid")
+      )),
+    })
+    .index("by_affiliate", ["affiliateUserId"]),
+
+    schemeUploads: defineTable({
+      kind: v.union(
+        v.literal("scheme-of-study"),
+        v.literal("syllabus"),
+        v.literal("academic-calendar"),
+        v.literal("exam-schedule"),
+        v.literal("other")
+      ),
+      mimeType: v.string(),
+      name: v.string(),
+      schoolId: v.id("schoolProfiles"),
+      sizeBytes: v.number(),
+      storageId: v.id("_storage"),
+      uploadedAt: v.number(),
+    })
+    .index("by_school", ["schoolId"]),
+
+    schoolAchievements: defineTable({
+      description: v.optional(v.string()),
+      earnedAt: v.number(),
+      key: v.string(),
+      label: v.string(),
+      schoolId: v.id("schoolProfiles"),
+    })
+    .index("by_school", ["schoolId"])
+    .index("by_school_key", ["schoolId", "key"]),
+
+    schoolAuditLog: defineTable({
+      action: v.string(),
+      actorUserId: v.id("users"),
+      createdAt: v.number(),
+      details: v.optional(v.string()),
+      targetSchoolId: v.optional(v.id("schoolProfiles")),
+    })
+    .index("by_actor", ["actorUserId"])
+    .index("by_target", ["targetSchoolId"]),
+
+    schoolChallenges: defineTable({
+      acceptedBy: v.optional(v.id("users")),
+      challengerParticipantCount: v.number(),
+      challengerSchoolId: v.id("schoolProfiles"),
+      challengerScore: v.number(),
+      completedAt: v.optional(v.number()),
+      createdAt: v.number(),
+      createdBy: v.id("users"),
+      description: v.optional(v.string()),
+      eligibleGrades: v.optional(v.array(v.string())),
+      eligibleSubjects: v.optional(v.array(v.string())),
+      endAt: v.number(),
+      opponentParticipantCount: v.number(),
+      opponentSchoolId: v.id("schoolProfiles"),
+      opponentScore: v.number(),
+      participationLimit: v.optional(v.number()),
+      result: v.optional(v.union(
+        v.literal("challenger_won"),
+        v.literal("opponent_won"),
+        v.literal("draw")
+      )),
+      scoringMode: v.union(
+        v.literal("verified_xp")
+      ),
+      startAt: v.number(),
+      status: v.union(
+        v.literal("draft"),
+        v.literal("sent"),
+        v.literal("accepted"),
+        v.literal("declined"),
+        v.literal("scheduled"),
+        v.literal("active"),
+        v.literal("completed"),
+        v.literal("cancelled")
+      ),
+      title: v.string(),
+      updatedAt: v.number(),
+      visibility: v.union(
+        v.literal("public"),
+        v.literal("private")
+      ),
+    })
+    .index("by_challenger", ["challengerSchoolId"])
+    .index("by_opponent", ["opponentSchoolId"])
+    .index("by_start", ["startAt"])
+    .index("by_status", ["status"]),
+
+    schoolMemberships: defineTable({
+      classId: v.optional(v.id("classes")),
+      joinedAt: v.number(),
+      role: v.union(
+        v.literal("student"),
+        v.literal("teacher"),
+        v.literal("admin")
+      ),
+      schoolId: v.id("schoolProfiles"),
+      status: v.union(
+        v.literal("active"),
+        v.literal("removed")
+      ),
+      userId: v.id("users"),
+    })
+    .index("by_school", ["schoolId"])
+    .index("by_school_user", ["schoolId", "userId"])
+    .index("by_user", ["userId"]),
+
+    schoolNetworkProfile: defineTable({
+      challengesCompleted: v.number(),
+      challengesWon: v.number(),
+      createdAt: v.number(),
+      description: v.optional(v.string()),
+      logoUrl: v.optional(v.string()),
+      memberSince: v.number(),
+      participatingStudents: v.number(),
+      referralCode: v.string(),
+      schoolId: v.id("schoolProfiles"),
+      showActiveChallenges: v.boolean(),
+      totalChallengePoints: v.number(),
+      updatedAt: v.number(),
+      website: v.optional(v.string()),
+    })
+    .index("by_referral", ["referralCode"])
+    .index("by_school", ["schoolId"]),
+
+    schoolNotificationDelivery: defineTable({
+      attempts: v.number(),
+      createdAt: v.number(),
+      eventType: v.string(),
+      idempotencyKey: v.string(),
+      lastError: v.optional(v.string()),
+      providerMessageId: v.optional(v.string()),
+      recipientEmail: v.string(),
+      sentAt: v.optional(v.number()),
+      status: v.union(
+        v.literal("pending"),
+        v.literal("sent"),
+        v.literal("failed")
+      ),
+    })
+    .index("by_idempotency", ["idempotencyKey"])
+    .index("by_recipient", ["recipientEmail"]),
+
+    schoolProfiles: defineTable({
+      adminUserId: v.optional(v.id("users")),
+      board: v.optional(v.string()),
+      city: v.optional(v.string()),
+      country: v.string(),
+      createdAt: v.number(),
+      name: v.string(),
+      profileApprovalReason: v.optional(v.string()),
+      profileApprovalStatus: v.optional(v.union(
+        v.literal("pending"),
+        v.literal("approved"),
+        v.literal("rejected"),
+        v.literal("suspended")
+      )),
+      profileApprovedAt: v.optional(v.number()),
+      publicBlurb: v.optional(v.string()),
+      publicProfile: v.boolean(),
+      slug: v.string(),
+      type: v.optional(v.string()),
+    })
+    .index("by_admin", ["adminUserId"])
+    .index("by_slug", ["slug"]),
+
+    schoolReferralEvents: defineTable({
+      applicantEmail: v.optional(v.string()),
+      createdAt: v.number(),
+      kind: v.union(
+        v.literal("visit"),
+        v.literal("application"),
+        v.literal("qualified")
+      ),
+      referralCode: v.string(),
+      referredSchoolId: v.optional(v.id("schoolProfiles")),
+    })
+    .index("by_referral", ["referralCode"])
+    .index("by_school", ["referredSchoolId"]),
+
+    schoolSeasonPoints: defineTable({
+      breakdown: v.optional(v.object({
+        consistency: v.number(),
+        improvement: v.number(),
+        participation: v.number(),
+        pulse: v.number()
+      })),
+      points: v.number(),
+      schoolId: v.id("schoolProfiles"),
+      seasonId: v.id("seasons"),
+      updatedAt: v.number(),
+    })
+    .index("by_school", ["schoolId"])
+    .index("by_season", ["seasonId"]),
+
+    schoolWaitlist: defineTable({
+      city: v.string(),
+      contactEmail: v.string(),
+      contactName: v.string(),
+      contactPhone: v.optional(v.string()),
+      contactRole: v.string(),
+      country: v.string(),
+      createdAt: v.number(),
+      helpWith: v.string(),
+      internalNotes: v.optional(v.string()),
+      message: v.optional(v.string()),
+      numberOfStudents: v.number(),
+      referenceId: v.string(),
+      schoolName: v.string(),
+      schoolType: v.string(),
+      status: v.union(
+        v.literal("pending"),
+        v.literal("under_review"),
+        v.literal("contacted"),
+        v.literal("approved"),
+        v.literal("pilot"),
+        v.literal("rejected")
+      ),
+      statusHistory: v.array(v.object({
+        changedAt: v.number(),
+        note: v.optional(v.string()),
+        status: v.string()
+      })),
+      updatedAt: v.number(),
+      website: v.optional(v.string()),
+    })
+    .index("by_email", ["contactEmail"])
+    .index("by_reference", ["referenceId"])
+    .index("by_status", ["status"]),
+
+    seasons: defineTable({
+      code: v.string(),
+      createdAt: v.number(),
+      endDate: v.number(),
+      name: v.string(),
+      startDate: v.number(),
+      status: v.union(
+        v.literal("upcoming"),
+        v.literal("active"),
+        v.literal("ended")
+      ),
+    })
+    .index("by_status", ["status"]),
+
+    systemConfig: defineTable({
+      createdAt: v.number(),
+      key: v.string(),
+      value: v.any(),
+    })
+    .index("by_key", ["key"]),
+
+    teacherQuizzes: defineTable({
+      classId: v.id("classes"),
+      createdAt: v.number(),
+      createdBy: v.id("users"),
+      description: v.optional(v.string()),
+      lessonId: v.optional(v.id("lessons")),
+      questions: v.array(v.object({
+        correctIndex: v.optional(v.number()),
+        correctText: v.optional(v.string()),
+        difficulty: v.union(
+          v.literal("Easy"),
+          v.literal("Medium"),
+          v.literal("Hard")
+        ),
+        explanation: v.optional(v.string()),
+        options: v.array(v.string()),
+        question: v.string(),
+        type: v.union(
+          v.literal("mcq"),
+          v.literal("truefalse"),
+          v.literal("short")
+        )
+      })),
+      schoolId: v.id("schoolProfiles"),
+      showExplanations: v.boolean(),
+      status: v.union(
+        v.literal("draft"),
+        v.literal("published"),
+        v.literal("closed")
+      ),
+      subject: v.string(),
+      timeLimitMin: v.number(),
+      title: v.string(),
+      xpCompletion: v.number(),
+      xpHighScore: v.number(),
+      xpPerfect: v.number(),
+    })
+    .index("by_class", ["classId"])
+    .index("by_school", ["schoolId"]),
+
+    teachers: defineTable({
+      createdAt: v.number(),
+      email: v.optional(v.string()),
+      name: v.string(),
+      schoolId: v.id("schoolProfiles"),
+      subjects: v.array(v.string()),
+      userId: v.optional(v.id("users")),
+    })
+    .index("by_school", ["schoolId"])
+    .index("by_user", ["userId"]),
+
+    tutorApplications: defineTable({
+      bio: v.optional(v.string()),
+      desiredRateCents: v.number(),
+      name: v.string(),
+      status: v.union(
+        v.literal("pending"),
+        v.literal("approved"),
+        v.literal("rejected")
+      ),
+      subjects: v.array(v.string()),
+      tutorId: v.optional(v.string()),
+      userId: v.string(),
+    })
+    .index("by_user", ["userId"]),
+
+    tutorBookings: defineTable({
+      durationMin: v.number(),
+      notes: v.optional(v.string()),
+      paid: v.optional(v.boolean()),
+      priceCents: v.number(),
+      scheduledAt: v.number(),
       status: v.union(
         v.literal("requested"),
-        v.literal("under_review"),
-        v.literal("approved"),
-        v.literal("paid"),
-        v.literal("rejected"),
-        v.literal("reversed"),
+        v.literal("confirmed"),
+        v.literal("completed"),
+        v.literal("cancelled")
       ),
-      reviewedBy: v.optional(v.id("users")),
-      approvedAt: v.optional(v.number()),
-      paymentReference: v.optional(v.string()),
-      paidAt: v.optional(v.number()),
-      reviewNotes: v.optional(v.string()),
-      createdAt: v.number(),
+      studentUserId: v.string(),
+      subject: v.string(),
+      tutorId: v.string(),
+      tutorName: v.string(),
     })
-      .index("by_partner", ["partnerUserId"])
-      .index("by_status", ["status"]),
+    .index("by_student", ["studentUserId"])
+    .index("by_tutor", ["tutorId"]),
 
-    campusAuditLog: defineTable({
-      actorUserId: v.id("users"),
-      action: v.string(),
-      targetPartnerUserId: v.optional(v.id("users")),
+    tutorReports: defineTable({
       details: v.optional(v.string()),
-      createdAt: v.number(),
+      reason: v.string(),
+      reporterUserId: v.string(),
+      tutorId: v.string(),
     })
-      .index("by_actor", ["actorUserId"]),
+    .index("by_tutor", ["tutorId"]),
+
+    waitlist: defineTable({
+      adminReviewNote: v.optional(v.string()),
+      adminReviewedAt: v.optional(v.number()),
+      adminReviewedBy: v.optional(v.id("users")),
+      ageRange: v.optional(v.string()),
+      biggestChallenge: v.optional(v.string()),
+      childEducationLevel: v.optional(v.string()),
+      city: v.optional(v.string()),
+      classOrYear: v.optional(v.string()),
+      consentPolicyVersion: v.optional(v.string()),
+      counsellingArea: v.optional(v.string()),
+      countryCode: v.optional(v.string()),
+      createdAt: v.number(),
+      educationLevel: v.optional(v.string()),
+      educationLevelsTaught: v.optional(v.array(v.string())),
+      email: v.string(),
+      firstName: v.optional(v.string()),
+      foundingPartnerStatus: v.optional(v.union(
+        v.literal("none"),
+        v.literal("pending"),
+        v.literal("approved"),
+        v.literal("rejected")
+      )),
+      foundingSchoolInterest: v.optional(v.string()),
+      institutionName: v.optional(v.string()),
+      institutionRole: v.optional(v.string()),
+      institutionType: v.optional(v.string()),
+      institutionWebsite: v.optional(v.string()),
+      marketingConsent: v.optional(v.boolean()),
+      marketingConsentAt: v.optional(v.number()),
+      otpAttempts: v.optional(v.number()),
+      otpCode: v.optional(v.string()),
+      otpExpiry: v.optional(v.number()),
+      otpSentAt: v.optional(v.number()),
+      partnershipInterest: v.optional(v.string()),
+      primaryGoal: v.optional(v.string()),
+      referralSource: v.optional(v.string()),
+      role: v.optional(v.union(
+        v.literal("student"),
+        v.literal("parent"),
+        v.literal("teacher"),
+        v.literal("school_admin"),
+        v.literal("counsellor"),
+        v.literal("other")
+      )),
+      source: v.optional(v.string()),
+      studentCountRange: v.optional(v.string()),
+      studyInterests: v.optional(v.array(v.string())),
+      subjectsTaught: v.optional(v.array(v.string())),
+      targetCountries: v.optional(v.array(v.string())),
+      unsubscribeToken: v.optional(v.string()),
+      updatedAt: v.optional(v.number()),
+      userId: v.optional(v.id("users")),
+      verificationStatus: v.optional(v.union(
+        v.literal("pending"),
+        v.literal("verified"),
+        v.literal("failed")
+      )),
+      verified: v.optional(v.boolean()),
+      verifiedAt: v.optional(v.number()),
+      welcomeEmailMessageId: v.optional(v.string()),
+      welcomeEmailSentAt: v.optional(v.number()),
+      welcomeEmailStatus: v.optional(v.union(
+        v.literal("pending"),
+        v.literal("sent"),
+        v.literal("failed")
+      )),
+    })
+    .index("by_email", ["email"])
+    .index("by_role", ["role"])
+    .index("by_verified", ["verified"]),
+
+    xpTransactions: defineTable({
+      amount: v.number(),
+      createdAt: v.number(),
+      reason: v.string(),
+      sourceId: v.optional(v.string()),
+      sourceType: v.string(),
+      userId: v.id("users"),
+    })
+    .index("by_source", ["sourceType", "sourceId"])
+    .index("by_user", ["userId"]),
+
+    zorbiLeads: defineTable({
+      city: v.string(),
+      consentToContact: v.boolean(),
+      country: v.string(),
+      createdAt: v.number(),
+      email: v.string(),
+      message: v.optional(v.string()),
+      name: v.string(),
+      role: v.string(),
+      schoolName: v.string(),
+      status: v.union(
+        v.literal("new"),
+        v.literal("reviewed"),
+        v.literal("contacted"),
+        v.literal("converted")
+      ),
+    })
+    .index("by_email", ["email"])
+    .index("by_status", ["status"]),
   },
   {
     schemaValidation: false,
