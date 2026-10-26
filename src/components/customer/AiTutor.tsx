@@ -61,9 +61,6 @@ export function AiTutor({
   const config = useQuery(api.config.features);
   const aiEnabled = config?.aiChat ?? false;
 
-  if (config !== undefined && !aiEnabled) {
-    return <AiComingSoon />;
-  }
   const [messages, setMessages] = useState<Message[]>([
     {
       id: nextId(),
@@ -226,6 +223,10 @@ export function AiTutor({
     setActiveChat(0);
     replyIndex.current = 0;
   };
+
+  if (config !== undefined && !aiEnabled) {
+    return <AiComingSoon />;
+  }
 
   return (
     <div className="grid gap-5 lg:grid-cols-[264px_minmax(0,1fr)]">
