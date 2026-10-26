@@ -147,10 +147,9 @@ export const chat = action({
         console.error(
           `[zorbi-chat] LLM error ${response.status}: ${detail.slice(0, 300)}`,
         );
-        const snippet = detail.slice(0, 160).replace(/\n+/g, " ");
         return {
           ok: false,
-          reply: `I hit a snag reaching my AI brain (HTTP ${response.status}). ${snippet}`,
+          reply: "Zorbi couldn't reach its AI service just now. Please try again in a moment.",
         };
       }
 
