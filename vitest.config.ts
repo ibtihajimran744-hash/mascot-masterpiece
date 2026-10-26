@@ -8,7 +8,7 @@ export default defineConfig({
     },
   },
   test: {
-    environment: "node",
+    environment: "edge-runtime",
     include: ["src/__tests__/**/*.test.ts"],
     testTimeout: 30_000,
   },

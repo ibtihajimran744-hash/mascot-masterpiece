@@ -4,6 +4,7 @@ import { v } from "convex/values";
 import { action } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { checkInMemoryRateLimit } from "./lib/auth";
+import { api } from "./_generated/api";
 
 /**
  * Zorbi AI chat.
@@ -69,7 +70,30 @@ export const chat = action({
       };
     }
 
-    // Input length cap to prevent abuse via extremely long messages.
+    // Demo/localStorage sessions have no Convex identity and anonymous
+    // sessions must not be able to consume paid AI credits.
+    const user = await ctx.runQuery(api.users.currentUser, {});
+    if (!user || user.isAnonymous === true) {
+      return {
+        ok: false,
+        reply: "Please sign in with a verified Zorbi account to use the AI tutor.",
+      };
+    }
+
+    // Bound both message count and content size before calling the provider.
+    if (args.messages.length === 0 || args.messages.length > 40) {
+      return {
+        ok: false,
+        reply: "Please send a shorter conversation and try again.",
+      };
+    }
+    if (args.messages.some((message) => message.content.length > 8000)) {
+      return {
+        ok: false,
+        reply: "A message is too long. Try breaking it into smaller questions.",
+      };
+    }
+
     const totalChars = args.messages.reduce((sum, m) => sum + m.content.length, 0);
     if (totalChars > 20000) {
       return {
@@ -147,10 +171,9 @@ export const chat = action({
         console.error(
           `[zorbi-chat] LLM error ${response.status}: ${detail.slice(0, 300)}`,
         );
-        const snippet = detail.slice(0, 160).replace(/\n+/g, " ");
         return {
           ok: false,
-          reply: `I hit a snag reaching my AI brain (HTTP ${response.status}). ${snippet}`,
+          reply: "Zorbi couldn't reach its AI service just now. Please try again in a moment.",
         };
       }
 

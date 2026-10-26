@@ -61,9 +61,6 @@ export function AiTutor({
   const config = useQuery(api.config.features);
   const aiEnabled = config?.aiChat ?? false;
 
-  if (config !== undefined && !aiEnabled) {
-    return <AiComingSoon />;
-  }
   const [messages, setMessages] = useState<Message[]>([
     {
       id: nextId(),
@@ -77,7 +74,6 @@ export function AiTutor({
   const [typing, setTyping] = useState(false);
   const [activeChat, setActiveChat] = useState(0);
   const [showSuggestions, setShowSuggestions] = useState(true);
-  const replyIndex = useRef(0);
   const fileRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   // Initialise to the current version so a remount (e.g. navigating back to
@@ -99,36 +95,6 @@ export function AiTutor({
     });
   }, [messages, typing]);
 
-  const pushAssistantReply = useCallback(async (text: string) => {
-    try {
-      const history = messages
-        .filter((m) => !m.file)
-        .map((m) => ({ role: m.role, content: m.content }));
-      const result = await chatAction({
-        messages: [...history, { role: "user", content: text }],
-      });
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: nextId(),
-          role: "assistant",
-          content: result.ok ? result.reply : result.reply,
-          time: now(),
-        },
-      ]);
-    } catch {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: nextId(),
-          role: "assistant",
-          content: "Sorry, something went wrong. Please try again.",
-          time: now(),
-        },
-      ]);
-    }
-  }, [chatAction, messages]);
-
   const sendMessage = useCallback(async (text: string) => {
     const trimmed = text.trim();
     if (!trimmed || typing) return;
@@ -140,10 +106,13 @@ export function AiTutor({
     setShowSuggestions(false);
     setTyping(true);
     try {
-      const history = [
-        { role: "user" as const, content: trimmed },
-      ];
-      const result = await chatAction({ messages: history });
+      const history = messages
+        .filter((message) => !message.file)
+        .map((message) => ({ role: message.role, content: message.content }))
+        .slice(-20);
+      const result = await chatAction({
+        messages: [...history, { role: "user" as const, content: trimmed }],
+      });
       setMessages((prev) => [
         ...prev,
         {
@@ -166,7 +135,7 @@ export function AiTutor({
     } finally {
       setTyping(false);
     }
-  }, [typing, chatAction]);
+  }, [typing, chatAction, messages]);
 
   const handleFile = (files: FileList | null) => {
     const file = files?.[0];
@@ -224,8 +193,11 @@ export function AiTutor({
     ]);
     setShowSuggestions(true);
     setActiveChat(0);
-    replyIndex.current = 0;
   };
+
+  if (config !== undefined && !aiEnabled) {
+    return <AiComingSoon />;
+  }
 
   return (
     <div className="grid gap-5 lg:grid-cols-[264px_minmax(0,1fr)]">
