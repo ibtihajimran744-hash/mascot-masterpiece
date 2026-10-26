@@ -1,119 +1,97 @@
 import { motion } from "framer-motion";
-import { MessageCircle, Plus, Share2, Sparkles, UserPlus, Users, X } from "lucide-react";
+import { MessageCircle, Plus, Users, X, Send, UserPlus, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useMutation, useQuery } from "convex/react";
+import { useConvexAuth } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
 import { GlassPanel, ScreenHeader } from "./common";
 import { cn } from "@/lib/utils";
 
-interface StudyGroup {
-  id: number;
-  name: string;
-  subject: string;
-  members: { initials: string; tint: string }[];
-  materials: number;
-}
-
-const AVATAR_TINTS = [
-  "bg-gradient-to-br from-indigo-400 to-violet-400",
-  "bg-gradient-to-br from-emerald-400 to-teal-400",
-  "bg-gradient-to-br from-orange-400 to-amber-400",
-  "bg-gradient-to-br from-sky-400 to-cyan-400",
-  "bg-gradient-to-br from-rose-400 to-pink-400",
-  "bg-gradient-to-br from-violet-400 to-purple-400",
-];
-
-const DISCOVER = [
-  { name: "Chemistry Aces", members: 12, subject: "Chemistry" },
-  { name: "SAT Math Prep", members: 18, subject: "Mathematics" },
-  { name: "English Lit Circle", members: 9, subject: "English" },
-];
-
-let groupCounter = 3;
+const SUBJECTS = ["General", "Mathematics", "Physics", "Chemistry", "English", "Biology", "Computer Science"];
 
 export function StudyGroups() {
-  const [groups, setGroups] = useState<StudyGroup[]>([
-    {
-      id: 1,
-      name: "Calculus Crew",
-      subject: "Mathematics",
-      members: [
-        { initials: "FS", tint: AVATAR_TINTS[0] },
-        { initials: "AK", tint: AVATAR_TINTS[1] },
-        { initials: "MJ", tint: AVATAR_TINTS[2] },
-        { initials: "RS", tint: AVATAR_TINTS[3] },
-      ],
-      materials: 12,
-    },
-    {
-      id: 2,
-      name: "Physics Lab Partners",
-      subject: "Physics",
-      members: [
-        { initials: "HT", tint: AVATAR_TINTS[4] },
-        { initials: "NO", tint: AVATAR_TINTS[5] },
-        { initials: "FA", tint: AVATAR_TINTS[0] },
-      ],
-      materials: 8,
-    },
-    {
-      id: 3,
-      name: "Bio Study Squad",
-      subject: "Biology",
-      members: [
-        { initials: "ZM", tint: AVATAR_TINTS[1] },
-        { initials: "LK", tint: AVATAR_TINTS[2] },
-        { initials: "PB", tint: AVATAR_TINTS[3] },
-        { initials: "QW", tint: AVATAR_TINTS[4] },
-        { initials: "XZ", tint: AVATAR_TINTS[5] },
-      ],
-      materials: 15,
-    },
-  ]);
-  const [joined, setJoined] = useState<string[]>([]);
+  const { isAuthenticated } = useConvexAuth();
+  const groups = useQuery(api.studyGroups.listMyGroups);
+  const discover = useQuery(api.studyGroups.discoverGroups);
+  const createGroupMutation = useMutation(api.studyGroups.createGroup);
+  const joinGroupMutation = useMutation(api.studyGroups.joinGroup);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState("");
   const [newSubject, setNewSubject] = useState("General");
+  const [selectedGroup, setSelectedGroup] = useState<Id<"studyGroups"> | null>(null);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  const createGroup = () => {
-    if (!newName.trim()) return;
-    groupCounter += 1;
-    const group: StudyGroup = {
-      id: groupCounter,
-      name: newName.trim(),
-      subject: newSubject,
-      members: [{ initials: "FA", tint: AVATAR_TINTS[0] }],
-      materials: 0,
-    };
-    setGroups((prev) => [group, ...prev]);
-    setNewName("");
-    setNewSubject("General");
-    setCreating(false);
-    toast("Group created 🎉", {
-      description: `${group.name} is ready — invite your classmates!`,
-    });
+  const messages = useQuery(
+    api.studyGroups.listMessages,
+    selectedGroup && isAuthenticated ? { groupId: selectedGroup } : "skip",
+  );
+  const sendMessageMutation = useMutation(api.studyGroups.sendMessage);
+
+  const createGroup = async () => {
+    if (!isAuthenticated) {
+      toast.error("Sign in with a real Zorbi account to create a group.");
+      return;
+    }
+    if (newName.trim().length < 3) {
+      toast.error("Group names must be at least 3 characters.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await createGroupMutation({ name: newName, subject: newSubject });
+      setNewName("");
+      setNewSubject("General");
+      setCreating(false);
+      toast.success("Study group created.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't create the group.");
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const joinGroup = (name: string) => {
-    if (joined.includes(name)) return;
-    setJoined((prev) => [...prev, name]);
-    toast("Joined group", { description: `Welcome to ${name}!` });
+  const joinGroup = async (groupId: Id<"studyGroups">) => {
+    if (!isAuthenticated) {
+      toast.error("Sign in with a real Zorbi account to join a group.");
+      return;
+    }
+    try {
+      await joinGroupMutation({ groupId });
+      toast.success("You've joined the study group.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't join the group.");
+    }
   };
 
-  const openChat = (name: string) =>
-    toast("Group chat", {
-      description: `Opening ${name} chat — say hi to your group! 👋`,
-    });
+  const sendMessage = async () => {
+    if (!selectedGroup || !draft.trim()) return;
+    setBusy(true);
+    try {
+      await sendMessageMutation({ groupId: selectedGroup, content: draft });
+      setDraft("");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't send your message.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const myGroups = groups ?? [];
+  const publicGroups = discover ?? [];
 
   return (
     <div className="flex flex-col gap-6">
       <ScreenHeader
         title="Study Groups"
-        subtitle="Learn together, share materials, and keep each other motivated."
+        subtitle="Learn together, share ideas, and keep each other motivated."
         action={
           <button
             type="button"
-            onClick={() => setCreating((c) => !c)}
-            className="flex items-center gap-2 rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 px-5 py-2.5 text-sm font-semibold text-white shadow-[0_12px_26px_-12px_rgba(99,102,241,0.7)] transition-all hover:-translate-y-px"
+            onClick={() => setCreating((value) => !value)}
+            className="flex items-center gap-2 rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 px-5 py-2.5 text-sm font-semibold text-white transition-all hover:-translate-y-px"
           >
             {creating ? <X className="size-4" /> : <Plus className="size-4" />}
             {creating ? "Cancel" : "Create group"}
@@ -121,154 +99,100 @@ export function StudyGroups() {
         }
       />
 
-      {/* Create form */}
+      {!isAuthenticated && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          You're viewing public groups. Sign in with your real Zorbi account to create groups, join them, and send messages. Demo sessions cannot access group data.
+        </div>
+      )}
+
       {creating && (
-        <motion.div
-          initial={{ opacity: 0, y: -8 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="glass rounded-3xl p-5"
-        >
+        <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="glass rounded-3xl p-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <input
               value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && createGroup()}
+              onChange={(event) => setNewName(event.target.value)}
+              onKeyDown={(event) => event.key === "Enter" && void createGroup()}
+              maxLength={60}
               placeholder="Group name, e.g. Algebra Study Group"
-              className="h-11 flex-1 rounded-full bg-white/90 px-5 text-sm text-slate-800 placeholder:text-slate-400 ring-1 ring-white/90 focus:outline-none focus:ring-2 focus:ring-indigo-300/60"
+              className="h-11 flex-1 rounded-full bg-white/90 px-5 text-sm text-slate-800 ring-1 ring-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-300"
             />
-            <select
-              value={newSubject}
-              onChange={(e) => setNewSubject(e.target.value)}
-              className="h-11 rounded-full bg-white/90 px-4 text-sm text-slate-700 ring-1 ring-white/90 focus:outline-none focus:ring-2 focus:ring-indigo-300/60"
-            >
-              {["General", "Mathematics", "Physics", "Chemistry", "English", "Biology"].map((s) => (
-                <option key={s}>{s}</option>
-              ))}
+            <select value={newSubject} onChange={(event) => setNewSubject(event.target.value)} className="h-11 rounded-full bg-white/90 px-4 text-sm text-slate-700 ring-1 ring-slate-200">
+              {SUBJECTS.map((subject) => <option key={subject} value={subject}>{subject}</option>)}
             </select>
-            <button
-              type="button"
-              onClick={createGroup}
-              disabled={!newName.trim()}
-              className="flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 px-6 py-2.5 text-sm font-semibold text-white shadow-[0_10px_22px_-10px_rgba(99,102,241,0.7)] transition-all hover:-translate-y-px disabled:opacity-40"
-            >
-              <Plus className="size-4" />
-              Create
+            <button type="button" onClick={() => void createGroup()} disabled={busy || newName.trim().length < 3} className="flex items-center justify-center gap-1.5 rounded-full bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white disabled:opacity-40">
+              {busy ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />} Create
             </button>
           </div>
         </motion.div>
       )}
 
-      {/* My groups */}
-      <div>
-        <ScreenHeader title="My groups" subtitle={`${groups.length} active groups`} className="mb-4" />
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {groups.map((group, i) => (
-            <motion.div
-              key={group.id}
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, delay: i * 0.06 }}
-              className="glass group rounded-3xl p-5 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_1px_2px_rgba(28,40,92,0.04),0_24px_48px_-20px_rgba(79,108,240,0.32)]"
-            >
-              <div className="flex items-start justify-between">
-                <div className="flex size-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
-                  <Users className="size-5" />
-                </div>
-                <span className="flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-600">
-                  <Sparkles className="size-3" />
-                  Active
-                </span>
-              </div>
-              <h3 className="mt-4 text-[15px] font-bold text-slate-900">{group.name}</h3>
-              <p className="mt-0.5 text-xs text-slate-400">
-                {group.subject} · {group.materials} shared materials
-              </p>
-              {/* Member avatars */}
-              <div className="mt-4 flex items-center">
-                <div className="flex -space-x-2">
-                  {group.members.slice(0, 4).map((member) => (
-                    <span
-                      key={member.initials}
-                      className={cn(
-                        "flex size-8 items-center justify-center rounded-full text-[10px] font-bold text-white ring-2 ring-white",
-                        member.tint,
-                      )}
-                    >
-                      {member.initials}
-                    </span>
-                  ))}
-                  {group.members.length > 4 && (
-                    <span className="flex size-8 items-center justify-center rounded-full bg-slate-200 text-[10px] font-bold text-slate-500 ring-2 ring-white">
-                      +{group.members.length - 4}
-                    </span>
-                  )}
-                </div>
-                <span className="ml-2 text-[11px] text-slate-400">{group.members.length} members</span>
-              </div>
-              <div className="mt-4 flex items-center gap-2 border-t border-slate-100 pt-3">
-                <button
-                  type="button"
-                  onClick={() => openChat(group.name)}
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-600 transition-colors hover:bg-indigo-100"
-                >
-                  <MessageCircle className="size-3.5" />
-                  Chat
+      <section>
+        <ScreenHeader title="My groups" subtitle={groups === undefined ? "Loading your groups…" : `${myGroups.length} groups joined`} className="mb-4" />
+        {groups === undefined ? (
+          <div className="flex justify-center py-10"><Loader2 className="size-6 animate-spin text-indigo-500" /></div>
+        ) : myGroups.length === 0 ? (
+          <GlassPanel className="p-6 text-sm text-slate-500">No groups yet. Join a public group below or create one to get started.</GlassPanel>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {myGroups.map((group) => (
+              <motion.div key={group._id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="glass rounded-3xl p-5">
+                <div className="flex size-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600"><Users className="size-5" /></div>
+                <h3 className="mt-4 text-[15px] font-bold text-slate-900">{group.name}</h3>
+                <p className="mt-1 text-xs text-slate-500">{group.subject} · {group.memberCount} members · {group.myRole}</p>
+                <button type="button" onClick={() => setSelectedGroup(group._id)} className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-indigo-50 px-3 py-2.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100">
+                  <MessageCircle className="size-4" /> Open group chat
                 </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    toast("Share materials", {
-                      description: `Pick files to share with ${group.name}.`,
-                    })
-                  }
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-white/80 px-3 py-2 text-xs font-semibold text-slate-600 ring-1 ring-slate-200/80 transition-all hover:text-indigo-600 hover:ring-indigo-200"
-                >
-                  <Share2 className="size-3.5" />
-                  Share
-                </button>
-              </div>
-            </motion.div>
-          ))}
-        </div>
-      </div>
+              </motion.div>
+            ))}
+          </div>
+        )}
+      </section>
 
-      {/* Discover */}
-      <div>
-        <ScreenHeader title="Discover" subtitle="Join a group and find your study crew." className="mb-4" />
-        <div className="grid gap-4 sm:grid-cols-3">
-          {DISCOVER.map((group) => {
-            const isJoined = joined.includes(group.name);
-            return (
-              <GlassPanel key={group.name} className="flex flex-col p-5 transition-all duration-300 hover:-translate-y-1">
-                <div className="flex items-center justify-between">
-                  <div className="flex size-10 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
-                    <Users className="size-5" />
-                  </div>
-                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-500">
-                    {group.subject}
-                  </span>
-                </div>
-                <h3 className="mt-3.5 text-[14px] font-bold text-slate-900">{group.name}</h3>
-                <p className="mt-0.5 text-xs text-slate-400">{group.members} members</p>
-                <button
-                  type="button"
-                  onClick={() => joinGroup(group.name)}
-                  disabled={isJoined}
-                  className={cn(
-                    "mt-4 flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-semibold transition-all",
-                    isJoined
-                      ? "bg-emerald-50 text-emerald-600"
-                      : "bg-gradient-to-r from-indigo-500 to-violet-500 text-white shadow-[0_10px_22px_-10px_rgba(99,102,241,0.7)] hover:-translate-y-px",
-                  )}
-                >
-                  <UserPlus className="size-3.5" />
-                  {isJoined ? "Joined ✓" : "Join group"}
+      <section>
+        <ScreenHeader title="Discover groups" subtitle="Join a public group for a subject you care about." className="mb-4" />
+        {discover === undefined ? (
+          <div className="flex justify-center py-8"><Loader2 className="size-6 animate-spin text-indigo-500" /></div>
+        ) : publicGroups.length === 0 ? (
+          <GlassPanel className="p-6 text-sm text-slate-500">No public groups yet. Create the first one.</GlassPanel>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {publicGroups.map((group) => (
+              <GlassPanel key={group._id} className="flex flex-col p-5">
+                <div className="flex size-10 items-center justify-center rounded-xl bg-violet-50 text-violet-600"><Users className="size-5" /></div>
+                <h3 className="mt-3.5 text-sm font-bold text-slate-900">{group.name}</h3>
+                <p className="mt-1 text-xs text-slate-500">{group.subject} · {group.memberCount} members</p>
+                <button type="button" disabled={group.isMember || !isAuthenticated} onClick={() => void joinGroup(group._id)} className={cn("mt-4 flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50", group.isMember ? "bg-emerald-50 text-emerald-700" : "bg-indigo-600 text-white hover:bg-indigo-700")}>
+                  <UserPlus className="size-3.5" /> {group.isMember ? "Joined" : "Join group"}
                 </button>
               </GlassPanel>
-            );
-          })}
+            ))}
+          </div>
+        )}
+      </section>
+
+      {selectedGroup && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4" role="dialog" aria-modal="true" aria-label="Study group chat">
+          <div className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white">
+            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+              <div><h3 className="font-bold text-slate-900">Group chat</h3><p className="text-xs text-slate-500">Messages are visible to group members.</p></div>
+              <button type="button" onClick={() => setSelectedGroup(null)} aria-label="Close chat" className="rounded-full p-2 hover:bg-slate-100"><X className="size-4" /></button>
+            </div>
+            <div className="flex min-h-64 flex-1 flex-col gap-3 overflow-y-auto p-5">
+              {messages === undefined ? <Loader2 className="mx-auto size-5 animate-spin text-indigo-500" /> : messages.length === 0 ? <p className="m-auto text-sm text-slate-500">No messages yet. Start the conversation.</p> : messages.map((message) => (
+                <div key={message._id} className="max-w-[85%] rounded-2xl bg-slate-100 px-4 py-3">
+                  <p className="text-xs font-semibold text-indigo-700">{message.authorName}</p>
+                  <p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-800">{message.content}</p>
+                  <p className="mt-1 text-[10px] text-slate-400">{new Date(message.createdAt).toLocaleString()}</p>
+                </div>
+              ))}
+            </div>
+            <form onSubmit={(event) => { event.preventDefault(); void sendMessage(); }} className="flex gap-2 border-t border-slate-100 p-4">
+              <input value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={1000} placeholder="Write a message…" className="h-11 min-w-0 flex-1 rounded-full border border-slate-200 px-4 text-sm outline-none focus:border-indigo-400" />
+              <button type="submit" disabled={busy || !draft.trim()} aria-label="Send message" className="flex size-11 items-center justify-center rounded-full bg-indigo-600 text-white disabled:opacity-40"><Send className="size-4" /></button>
+            </form>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
