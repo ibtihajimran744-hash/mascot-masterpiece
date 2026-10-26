@@ -1,8 +1,12 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import type { QueryCtx, MutationCtx } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
 
-async function requireUserId(ctx: any) {
+type Ctx = QueryCtx | MutationCtx;
+
+async function requireUserId(ctx: Ctx) {
   const userId = await getAuthUserId(ctx);
   if (userId === null) throw new Error("Please sign in to use study groups.");
   const user = await ctx.db.get(userId);
@@ -12,10 +16,10 @@ async function requireUserId(ctx: any) {
   return userId;
 }
 
-async function requireMembership(ctx: any, groupId: any, userId: any) {
+async function requireMembership(ctx: Ctx, groupId: Id<"studyGroups">, userId: Id<"users">) {
   const membership = await ctx.db
     .query("studyGroupMembers")
-    .withIndex("by_group_user", (q: any) =>
+    .withIndex("by_group_user", (q) =>
       q.eq("groupId", groupId).eq("userId", userId),
     )
     .unique();
