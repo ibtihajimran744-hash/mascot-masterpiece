@@ -20,6 +20,11 @@ A pilot-ready core experience, not a full rewrite:
 - [x] Add Convex tables for groups, memberships and messages.
 - [x] Add backend queries/mutations for group discovery, creation, joining and member-only messaging.
 - [x] Connect study-group UI to Convex instead of local-only mock state.
+- [x] Fix AI tutor conditional hook ordering.
+- [x] Preserve recent chat context in AI requests.
+- [x] Stop returning upstream AI error details to users.
+- [x] Require a non-anonymous Convex account for AI usage and bound message count/size.
+- [x] Add database-backed write limits for group creation, joining, and messaging.
 - [ ] Run code generation, typecheck, lint and tests in the project environment.
 - [ ] Verify all generated API types and test unauthenticated / cross-group access.
 
