@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import type { QueryCtx, MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
+import { checkRateLimit } from "./lib/auth";
 
 type Ctx = QueryCtx | MutationCtx;
 
@@ -103,6 +104,8 @@ export const createGroup = mutation({
   },
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
+    const rate = await checkRateLimit(ctx, userId, "study_group_create", 3, 60 * 60_000);
+    if (!rate.allowed) throw new Error("You've created several groups recently. Please try again later.");
     const name = args.name.trim();
     const subject = args.subject.trim();
     if (name.length < 3 || name.length > 60) {
@@ -135,6 +138,8 @@ export const joinGroup = mutation({
   args: { groupId: v.id("studyGroups") },
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
+    const rate = await checkRateLimit(ctx, userId, "study_group_join", 20, 60_000);
+    if (!rate.allowed) throw new Error("You're joining groups too quickly. Please wait a moment.");
     const group = await ctx.db.get(args.groupId);
     if (!group || !group.isPublic) throw new Error("This group is not available.");
     const existing = await ctx.db
@@ -191,6 +196,8 @@ export const sendMessage = mutation({
   },
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
+    const rate = await checkRateLimit(ctx, userId, "study_group_message", 15, 60_000);
+    if (!rate.allowed) throw new Error("You're sending messages too quickly. Please wait a moment.");
     await requireMembership(ctx, args.groupId, userId);
     const content = args.content.trim();
     if (!content) throw new Error("Write a message first.");
