@@ -915,6 +915,35 @@ const schema = defineSchema(
     })
     .index("by_status", ["status"]),
 
+    // Persistent student study groups. All membership is server-authoritative.
+    studyGroups: defineTable({
+      createdAt: v.number(),
+      createdBy: v.id("users"),
+      isPublic: v.boolean(),
+      name: v.string(),
+      subject: v.string(),
+    })
+      .index("by_public_created", ["isPublic", "createdAt"])
+      .index("by_creator", ["createdBy"]),
+
+    studyGroupMembers: defineTable({
+      groupId: v.id("studyGroups"),
+      joinedAt: v.number(),
+      role: v.union(v.literal("owner"), v.literal("member")),
+      userId: v.id("users"),
+    })
+      .index("by_group", ["groupId"])
+      .index("by_user", ["userId"])
+      .index("by_group_user", ["groupId", "userId"]),
+
+    studyGroupMessages: defineTable({
+      content: v.string(),
+      createdAt: v.number(),
+      groupId: v.id("studyGroups"),
+      userId: v.id("users"),
+    })
+      .index("by_group_created", ["groupId", "createdAt"]),
+
     systemConfig: defineTable({
       createdAt: v.number(),
       key: v.string(),
