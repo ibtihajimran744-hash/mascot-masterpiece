@@ -229,7 +229,7 @@ export const adminListAffiliateConversions = query({
 
     return Promise.all(
       events.map(async (event) => {
-        const affiliate = await ctx.db.get(event.affiliateUserId);
+        const affiliate = await ctx.db.get(   event.affiliateUserId as Id<"users"> );
         return {
           _id: event._id,
           affiliateUserId: event.affiliateUserId,
