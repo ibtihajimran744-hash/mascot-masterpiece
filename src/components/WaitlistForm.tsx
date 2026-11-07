@@ -51,8 +51,15 @@ export function WaitlistForm({
     setLoading(true);
     setError(null);
     try {
-      await requestOtp({ email: value, source });
-      // Always advance to OTP — backend returns generic success to prevent email enumeration.
+      const result = await requestOtp({ email: value, source });
+      if (!result.ok) {
+        setError(result.error ?? "We couldn't send a verification code. Please try again.");
+        return;
+      }
+      if (result.alreadyVerified) {
+        setStep("already");
+        return;
+      }
       setStep("otp");
       startResendCooldown();
     } catch (err) {
@@ -101,7 +108,11 @@ export function WaitlistForm({
     setError(null);
     setLoading(true);
     try {
-      await resendOtp({ email: email.trim().toLowerCase() });
+      const result = await resendOtp({ email: email.trim().toLowerCase() });
+      if (!result.ok) {
+        setError(result.error ?? "We couldn't resend the code. Please try again.");
+        return;
+      }
       startResendCooldown();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to resend.");
