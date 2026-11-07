@@ -261,12 +261,6 @@ export const requestWaitlistOtp = action({
     const code = generateOtp();
     const codeHash = hashOtp(code);
 
-    // Rate limit: 60s cooldown
-    if (existing?.otpSentAt && now - existing.otpSentAt < 60_000) {
-      const wait = Math.ceil((60_000 - (now - existing.otpSentAt)) / 1000);
-      return { ok: false, error: `Please wait ${wait}s before requesting another code.` };
-    }
-
     if (existing) {
       await ctx.runMutation(api.waitlist._internalUpdateRecord, {
         recordId: existing._id,
@@ -330,6 +324,7 @@ export const resendWaitlistOtp = action({
     } else {
       await ctx.runMutation(api.waitlist._internalInsertRecord, {
         email,
+        marketingConsent: false,
         verified: false,
         verificationStatus: "pending",
         otpCode: codeHash,
