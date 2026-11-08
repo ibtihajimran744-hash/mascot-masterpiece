@@ -1020,6 +1020,9 @@ const schema = defineSchema(
       adminReviewNote: v.optional(v.string()),
       adminReviewedAt: v.optional(v.number()),
       adminReviewedBy: v.optional(v.id("users")),
+      foundingInviteToken: v.optional(v.string()),
+      foundingInvitedAt: v.optional(v.number()),
+      foundingJoinedAt: v.optional(v.number()),
       ageRange: v.optional(v.string()),
       biggestChallenge: v.optional(v.string()),
       childEducationLevel: v.optional(v.string()),
@@ -1033,12 +1036,17 @@ const schema = defineSchema(
       educationLevelsTaught: v.optional(v.array(v.string())),
       email: v.string(),
       firstName: v.optional(v.string()),
+      foundingPlanOptIn: v.optional(v.boolean()),
       foundingPartnerStatus: v.optional(v.union(
         v.literal("none"),
         v.literal("pending"),
         v.literal("approved"),
-        v.literal("rejected")
+        v.literal("rejected"),
+        v.literal("invited"),
+        v.literal("joined")
       )),
+      foundingPartnerToken: v.optional(v.string()),
+      foundingPartnerAcceptedAt: v.optional(v.number()),
       foundingSchoolInterest: v.optional(v.string()),
       institutionName: v.optional(v.string()),
       institutionRole: v.optional(v.string()),
@@ -1082,11 +1090,10 @@ const schema = defineSchema(
         v.literal("pending"),
         v.literal("sent"),
         v.literal("failed")
-      )),
-    })
-    .index("by_email", ["email"])
+      )),    }).index("by_email", ["email"])
     .index("by_role", ["role"])
-    .index("by_verified", ["verified"]),
+    .index("by_verified", ["verified"])
+    .index("by_founding_invite_token", ["foundingInviteToken"]),
 
     xpTransactions: defineTable({
       amount: v.number(),
