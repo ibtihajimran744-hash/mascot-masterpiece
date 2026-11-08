@@ -703,7 +703,7 @@ export const clearCommissions = internalMutation({
       if (entry.createdAt <= clearanceThreshold) {
         await ctx.db.patch(entry._id, {
           status: "cleared",
-          clearenceAt: Date.now(),
+          clearanceAt: Date.now(),
         });
         cleared++;
       }

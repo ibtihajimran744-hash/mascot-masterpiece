@@ -18,6 +18,7 @@
 
 import { v } from "convex/values";
 import { action, mutation, query } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
 import { api, internal } from "./_generated/api";
 import { requirePlatformAdmin } from "./lib/auth";
 
@@ -190,7 +191,7 @@ export const adminQueueFoundingInvitation = mutation({
       return { ok: true, status: record.foundingPartnerStatus };
     }
 
-    ctx.scheduler.runAfter(0, api.waitlist.sendFoundingPartnerInvitation, {
+    ctx.scheduler.runAfter(0, api.foundingPartnerEmail.sendFoundingPartnerInvitation, {
       recordId: args.recordId,
     });
 
@@ -251,9 +252,13 @@ export const acceptFoundingInvite = mutation({
     }
 
     if (record.foundingPartnerStatus === "joined") {
+      if (!record.userId) {
+        return { alreadyJoined: true, applicationId: null, status: "none" };
+      }
+      const userId: Id<"users"> = record.userId;
       const app = await ctx.db
         .query("foundingApplications")
-        .withIndex("by_user", (q) => q.eq("userId", record.userId ?? ""))
+        .withIndex("by_user", (q) => q.eq("userId", userId))
         .first();
       return {
         alreadyJoined: true,
@@ -282,7 +287,7 @@ export const acceptFoundingInvite = mutation({
       adminFullName: record.firstName?.trim() || "",
       adminPosition: record.institutionRole || "Other",
       officialEmail: record.email,
-      phone: args.phone || record.phone || undefined,
+      phone: args.phone || undefined,
       studentCount: undefined,
       teacherCount: undefined,
       totalStaffCount: undefined,

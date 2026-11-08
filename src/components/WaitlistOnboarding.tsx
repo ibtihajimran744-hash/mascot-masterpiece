@@ -26,14 +26,15 @@ interface OnboardingAnswers {
   subjectsTaught: string[]; educationLevelsTaught: string[];
   institutionName: string; institutionWebsite: string; institutionRole: string; institutionType: string;
   studentCountRange: string; foundingSchoolInterest: string;
+  foundingPlanOptIn: boolean | '';
   counsellingArea: string; partnershipInterest: string;
   referralSource: string; marketingConsent: boolean; email: string;
 }
 
 type Step = "name" | "role" | "student1" | "student2" | "student3" | "student4" | "student5" | "student6" | "student7"
   | "parent1" | "parent2" | "parent3" | "teacher1" | "teacher2" | "teacher3" | "teacher4"
-  | "school1" | "school2" | "school2b" | "school3" | "school4" | "school5" | "school6"
-  | "counsellor1" | "counsellor2" | "counsellor3"
+  | "school1" | "school2" | "school2b" | "school3" | "school4" | "school5" | "school6" | "school7"
+  | "counsellor1" | "counsellor2" | "counsellor3" | "counsellor4"
   | "country" | "city" | "referral" | "email" | "otp" | "done" | "already";
 
 const STORAGE_KEY = "zorbi_onboarding_v2";
@@ -81,7 +82,7 @@ const COUNTRIES: {code:string;name:string}[] = [
   {code:"Other",name:"Other"},
 ];
 
-const EMPTY: OnboardingAnswers = { firstName:"",role:"",countryCode:"",city:"",educationLevel:"",classOrYear:"",ageRange:"",studyInterests:[],primaryGoal:"",targetCountries:[],biggestChallenge:"",childEducationLevel:"",subjectsTaught:[],educationLevelsTaught:[],institutionName:"",institutionWebsite:"",institutionRole:"",institutionType:"",studentCountRange:"",foundingSchoolInterest:"",counsellingArea:"",partnershipInterest:"",referralSource:"",marketingConsent:false,email:"" };
+const EMPTY: OnboardingAnswers = { firstName:"",role:"",countryCode:"",city:"",educationLevel:"",classOrYear:"",ageRange:"",studyInterests:[],primaryGoal:"",targetCountries:[],biggestChallenge:"",childEducationLevel:"",subjectsTaught:[],educationLevelsTaught:[],institutionName:"",institutionWebsite:"",institutionRole:"",institutionType:"",studentCountRange:"",foundingSchoolInterest:"",foundingPlanOptIn:false,counsellingArea:"",partnershipInterest:"",referralSource:"",marketingConsent:false,email:"" };
 
 function loadSaved(): Partial<OnboardingAnswers> | null {
   try { const raw = localStorage.getItem(STORAGE_KEY); if (!raw) return null; const data = JSON.parse(raw);
@@ -114,7 +115,7 @@ export function WaitlistOnboarding({ source, onSuccess }: Props) {
 
   function getRoleSteps(): Step[] {
     const b: Step[] = ["name","role"];
-    switch(answers.role) { case "student": return [...b,"student1","student2","student3","student4","student5","student6","student7"]; case "parent": return [...b,"parent1","parent2","parent3"]; case "teacher": return [...b,"teacher1","teacher2","teacher3","teacher4"]; case "school_admin": return [...b,"school1","school2","school2b","school3","school4","school5","school6"]; case "counsellor": return [...b,"counsellor1","counsellor2","counsellor3"]; default: return [...b,"country"]; }
+    switch(answers.role) { case "student": return [...b,"student1","student2","student3","student4","student5","student6","student7"]; case "parent": return [...b,"parent1","parent2","parent3"]; case "teacher": return [...b,"teacher1","teacher2","teacher3","teacher4"]; case "school_admin": return [...b,"school1","school2","school2b","school3","school4","school5","school6","school7"]; case "counsellor": return [...b,"counsellor1","counsellor2","counsellor3","counsellor4"]; default: return [...b,"country"]; }
   }
   function getAllSteps(): Step[] { const r=getRoleSteps(); for(const s of ["country","city","referral","email"] as Step[]) if(!r.includes(s)) r.push(s); return r; }
   const allSteps = getAllSteps(); const idx = allSteps.indexOf(step);
@@ -145,6 +146,7 @@ export function WaitlistOnboarding({ source, onSuccess }: Props) {
     case "school4": return answers.studentCountRange !== "";
     case "school5": return answers.primaryGoal !== "";
     case "school6": return answers.foundingSchoolInterest !== "";
+    case "school7": return answers.foundingPlanOptIn !== '';
     case "counsellor1": return answers.counsellingArea !== "";
     case "counsellor2": return answers.educationLevelsTaught.length > 0;
     case "counsellor3": return answers.primaryGoal !== "";
@@ -154,7 +156,7 @@ export function WaitlistOnboarding({ source, onSuccess }: Props) {
     default: return true;
   } }
 
-  async function handleEmailSubmit(e: React.FormEvent) { e.preventDefault(); const n=answers.email.trim().toLowerCase(); if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(n)){setError("Please enter a valid email address.");return;} setLoading(true); setError(null); try { patch({email:n}); await submitOnboarding({email:n,firstName:answers.firstName,role:answers.role as Role,countryCode:answers.countryCode||undefined,city:answers.city||undefined,educationLevel:answers.educationLevel||undefined,classOrYear:answers.classOrYear||undefined,ageRange:answers.ageRange||undefined,studyInterests:answers.studyInterests.length>0?answers.studyInterests:undefined,primaryGoal:answers.primaryGoal||undefined,targetCountries:answers.targetCountries.length>0?answers.targetCountries:undefined,biggestChallenge:answers.biggestChallenge||undefined,childEducationLevel:answers.childEducationLevel||undefined,subjectsTaught:answers.subjectsTaught.length>0?answers.subjectsTaught:undefined,educationLevelsTaught:answers.educationLevelsTaught.length>0?answers.educationLevelsTaught:undefined,institutionName:answers.institutionName||undefined,institutionWebsite:answers.institutionWebsite||undefined,institutionRole:answers.institutionRole||undefined,institutionType:answers.institutionType||undefined,studentCountRange:answers.studentCountRange||undefined,foundingSchoolInterest:answers.foundingSchoolInterest||undefined,counsellingArea:answers.counsellingArea||undefined,partnershipInterest:answers.partnershipInterest||undefined,referralSource:answers.referralSource||undefined,marketingConsent:answers.marketingConsent,source}); setStep("otp"); setResendCooldown(60); } catch(err){setError(err instanceof Error?err.message:"Something went wrong.");} finally{setLoading(false);} }
+  async function handleEmailSubmit(e: React.FormEvent) { e.preventDefault(); const n=answers.email.trim().toLowerCase(); if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(n)){setError("Please enter a valid email address.");return;} setLoading(true); setError(null); try { patch({email:n}); await submitOnboarding({email:n,firstName:answers.firstName,role:answers.role as Role,countryCode:answers.countryCode||undefined,city:answers.city||undefined,educationLevel:answers.educationLevel||undefined,classOrYear:answers.classOrYear||undefined,ageRange:answers.ageRange||undefined,studyInterests:answers.studyInterests.length>0?answers.studyInterests:undefined,primaryGoal:answers.primaryGoal||undefined,targetCountries:answers.targetCountries.length>0?answers.targetCountries:undefined,biggestChallenge:answers.biggestChallenge||undefined,childEducationLevel:answers.childEducationLevel||undefined,subjectsTaught:answers.subjectsTaught.length>0?answers.subjectsTaught:undefined,educationLevelsTaught:answers.educationLevelsTaught.length>0?answers.educationLevelsTaught:undefined,institutionName:answers.institutionName||undefined,institutionWebsite:answers.institutionWebsite||undefined,institutionRole:answers.institutionRole||undefined,institutionType:answers.institutionType||undefined,studentCountRange:answers.studentCountRange||undefined,foundingSchoolInterest:answers.foundingSchoolInterest||undefined,    counsellingArea:answers.counsellingArea||undefined,partnershipInterest:answers.partnershipInterest||undefined,referralSource:answers.referralSource||undefined,marketingConsent:answers.marketingConsent,foundingPlanOptIn:answers.foundingPlanOptIn===true?true:false,source}); setStep("otp"); setResendCooldown(60); } catch(err){setError(err instanceof Error?err.message:"Something went wrong.");} finally{setLoading(false);} }
   async function handleVerifyOtp(e: React.FormEvent) { e.preventDefault(); if(!CODE_RE.test(otpCode.trim())){setError("Please enter the 6-digit code.");return;} setLoading(true); setError(null); try { const r=await verifyOtp({email:answers.email.trim().toLowerCase(),code:otpCode.trim()}); if(r.status==="already_registered") setStep("already"); else { setPosition(r.position); setStep("done"); clearSaved(); onSuccess?.(); } } catch(err){setError(err instanceof Error?err.message:"Incorrect code.");} finally{setLoading(false);} }
   async function handleResend() { if(resendCooldown>0)return; setError(null); setLoading(true); try{await resendOtp({email:answers.email.trim().toLowerCase()}); setResendCooldown(60);} catch(err){setError(err instanceof Error?err.message:"Failed to resend.");} finally{setLoading(false);} }
   function handleKeyDown(e: React.KeyboardEvent) { if(e.key==="Enter"&&!e.shiftKey){e.preventDefault(); if(step==="email"||step==="otp"||step==="done"||step==="already")return; if(canAdvance())goNext();} }
@@ -192,9 +194,11 @@ export function WaitlistOnboarding({ source, onSuccess }: Props) {
     case "school4": return <Q title="Approximately how many students do you serve?"><OL opts={STUDENT_COUNTS} sel={answers.studentCountRange} onSelect={v=>patch({studentCountRange:v})} /></Q>;
     case "school5": return <Q title="What result matters most to your institution?"><OL opts={SCHOOL_GOALS} sel={answers.primaryGoal} onSelect={v=>patch({primaryGoal:v})} /></Q>;
     case "school6": return <Q title="Would you like to explore Zorbi's Founding School Program?"><OL opts={FOUNDING_INTEREST} sel={answers.foundingSchoolInterest} onSelect={v=>patch({foundingSchoolInterest:FOUNDING_MAP[v]??v})} /></Q>;
+    case "school7": return <Q title="Inform me about the Founding Plan" hint="Choose yes if you'd like Zorbi to share details about the Founding Partner Program with you."><div className="flex flex-col gap-2"><button type="button" onClick={()=>patch({foundingPlanOptIn:true})} className={cn("rounded-xl border-2 px-4 py-3 text-left text-sm font-medium transition-all",answers.foundingPlanOptIn===true?"border-foreground/20 bg-foreground/5 text-foreground":"border-border bg-background text-muted-foreground hover:border-border/80 hover:text-foreground")}>Yes — send me the Founding Plan details</button><button type="button" onClick={()=>patch({foundingPlanOptIn:false})} className={cn("rounded-xl border-2 px-4 py-3 text-left text-sm font-medium transition-all",answers.foundingPlanOptIn===false?"border-foreground/20 bg-foreground/5 text-foreground":"border-border bg-background text-muted-foreground hover:border-border/80 hover:text-foreground")}>No, not right now</button></div></Q>;
     case "counsellor1": return <Q title="What's your main counselling area?"><OL opts={COUNSELLING_AREAS} sel={answers.counsellingArea} onSelect={v=>patch({counsellingArea:v})} /></Q>;
     case "counsellor2": return <Q title="Which student levels do you serve?" hint="Select all that apply"><MS opts={TEACHER_LEVELS} sel={answers.educationLevelsTaught} onToggle={v=>patch({educationLevelsTaught:toggle(answers.educationLevelsTaught,v)})} /></Q>;
     case "counsellor3": return <Q title="What would make Zorbi most useful for you?"><OL opts={TEACHER_GOALS} sel={answers.primaryGoal} onSelect={v=>patch({primaryGoal:v})} /></Q>;
+    case "counsellor4": return <Q title="Inform me about the Founding Plan" hint="Choose yes if you'd like Zorbi to share details about the Founding Partner Program with you."><div className="flex flex-col gap-2"><button type="button" onClick={()=>patch({foundingPlanOptIn:true})} className={cn("rounded-xl border-2 px-4 py-3 text-left text-sm font-medium transition-all",answers.foundingPlanOptIn===true?"border-foreground/20 bg-foreground/5 text-foreground":"border-border bg-background text-muted-foreground hover:border-border/80 hover:text-foreground")}>Yes — send me the Founding Plan details</button><button type="button" onClick={()=>patch({foundingPlanOptIn:false})} className={cn("rounded-xl border-2 px-4 py-3 text-left text-sm font-medium transition-all",answers.foundingPlanOptIn===false?"border-foreground/20 bg-foreground/5 text-foreground":"border-border bg-background text-muted-foreground hover:border-border/80 hover:text-foreground")}>No, not right now</button></div></Q>;
     case "country": return <Q title="Where are you joining us from?"><CountrySelect value={answers.countryCode} onChange={v=>patch({countryCode:v})} /></Q>;
     case "city": return <Q title="Which city are you based in?"><Input ref={inputRef} type="text" placeholder="e.g. Lahore, London, Dubai" value={answers.city} onChange={e=>patch({city:e.target.value.slice(0,100)})} className="h-11 bg-background" /></Q>;
     case "referral": return <Q title="How did you hear about Zorbi?"><OL opts={REFERRAL_SOURCES} sel={answers.referralSource} onSelect={v=>patch({referralSource:v})} /></Q>;

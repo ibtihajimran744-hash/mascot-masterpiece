@@ -162,6 +162,13 @@ export default function Landing() {
               />
               <div className="flex items-center gap-3">
                 <Link
+                  to="/game-demo"
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-primary transition-colors hover:text-primary/90"
+                >
+                  Try the AI Game Demo <ArrowRight className="size-3.5" />
+                </Link>
+                <span className="text-muted-foreground/40">|</span>
+                <Link
                   to="/features"
                   className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
                 >

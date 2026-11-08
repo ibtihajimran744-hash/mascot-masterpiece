@@ -86,7 +86,7 @@ type RegisteredUser = {
   childSchool?: string | null;
   institutionType?: string | null;
   teachingRole?: string | null;
-  studentCount?: string | null;
+  studentCount?: number | null;
   counsellingArea?: string | null;
   referralCode?: string | null;
 };
@@ -760,10 +760,10 @@ export default function Admin() {
                         <p className="font-semibold">{payment.schoolName}</p>
                         <p className="text-muted-foreground">{payment.applicantName} · {payment.applicantEmail}</p>
                         <p className="text-xs text-muted-foreground">
-                          {payment.paymentMethod.replace(/_/g, " ")} · {payment.currency} {payment.amount.toLocaleString()} · Tx {payment.transactionId}
+                          {payment.paymentMethod.replace(/_/g, " ")} · PKR {payment.amount.toLocaleString()} · Tx {payment.transactionId}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          Payer: {payment.payerName}{payment.senderPhone ? ` · ${payment.senderPhone}` : ""}
+                          Payer: {payment.payerName}{payment.senderAccount ? ` · ${payment.senderAccount}` : ""}
                         </p>
                         {payment.receiptUrl && (
                           <a

@@ -156,7 +156,7 @@ export const adminOverview = query({
       waitlist.filter((w) => w.verified).length;
 
     const pendingPayments = payments.filter(
-      (p) => p.status === "submitted" || p.status === "pending",
+      (p) => p.status === "submitted",
     ).length;
 
     const approvedSchools = schools.length;
@@ -191,7 +191,7 @@ export const adminOverview = query({
       ...payments.map((p) => ({
         id: p._id,
         type: "payment_submitted" as const,
-        title: `Payment: ${p.currency || "PKR"} ${p.amount.toLocaleString()}`,
+        title: `Payment: PKR ${p.amount.toLocaleString()}`,
         subtitle: `${p.paymentMethod.toUpperCase()} · Tx: ${p.transactionId}`,
         timestamp: p.createdAt,
       })),

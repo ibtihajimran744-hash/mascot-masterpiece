@@ -254,7 +254,7 @@ export const adminListAffiliateConversions = query({
 export const adminReviewCommission = mutation({
   args: {
     eventId: v.id("referralEvents"),
-    status: v.union(v.literal("pending"), v.literal("approved"), v.literal("paid"), v.literal("rejected")),
+    status: v.union(v.literal("pending"), v.literal("paid")),
   },
   handler: async (ctx, args) => {
     await requirePlatformAdmin(ctx);

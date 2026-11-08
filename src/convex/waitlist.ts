@@ -95,6 +95,7 @@ export const submitWaitlistOnboarding = action({
     referralSource: v.optional(v.string()),
     marketingConsent: v.optional(v.boolean()),
     source: v.optional(v.string()),
+    foundingPlanOptIn: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const email = normalizeEmail(args.email);
@@ -190,6 +191,7 @@ export const submitWaitlistOnboarding = action({
       referralSource: args.referralSource,
       marketingConsent: args.marketingConsent === true,
       source: args.source,
+      foundingPlanOptIn: args.foundingPlanOptIn === true,
     };
 
     // Generate OTP
@@ -395,6 +397,14 @@ export const verifyWaitlistOtp = mutation({
     ctx.scheduler.runAfter(0, api.waitlist.sendWaitlistWelcomeEmail, {
       recordId: record._id,
     });
+
+    // If the user opted in to Founding Plan information, queue the
+    // invitation email automatically after verification.
+    if (record.foundingPlanOptIn === true) {
+      ctx.scheduler.runAfter(0, api.foundingPartnerEmail.sendFoundingPartnerInvitation, {
+        recordId: record._id,
+      });
+    }
 
     const all = await ctx.db.query("waitlist").collect();
     return { status: "verified" as const, position: all.filter((r) => r.verified).length };
@@ -607,6 +617,10 @@ export const _internalUpdateRecord = mutation({
     otpExpiry: v.optional(v.number()),
     otpSentAt: v.optional(v.number()),
     otpAttempts: v.optional(v.number()),
+    foundingInviteToken: v.optional(v.string()),
+    foundingInvitedAt: v.optional(v.number()),
+    foundingPartnerStatus: v.optional(v.string()),
+    foundingPartnerAcceptedAt: v.optional(v.number()),
     updatedAt: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
@@ -616,6 +630,22 @@ export const _internalUpdateRecord = mutation({
       if (v !== undefined) patch[k] = v;
     }
     await ctx.db.patch(recordId, patch);
+  },
+});
+
+export const _internalUpdateFoundingStatus = mutation({
+  args: {
+    recordId: v.id("waitlist"),
+    status: v.optional(v.string()),
+    token: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const patch: Record<string, unknown> = {};
+    if (args.status !== undefined) patch.foundingPartnerStatus = args.status;
+    if (args.token !== undefined) patch.foundingInviteToken = args.token;
+    if (Object.keys(patch).length > 0) {
+      await ctx.db.patch(args.recordId, patch);
+    }
   },
 });
 
@@ -849,7 +879,7 @@ export const adminListWaitlist = query({
         createdAt: row.createdAt,
         updatedAt: row.updatedAt ?? null,
         adminReviewedAt: row.adminReviewedAt ?? null,
-        adminReviewNotes: row.adminReviewNotes ?? null,
+        adminReviewNote: row.adminReviewNote ?? null,
       }));
   },
 });
@@ -881,7 +911,7 @@ export const adminVerifyWaitlistEntry = mutation({
           foundingPartnerStatus: "approved",
           adminReviewedAt: now,
           adminReviewedBy: userId,
-          adminReviewNotes: args.note?.trim().slice(0, 500) || undefined,
+          adminReviewNote: args.note?.trim().slice(0, 500) || undefined,
           welcomeEmailStatus: "pending",
           welcomeEmailSentAt: undefined,
           welcomeEmailMessageId: undefined,
@@ -921,7 +951,7 @@ export const adminVerifyWaitlistEntry = mutation({
       foundingPartnerStatus: approvingFoundingPartner && institutionApplicant ? "approved" : record.foundingPartnerStatus,
       adminReviewedAt: now,
       adminReviewedBy: userId,
-      adminReviewNotes: args.note?.trim().slice(0, 500) || undefined,
+      adminReviewNote: args.note?.trim().slice(0, 500) || undefined,
       otpCode: undefined,
       otpExpiry: undefined,
       otpSentAt: undefined,
@@ -962,10 +992,10 @@ export const adminRejectWaitlistEntry = mutation({
 
     const now = Date.now();
     await ctx.db.patch(record._id, {
-      verificationStatus: "rejected",
+      verificationStatus: "failed",
       adminReviewedAt: now,
       adminReviewedBy: userId,
-      adminReviewNotes: args.note?.trim().slice(0, 500) || undefined,
+      adminReviewNote: args.note?.trim().slice(0, 500) || undefined,
       updatedAt: now,
     });
 

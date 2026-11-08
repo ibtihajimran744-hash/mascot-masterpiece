@@ -56,6 +56,8 @@ const FoundingSchools = lazy(() => import("./pages/FoundingSchools.tsx"));
 const PartnerPortal = lazy(() => import("./pages/PartnerPortal.tsx"));
 const CampusPartners = lazy(() => import("./pages/CampusPartners.tsx"));
 const CampusPartnerDashboard = lazy(() => import("./pages/CampusPartnerDashboard.tsx"));
+const GameDemo = lazy(() => import("./pages/GameDemo.tsx"));
+const FounderInvite = lazy(() => import("./pages/FounderInvite.tsx"));
 
 // Simple loading fallback for route transitions
 function RouteLoading() {
@@ -289,6 +291,8 @@ createRoot(document.getElementById("root")!).render(
                   </RequireAuth>
                 }
               />
+              <Route path="/game-demo" element={<GameDemo />} />
+              <Route path="/founder-invite" element={<FounderInvite />} />
               <Route
                 path="/onboarding"
                 element={
